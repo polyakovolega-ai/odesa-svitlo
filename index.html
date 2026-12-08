@@ -18,6 +18,7 @@
       --red: #ef4444;
       --amber: #f59e0b;
       --blue: #38bdf8;
+      --nodata: rgba(148, 163, 184, 0.25);
     }
     body.light {
       --bg: #f1f5f9;
@@ -26,6 +27,7 @@
       --border: rgba(15, 23, 42, 0.12);
       --text: #0f172a;
       --muted: #475569;
+      --nodata: rgba(100, 116, 139, 0.24);
     }
     * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     body {
@@ -185,7 +187,7 @@
     .seg-btn.active { background: #334155; color: #fff; }
     body.light .seg-btn.active { background: #0f172a; color: #fff; }
 
-    .legend-row { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.74rem; color: var(--muted); margin-bottom: 12px; }
+    .legend-row { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.74rem; color: var(--muted); margin-bottom: 12px; }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; }
     .sq { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
@@ -197,7 +199,7 @@
     .bar-seg { border-radius: 4px; background: var(--green); opacity: 0.9; }
     .bar-seg.off { background: var(--red); }
     .bar-seg.maybe { background: var(--amber); }
-    .bar-seg.empty-day { background: rgba(148, 163, 184, 0.22); }
+    .bar-seg.nodata, .bar-seg.empty-day { background: var(--nodata); }
 
     .now-needle {
       position: absolute; top: -5px; bottom: 16px; width: 2px; background: var(--blue);
@@ -246,6 +248,7 @@
     .b-green { background: rgba(16, 185, 129, 0.16); color: #34d399; }
     .b-red { background: rgba(239, 68, 68, 0.18); color: #f87171; }
     .b-amber { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .b-nodata { background: var(--nodata); color: var(--muted); }
     .tag-zapas {
       background: #1d4ed8; color: #dbeafe; font-size: 0.65rem; padding: 2px 6px; border-radius: 6px; margin-left: 6px; font-weight: 800;
     }
@@ -361,7 +364,8 @@
       <div class="legend-row">
         <span class="legend-item"><i class="sq" style="background:var(--green)"></i>Світло є</span>
         <span class="legend-item"><i class="sq" style="background:var(--red)"></i>Відключення</span>
-        <span class="legend-item"><i class="sq" style="background:var(--amber)"></i>Можливе (сіра зона)</span>
+        <span class="legend-item"><i class="sq" style="background:var(--amber)"></i>Можливе</span>
+        <span class="legend-item"><i class="sq" style="background:var(--nodata)"></i>Немає даних</span>
       </div>
 
       <div class="bar-wrap">
@@ -423,6 +427,8 @@
     const VOTE_COOLDOWN_MS = 15 * 60 * 1000;
     const STALE_HOURS_THRESHOLD = 12;
 
+    // Статусы часа:
+    // 0 = Світло є (зелёный), 1 = Відключення (красный), 2 = Можливе (жёлтый), 3 = Немає даних до оновлення (серый)
     let currentQueue = "2.1";
     let dayMode = "today";
     let scheduleJson = null;
@@ -431,6 +437,7 @@
     let remMinutes = 15;
     let remEnabled = false;
     let notifiedEventKey = "";
+    let lastIntervalsSig = "";
 
     function getDeviceVoterId() {
       try {
@@ -513,6 +520,7 @@
       currentQueue = qSelect.value;
       notifiedEventKey = "";
       rawVotesMap = null;
+      lastIntervalsSig = "";
       const hintEl = document.getElementById("voteHint");
       hintEl.textContent = "";
       hintEl.classList.remove("warn");
@@ -531,12 +539,14 @@
 
     document.getElementById("btnToday").onclick = () => {
       dayMode = "today";
+      lastIntervalsSig = "";
       document.getElementById("btnToday").classList.add("active");
       document.getElementById("btnTomorrow").classList.remove("active");
       render();
     };
     document.getElementById("btnTomorrow").onclick = () => {
       dayMode = "tomorrow";
+      lastIntervalsSig = "";
       document.getElementById("btnTomorrow").classList.add("active");
       document.getElementById("btnToday").classList.remove("active");
       render();
@@ -603,13 +613,14 @@
       const label = formatUpdatedDate(rawField) || formatUpdatedDate(scheduleLastModified) || "невідомо";
 
       if (!dt) {
-        return { label, isStale: true, ageHours: null };
+        return { label, isStale: true, ageHours: null, dt: null };
       }
       const ageHours = (Date.now() - dt.getTime()) / (1000 * 60 * 60);
       return {
         label,
         isStale: ageHours >= STALE_HOURS_THRESHOLD,
-        ageHours: Math.floor(ageHours)
+        ageHours: Math.floor(ageHours),
+        dt
       };
     }
 
@@ -782,17 +793,50 @@
       );
     }
 
+    function getScheduleUpdateHourToday() {
+      if (!scheduleJson) return null;
+      const now = new Date();
+      const dt = parseUpdatedDate(scheduleJson.updated_at);
+      if (dt && dt.getDate() === now.getDate() && dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear()) {
+        return dt.getHours();
+      }
+      if (typeof scheduleJson.updated_hour === "number") {
+        return scheduleJson.updated_hour;
+      }
+      return null;
+    }
+
     function buildTodayStates() {
       const arr = new Array(24).fill(0);
       const offList = (scheduleJson && scheduleJson.queues && scheduleJson.queues[currentQueue]) || [];
+      const noOutageList = (scheduleJson && Array.isArray(scheduleJson.no_outage_queues))
+        ? scheduleJson.no_outage_queues
+        : [];
+      const isNoOutageQueue = noOutageList.includes(currentQueue);
+
       offList.forEach(h => {
         if (typeof h === "number" && h >= 0 && h < 24) arr[h] = 1;
       });
+
       for (let h = 0; h < 24; h++) {
         if (arr[h] === 0 && (arr[h - 1] === 1 || arr[h + 1] === 1)) {
           arr[h] = 2;
         }
       }
+
+      // Если график обновился вечером (например, после 17:00) и по очереди нет подтверждённых отключений/апдейтов
+      // за ранние часы, помечаем часы до обновления нейтральным статусом 3 ("Немає даних")
+      const updHour = getScheduleUpdateHourToday();
+      if (!isNoOutageQueue && typeof updHour === "number" && updHour >= 17 && offList.length > 0) {
+        const firstOffHour = Math.min(...offList);
+        const cutoff = Math.min(updHour, firstOffHour);
+        for (let h = 0; h < cutoff; h++) {
+          if (arr[h] === 0) {
+            arr[h] = 3;
+          }
+        }
+      }
+
       return arr;
     }
 
@@ -873,10 +917,69 @@
           ? `О ${targetStr} планове відключення світла (черга ${currentQueue}).`
           : nextState === 2
             ? `О ${targetStr} починається «${getYellowLabel(prevState).toLowerCase()}» (черга ${currentQueue}).`
-            : `О ${targetStr} очікується поява світла (черга ${currentQueue}).`;
+            : nextState === 3
+              ? `О ${targetStr} починається розклад за оновленим графіком (черга ${currentQueue}).`
+              : `О ${targetStr} очікується поява світла (черга ${currentQueue}).`;
 
         sendBrowserNotification(`ДТЕК Одеса • За ${remMinutes} хв`, actionText);
       }
+    }
+
+    function renderIntervalsList(states, curH, isTomorrowUnpublished) {
+      const listEl = document.getElementById("intervalsList");
+      if (isTomorrowUnpublished) {
+        const sig = "tomorrow-unpublished";
+        if (sig === lastIntervalsSig) return;
+        lastIntervalsSig = sig;
+        listEl.innerHTML = `<div class="notice-box">Графік на завтра ще не опубліковано.<br/>Зазвичай з'являється ввечері або пізно ввечері.</div>`;
+        return;
+      }
+
+      const ivs = groupIntervals(states);
+      const sig = `${currentQueue}|${dayMode}|${curH}|` + ivs.map(i => `${i.start}-${i.end}:${i.state}:${i.prevState}`).join(",");
+      if (sig === lastIntervalsSig) return;
+      lastIntervalsSig = sig;
+
+      const frag = document.createDocumentFragment();
+      ivs.forEach(iv => {
+        const isNow = dayMode === "today" && curH >= iv.start && curH < iv.end;
+        const row = document.createElement("div");
+        row.className = "iv-row" + (isNow ? " active-now" : "");
+
+        let dotColor = "var(--green)";
+        let label = "Світло є";
+        let badgeCls = "b-green";
+
+        if (iv.state === 1) {
+          dotColor = "var(--red)";
+          label = "Відключення";
+          badgeCls = "b-red";
+        } else if (iv.state === 2) {
+          dotColor = "var(--amber)";
+          label = getYellowLabel(iv.prevState);
+          badgeCls = "b-amber";
+        } else if (iv.state === 3) {
+          dotColor = "var(--muted)";
+          label = "Дані до оновлення невідомі";
+          badgeCls = "b-nodata";
+        }
+
+        const nowTag = isNow ? `<span class="tag-zapas">ЗАРАЗ</span>` : "";
+
+        row.innerHTML = `
+          <div class="iv-left">
+            <span class="iv-dot" style="background:${dotColor}"></span>
+            <div>
+              <div class="iv-time">${pad(iv.start)}:00 - ${pad(iv.end)}:00${nowTag}</div>
+              <div class="iv-sub">${label}</div>
+            </div>
+          </div>
+          <span class="iv-badge ${badgeCls}">${iv.len} год</span>
+        `;
+        frag.appendChild(row);
+      });
+
+      listEl.replaceChildren(frag);
     }
 
     function render() {
@@ -927,7 +1030,8 @@
             if (st === 1) offCount++;
             if (st === 2) maybeCount++;
             const seg = document.createElement("div");
-            seg.className = "bar-seg" + (st === 1 ? " off" : st === 2 ? " maybe" : "");
+            const cls = st === 1 ? " off" : st === 2 ? " maybe" : st === 3 ? " nodata" : "";
+            seg.className = "bar-seg" + cls;
             bar.appendChild(seg);
           });
           const pct = ((curH + now.getMinutes() / 60) / 24) * 100;
@@ -947,13 +1051,13 @@
 
         document.getElementById("heroBadge").textContent = isOff
           ? "● ВІДКЛЮЧЕННЯ"
-          : (curState === 2 ? `◐ ${yellowCurLabel.toUpperCase()}` : "● СВІТЛО Є");
+          : (curState === 2 ? `◐ ${yellowCurLabel.toUpperCase()}` : (curState === 3 ? "○ НЕМАЄ ДАНИХ" : "● СВІТЛО Є"));
         document.getElementById("heroIcon").textContent = isOff ? "⊘" : "⚡";
         document.getElementById("heroTitle").textContent = isOff
           ? "Світла немає"
-          : (curState === 2 ? yellowCurLabel : "Світло є");
+          : (curState === 2 ? yellowCurLabel : (curState === 3 ? "Дані невідомі" : "Світло є"));
         document.getElementById("heroDesc").textContent =
-          (isOff ? "Планове відключення" : "Стабільно") + " • Черга " + currentQueue;
+          (isOff ? "Планове відключення" : (curState === 3 ? "До вечірнього оновлення" : "Стабільно")) + " • Черга " + currentQueue;
 
         let targetSec = null;
         let targetHourLabel = "--:--";
@@ -978,41 +1082,7 @@
           document.getElementById("countdown").textContent = "00:00:00";
         }
 
-        const listEl = document.getElementById("intervalsList");
-        listEl.innerHTML = "";
-
-        if (isTomorrowUnpublished) {
-          listEl.innerHTML = `<div class="notice-box">Графік на завтра ще не опубліковано.<br/>Зазвичай з'являється ввечері або пізно ввечері.</div>`;
-          return;
-        }
-
-        const ivs = groupIntervals(states);
-        ivs.forEach(iv => {
-          const isNow = dayMode === "today" && curH >= iv.start && curH < iv.end;
-          const row = document.createElement("div");
-          row.className = "iv-row" + (isNow ? " active-now" : "");
-
-          const dotColor = iv.state === 1 ? "var(--red)" : iv.state === 2 ? "var(--amber)" : "var(--green)";
-          const label = iv.state === 1
-            ? "Відключення"
-            : iv.state === 2
-              ? getYellowLabel(iv.prevState)
-              : "Світло є";
-          const badgeCls = iv.state === 1 ? "b-red" : iv.state === 2 ? "b-amber" : "b-green";
-          const nowTag = isNow ? `<span class="tag-zapas">ЗАРАЗ</span>` : "";
-
-          row.innerHTML = `
-            <div class="iv-left">
-              <span class="iv-dot" style="background:${dotColor}"></span>
-              <div>
-                <div class="iv-time">${pad(iv.start)}:00 - ${pad(iv.end)}:00${nowTag}</div>
-                <div class="iv-sub">${label}</div>
-              </div>
-            </div>
-            <span class="iv-badge ${badgeCls}">${iv.len} год</span>
-          `;
-          listEl.appendChild(row);
-        });
+        renderIntervalsList(states, curH, isTomorrowUnpublished);
       } catch (e) {
         document.getElementById("clockSub").textContent = "Помилка відображення";
       }
@@ -1038,6 +1108,7 @@
         if (res.ok) {
           scheduleLastModified = res.headers.get("Last-Modified");
           scheduleJson = await res.json();
+          lastIntervalsSig = "";
           checkScheduleChanges(true);
         }
       } catch (_) {}
