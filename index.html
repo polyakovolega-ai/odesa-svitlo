@@ -165,6 +165,35 @@
     .vote-hint.warn { color: #fbbf24; font-weight: 600; }
     body.light .vote-hint.warn { color: #b45309; }
 
+    /* Spoiler: Fact vs Plan stats */
+    .spoiler-btn {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
+      padding: 11px 12px; color: var(--text); font-size: 0.86rem; font-weight: 800; cursor: pointer;
+    }
+    .spoiler-body { margin-top: 10px; display: flex; flex-direction: column; gap: 12px; }
+    .stat-sub-title { font-size: 0.74rem; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+    .mini-bar-24 { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; height: 14px; }
+    .mini-seg { border-radius: 3px; background: var(--green); }
+    .mini-seg.off { background: var(--red); }
+    .mini-seg.maybe { background: var(--amber); }
+    .mini-seg.nodata { background: rgba(148, 163, 184, 0.22); }
+    .events-list {
+      margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px;
+      font-size: 0.76rem; color: var(--muted);
+    }
+    .events-list li strong { color: var(--text); }
+    .queues-mini-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    }
+    .q-mini-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 6px 8px; font-size: 0.74rem; display: flex; justify-content: space-between; align-items: center;
+    }
+    .q-dot-on { color: #34d399; font-weight: 800; }
+    .q-dot-off { color: #f87171; font-weight: 800; }
+    .q-dot-none { color: var(--muted); }
+
     .seg-switch {
       display: flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 11px; padding: 2px;
     }
@@ -211,6 +240,8 @@
       margin-top: 8px; font-size: 0.72rem; color: var(--muted);
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
+    .updated-line.stale { color: #fbbf24; font-weight: 700; }
+    body.light .updated-line.stale { color: #b45309; }
 
     .notice-box {
       background: var(--panel-2); border: 1px dashed var(--border); border-radius: 14px;
@@ -329,6 +360,31 @@
       <div class="vote-hint" id="voteHint"></div>
     </div>
 
+    <div class="card" id="factStatsCard">
+      <button type="button" class="spoiler-btn" id="factSpoilerBtn" aria-expanded="false">
+        <span>📊 Фактична статистика (Графік vs Факт)</span>
+        <span id="factSpoilerArrow">▾</span>
+      </button>
+      <div class="spoiler-body" id="factSpoilerBody" hidden>
+        <div>
+          <div class="stat-sub-title">Графік (24 год)</div>
+          <div class="mini-bar-24" id="statPlanBar"></div>
+        </div>
+        <div>
+          <div class="stat-sub-title">Факт за голосами (24 год)</div>
+          <div class="mini-bar-24" id="statFactBar"></div>
+        </div>
+        <div>
+          <div class="stat-sub-title">Хронологія змін статусу (факт)</div>
+          <ul class="events-list" id="statEventsList"></ul>
+        </div>
+        <div>
+          <div class="stat-sub-title">Стан по всіх чергах (останні 45 хв)</div>
+          <div class="queues-mini-grid" id="statAllQueuesGrid"></div>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-top">
         <div class="card-title">Графік на добу</div>
@@ -356,7 +412,7 @@
         <span>Всього без світла:</span>
         <strong id="summaryText">0 год (+0 год сіра зона)</strong>
       </div>
-      <div class="updated-line">
+      <div class="updated-line" id="updatedRow">
         <span>Графік оновлено:</span>
         <span id="scheduleUpdatedText">перевірка...</span>
       </div>
@@ -392,6 +448,13 @@
           <option value="60">за 60 хв</option>
         </select>
       </div>
+      <div class="rem-select-row">
+        <span>Показувати блок фактичної статистики</span>
+        <label class="switch">
+          <input type="checkbox" id="showFactStatsToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
       <button class="test-btn" id="testNotifBtn">Перевірити як прийде сповіщення</button>
     </div>
   </div>
@@ -400,15 +463,18 @@
     const FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app";
     const QUEUES = ["1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"];
     const VOTE_WINDOW_MS = 45 * 60 * 1000;
-    const VOTE_COOLDOWN_MS = 15 * 60 * 1000; // 15 хвилин пауза після будь-якого голосу
+    const VOTE_COOLDOWN_MS = 15 * 60 * 1000;
+    const STALE_HOURS_THRESHOLD = 12;
 
     let currentQueue = "2.1";
     let dayMode = "today";
     let scheduleJson = null;
     let scheduleLastModified = null;
     let rawVotesMap = null;
+    let allVotesByQueue = {};
     let remMinutes = 15;
     let remEnabled = false;
+    let showFactStats = true;
     let notifiedEventKey = "";
 
     function getDeviceVoterId() {
@@ -428,6 +494,11 @@
     const remToggle = document.getElementById("remToggle");
     const remSelect = document.getElementById("remMinutesSelect");
     const remTitle = document.getElementById("remTitle");
+    const showFactStatsToggle = document.getElementById("showFactStatsToggle");
+    const factStatsCard = document.getElementById("factStatsCard");
+    const factSpoilerBtn = document.getElementById("factSpoilerBtn");
+    const factSpoilerBody = document.getElementById("factSpoilerBody");
+    const factSpoilerArrow = document.getElementById("factSpoilerArrow");
 
     try {
       currentQueue = localStorage.getItem("dtek_q") || "2.1";
@@ -436,11 +507,31 @@
         remMinutes = savedMins;
       }
       remEnabled = localStorage.getItem("dtek_rem_on") === "1";
+      const savedFactPref = localStorage.getItem("dtek_show_fact_stats");
+      if (savedFactPref !== null) showFactStats = savedFactPref === "1";
     } catch (_) {}
 
     remSelect.value = String(remMinutes);
     remToggle.checked = remEnabled;
     remTitle.textContent = `Нагадування за ${remMinutes} хв`;
+    showFactStatsToggle.checked = showFactStats;
+    factStatsCard.style.display = showFactStats ? "" : "none";
+
+    showFactStatsToggle.onchange = () => {
+      showFactStats = showFactStatsToggle.checked;
+      factStatsCard.style.display = showFactStats ? "" : "none";
+      try {
+        localStorage.setItem("dtek_show_fact_stats", showFactStats ? "1" : "0");
+      } catch (_) {}
+    };
+
+    factSpoilerBtn.onclick = () => {
+      const isOpen = factSpoilerBtn.getAttribute("aria-expanded") === "true";
+      factSpoilerBtn.setAttribute("aria-expanded", String(!isOpen));
+      factSpoilerBody.hidden = isOpen;
+      factSpoilerArrow.textContent = isOpen ? "▾" : "▴";
+      if (!isOpen) renderFactStatistics();
+    };
 
     remSelect.onchange = () => {
       remMinutes = parseInt(remSelect.value, 10) || 15;
@@ -517,6 +608,10 @@
 
     function pad(n) { return String(n).padStart(2, "0"); }
 
+    function getYellowLabel(prevState) {
+      return prevState === 1 ? "Можливе включення" : "Можливе відключення";
+    }
+
     function formatAgo(msDiff) {
       const mins = Math.max(0, Math.floor(msDiff / 60000));
       if (mins < 1) return "щойно";
@@ -528,12 +623,20 @@
       return `${count} користувачами`;
     }
 
-    function formatUpdatedDate(rawVal) {
+    function parseUpdatedDate(rawVal) {
       if (!rawVal) return null;
-      const dt = new Date(rawVal);
-      if (isNaN(dt.getTime())) {
-        return typeof rawVal === "string" ? rawVal : null;
+      if (typeof rawVal === "string" && /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(:\d{2})?$/.test(rawVal.trim())) {
+        const isoLike = rawVal.trim().replace(" ", "T") + "+02:00";
+        const parsed = new Date(isoLike);
+        if (!isNaN(parsed.getTime())) return parsed;
       }
+      const dt = new Date(rawVal);
+      return isNaN(dt.getTime()) ? null : dt;
+    }
+
+    function formatUpdatedDate(rawVal) {
+      const dt = parseUpdatedDate(rawVal);
+      if (!dt) return typeof rawVal === "string" ? rawVal : null;
       const now = new Date();
       const isSameDay =
         dt.getDate() === now.getDate() &&
@@ -547,21 +650,27 @@
       return `${dt.getDate()} ${months[dt.getMonth()]} о ${timeStr}`;
     }
 
-    function getScheduleUpdatedLabel() {
+    function getScheduleFreshnessInfo() {
+      let rawField = null;
       if (scheduleJson) {
-        const rawField =
+        rawField =
           scheduleJson.updated_at ||
           scheduleJson.updatedAt ||
           scheduleJson.last_updated ||
           scheduleJson.timestamp;
-        const formatted = formatUpdatedDate(rawField);
-        if (formatted) return formatted;
       }
-      if (scheduleLastModified) {
-        const formattedHeader = formatUpdatedDate(scheduleLastModified);
-        if (formattedHeader) return formattedHeader;
+      const dt = parseUpdatedDate(rawField) || parseUpdatedDate(scheduleLastModified);
+      const label = formatUpdatedDate(rawField) || formatUpdatedDate(scheduleLastModified) || "невідомо";
+
+      if (!dt) {
+        return { label, isStale: true, ageHours: null };
       }
-      return "невідомо";
+      const ageHours = (Date.now() - dt.getTime()) / (1000 * 60 * 60);
+      return {
+        label,
+        isStale: ageHours >= STALE_HOURS_THRESHOLD,
+        ageHours: Math.floor(ageHours)
+      };
     }
 
     function getQueueSignature(q) {
@@ -656,12 +765,123 @@
       }
     }
 
+    function summarizeVotesMap(votesObj, nowMs = Date.now()) {
+      let onCount = 0;
+      let offCount = 0;
+      if (!votesObj || typeof votesObj !== "object") {
+        return { state: "none", onCount, offCount };
+      }
+      Object.values(votesObj).forEach(v => {
+        if (!v || typeof v.ts !== "number" || (nowMs - v.ts > VOTE_WINDOW_MS)) return;
+        if (v.status === "on") onCount++;
+        else if (v.status === "off") offCount++;
+      });
+      if (onCount === 0 && offCount === 0) return { state: "none", onCount, offCount };
+      if (offCount > onCount) return { state: "off", onCount, offCount };
+      if (onCount > offCount) return { state: "on", onCount, offCount };
+      return { state: "split", onCount, offCount };
+    }
+
+    function renderFactStatistics() {
+      if (!showFactStats || factSpoilerBody.hidden) return;
+
+      const planBar = document.getElementById("statPlanBar");
+      const factBar = document.getElementById("statFactBar");
+      const eventsList = document.getElementById("statEventsList");
+      const queuesGrid = document.getElementById("statAllQueuesGrid");
+
+      const todayPlan = buildTodayStates();
+      planBar.innerHTML = "";
+      todayPlan.forEach((st, h) => {
+        const cls = st === 1 ? "off" : st === 2 ? "maybe" : "";
+        planBar.innerHTML += `<div class="mini-seg ${cls}" title="${pad(h)}:00"></div>`;
+      });
+
+      const now = new Date();
+      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const hourBuckets = Array.from({ length: 24 }, () => ({ on: 0, off: 0 }));
+      const dayVotes = [];
+
+      if (rawVotesMap && typeof rawVotesMap === "object") {
+        Object.values(rawVotesMap).forEach(v => {
+          if (!v || typeof v.ts !== "number" || (v.status !== "on" && v.status !== "off")) return;
+          if (v.ts >= startOfDay && v.ts <= startOfDay + 24 * 3600 * 1000) {
+            const h = new Date(v.ts).getHours();
+            if (v.status === "on") hourBuckets[h].on++;
+            else hourBuckets[h].off++;
+            dayVotes.push(v);
+          }
+        });
+      }
+
+      factBar.innerHTML = "";
+      for (let h = 0; h < 24; h++) {
+        const b = hourBuckets[h];
+        let cls = "nodata";
+        if (b.off > b.on) cls = "off";
+        else if (b.on > b.off) cls = "on";
+        else if (b.on > 0 && b.off > 0) cls = "maybe";
+        factBar.innerHTML += `<div class="mini-seg ${cls}" title="${pad(h)}:00"></div>`;
+      }
+
+      dayVotes.sort((a, b) => a.ts - b.ts);
+      const transitions = [];
+      let lastStatus = null;
+      dayVotes.forEach(v => {
+        if (v.status !== lastStatus) {
+          const dt = new Date(v.ts);
+          transitions.push({
+            time: `${pad(dt.getHours())}:${pad(dt.getMinutes())}`,
+            status: v.status
+          });
+          lastStatus = v.status;
+        }
+      });
+
+      if (transitions.length === 0) {
+        eventsList.innerHTML = `<li>За сьогодні ще немає зафіксованих змін статусу по черзі ${currentQueue}.</li>`;
+      } else {
+        eventsList.innerHTML = transitions.slice(-8).map(tr => {
+          const text = tr.status === "off" ? "Фактичне відключення" : "Фактичне включення світла";
+          return `<li><strong>${tr.time}</strong> — ${text}</li>`;
+        }).join("");
+      }
+
+      queuesGrid.innerHTML = "";
+      QUEUES.forEach(q => {
+        const key = queueKey(q);
+        const qMap = q === currentQueue ? rawVotesMap : allVotesByQueue[key];
+        const sum = summarizeVotesMap(qMap, Date.now());
+        let badge = `<span class="q-dot-none">—</span>`;
+        if (sum.state === "on") badge = `<span class="q-dot-on">● Є</span>`;
+        else if (sum.state === "off") badge = `<span class="q-dot-off">● Нема</span>`;
+        else if (sum.state === "split") badge = `<span style="color:var(--amber);font-weight:800;">◐ 50/50</span>`;
+        queuesGrid.innerHTML += `<div class="q-mini-item"><span>${q}</span>${badge}</div>`;
+      });
+    }
+
     async function loadLiveStatus() {
+      try {
+        const allRes = await fetch(`${FIREBASE_DB_URL}/votes.json?t=${Date.now()}`);
+        if (allRes.ok) {
+          const parsedAll = await allRes.json();
+          if (parsedAll && typeof parsedAll === "object") {
+            allVotesByQueue = parsedAll;
+            rawVotesMap = parsedAll[queueKey(currentQueue)] || null;
+            renderLiveBox();
+            renderFactStatistics();
+            return;
+          }
+        }
+      } catch (_) {}
+
       try {
         const res = await fetch(`${FIREBASE_DB_URL}/votes/${queueKey(currentQueue)}.json?t=${Date.now()}`);
         if (res.ok) {
           rawVotesMap = await res.json();
+          allVotesByQueue[queueKey(currentQueue)] = rawVotesMap;
           renderLiveBox();
+          renderFactStatistics();
         }
       } catch (_) {}
     }
@@ -706,7 +926,9 @@
 
         if (!rawVotesMap || typeof rawVotesMap !== "object") rawVotesMap = {};
         rawVotesMap[VOTER_ID] = payload;
+        allVotesByQueue[queueKey(currentQueue)] = rawVotesMap;
         renderLiveBox();
+        renderFactStatistics();
 
         try {
           localStorage.setItem(storageKey, JSON.stringify({ status: newStatus, time: Date.now() }));
@@ -770,7 +992,8 @@
       let start = 0;
       for (let h = 1; h <= 24; h++) {
         if (h === 24 || states[h] !== states[start]) {
-          res.push({ start, end: h, state: states[start], len: h - start });
+          const prevState = start > 0 ? states[start - 1] : null;
+          res.push({ start, end: h, state: states[start], prevState, len: h - start });
           start = h;
         }
       }
@@ -818,10 +1041,11 @@
         notifiedEventKey = key;
 
         const targetStr = `${pad(nextChangeHour)}:00`;
+        const prevState = nextChangeHour > 0 ? states[nextChangeHour - 1] : curState;
         const actionText = nextState === 1
           ? `О ${targetStr} планове відключення світла (черга ${currentQueue}).`
           : nextState === 2
-            ? `О ${targetStr} починається сіра зона (черга ${currentQueue}).`
+            ? `О ${targetStr} починається «${getYellowLabel(prevState).toLowerCase()}» (черга ${currentQueue}).`
             : `О ${targetStr} очікується поява світла (черга ${currentQueue}).`;
 
         sendBrowserNotification(`ДТЕК Одеса • За ${remMinutes} хв`, actionText);
@@ -837,7 +1061,19 @@
           `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} • ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
         renderLiveBox();
-        document.getElementById("scheduleUpdatedText").textContent = getScheduleUpdatedLabel();
+
+        const freshInfo = getScheduleFreshnessInfo();
+        const updatedRow = document.getElementById("updatedRow");
+        const updatedTextEl = document.getElementById("scheduleUpdatedText");
+        if (freshInfo.isStale) {
+          updatedRow.classList.add("stale");
+          updatedTextEl.textContent = freshInfo.ageHours !== null
+            ? `⚠️ ${freshInfo.label} (${freshInfo.ageHours} год тому)`
+            : `⚠️ ${freshInfo.label} (перевірте оновлення)`;
+        } else {
+          updatedRow.classList.remove("stale");
+          updatedTextEl.textContent = freshInfo.label;
+        }
 
         const states = buildDayStates();
         const curH = now.getHours();
@@ -875,13 +1111,20 @@
 
         const todayStates = buildTodayStates();
         const curState = todayStates[curH];
+        const prevCurState = curH > 0 ? todayStates[curH - 1] : null;
+        const yellowCurLabel = getYellowLabel(prevCurState);
+
         const hero = document.getElementById("heroCard");
         const isOff = curState === 1;
         hero.classList.toggle("ok", !isOff);
 
-        document.getElementById("heroBadge").textContent = isOff ? "● ВІДКЛЮЧЕННЯ" : (curState === 2 ? "◐ СІРА ЗОНА" : "● СВІТЛО Є");
+        document.getElementById("heroBadge").textContent = isOff
+          ? "● ВІДКЛЮЧЕННЯ"
+          : (curState === 2 ? `◐ ${yellowCurLabel.toUpperCase()}` : "● СВІТЛО Є");
         document.getElementById("heroIcon").textContent = isOff ? "⊘" : "⚡";
-        document.getElementById("heroTitle").textContent = isOff ? "Світла немає" : (curState === 2 ? "Можливе відключення" : "Світло є");
+        document.getElementById("heroTitle").textContent = isOff
+          ? "Світла немає"
+          : (curState === 2 ? yellowCurLabel : "Світло є");
         document.getElementById("heroDesc").textContent =
           (isOff ? "Планове відключення" : "Стабільно") + " • Черга " + currentQueue;
 
@@ -896,7 +1139,7 @@
           }
         }
         document.getElementById("timerLabel").textContent =
-          curState === 2 ? "До завершення сірої зони:" : "До зміни статусу залишилось:";
+          curState === 2 ? `До завершення («${yellowCurLabel.toLowerCase()}»):` : "До зміни статусу залишилось:";
         document.getElementById("targetHourText").textContent = targetHourLabel;
 
         if (targetSec !== null && targetSec > 0) {
@@ -923,7 +1166,11 @@
           row.className = "iv-row" + (isNow ? " active-now" : "");
 
           const dotColor = iv.state === 1 ? "var(--red)" : iv.state === 2 ? "var(--amber)" : "var(--green)";
-          const label = iv.state === 1 ? "Відключення" : iv.state === 2 ? "Можливе відключення" : "Світло є";
+          const label = iv.state === 1
+            ? "Відключення"
+            : iv.state === 2
+              ? getYellowLabel(iv.prevState)
+              : "Світло є";
           const badgeCls = iv.state === 1 ? "b-red" : iv.state === 2 ? "b-amber" : "b-green";
           const nowTag = isNow ? `<span class="tag-zapas">ЗАРАЗ</span>` : "";
 
@@ -968,6 +1215,7 @@
         }
       } catch (_) {}
       render();
+      renderFactStatistics();
       checkReminder();
     }
 
