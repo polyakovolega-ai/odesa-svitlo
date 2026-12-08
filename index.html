@@ -367,8 +367,8 @@
   <script>
     const FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app";
     const QUEUES = ["1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"];
-    const VOTE_WINDOW_MS = 45 * 60 * 1000; // Враховуємо голоси за останні 45 хвилин
-    const VOTE_COOLDOWN_MS = 10 * 60 * 1000; // Пауза 10 хв для повторного голосу за той самий статус
+    const VOTE_WINDOW_MS = 45 * 60 * 1000;
+    const VOTE_COOLDOWN_MS = 10 * 60 * 1000;
 
     let currentQueue = "2.1";
     let dayMode = "today";
@@ -802,13 +802,13 @@
           const dotColor = iv.state === 1 ? "var(--red)" : iv.state === 2 ? "var(--amber)" : "var(--green)";
           const label = iv.state === 1 ? "Відключення" : iv.state === 2 ? "Можливе відключення" : "Світло є";
           const badgeCls = iv.state === 1 ? "b-red" : iv.state === 2 ? "b-amber" : "b-green";
-          const zapasTag = (isNow && iv.state === 1) ? `<span class="tag-zapas">ЗАПАС</span>` : "";
+          const nowTag = isNow ? `<span class="tag-zapas">ЗАРАЗ</span>` : "";
 
           row.innerHTML = `
             <div class="iv-left">
               <span class="iv-dot" style="background:${dotColor}"></span>
               <div>
-                <div class="iv-time">${pad(iv.start)}:00 - ${pad(iv.end)}:00${zapasTag}</div>
+                <div class="iv-time">${pad(iv.start)}:00 - ${pad(iv.end)}:00${nowTag}</div>
                 <div class="iv-sub">${label}</div>
               </div>
             </div>
