@@ -8,24 +8,25 @@ import subprocess
 import tempfile
 import urllib.request
 
-SOURCES = [
+ALERTS_BASE = "https://alerts.energy/odeska-oblast/dtek-oblenergo"
+
+TG_SOURCES = [
     {"name": "tg_Sila_GO", "url": "https://t.me/s/Sila_GO"},
     {"name": "tg_xydessa", "url": "https://t.me/s/xydessa"},
     {"name": "tg_svet_odesaa", "url": "https://t.me/s/svet_odesaa"},
     {"name": "tg_svet_odessaa", "url": "https://t.me/s/svet_odessaa"},
-    {
-        "name": "alerts_energy_odesa",
-        "url": "https://alerts.energy/odeska-oblast/dtek-oblenergo",
-    },
+]
+
+BACKUP_TG_SOURCES = [
+    {"name": "backup_tg_dtek_odessa_info", "url": "https://t.me/s/dtek_odesa_info"},
+    {"name": "backup_tg_odessa_svitlo", "url": "https://t.me/s/odessa_svitlo"},
+]
+
+WEB_SOURCES = [
     {
         "name": "hromadske_od",
         "url": "https://hromadske.od.ua/grafik-vidkliuchen-svitla/",
     },
-]
-
-BACKUP_SOURCES = [
-    {"name": "backup_tg_dtek_odessa_info", "url": "https://t.me/s/dtek_odesa_info"},
-    {"name": "backup_tg_odessa_svitlo", "url": "https://t.me/s/odessa_svitlo"},
 ]
 
 ALL_QUEUES = [
@@ -44,8 +45,27 @@ ALL_QUEUES = [
 ]
 
 LIGHT_RE = re.compile(
-    r"(світл|свет|дтек|дтэк|черг|очеред|відключ|отключ|графік|график|gpv)",
+    r"(світл|свет|дтек|дтэк|черг|очеред|відключ|отключ|графік|график|gpv|оновлен)",
     re.I,
+)
+
+NO_OUTAGE_RE = re.compile(
+    r"(без\s+відключ\w*|без\s+отключ\w*|відключ\w*\s+немає|отключ\w*\s+нет|без\s+світл\w*\s+не\s+план\w*|без\s+света)",
+    re.I,
+)
+
+QUEUE_LIST_RE = re.compile(
+    r"(?:черг[аиуі]|очеред[ьи]|групп[аы]|gpv)?\s*([1-6]\.[12](?:\s*(?:,|та|і|й|&|/|;|\s+)\s*[1-6]\.[12])*)",
+    re.I,
+)
+
+TIME_RANGE_RE = re.compile(
+    r"(?:з|с|від)?\s*([01]?\d|2[0-4])[:\.]([0-5]\d)\s*(?:[-–—~]|до|по)\s*([01]?\d|2[0-4])[:\.]([0-5]\d)",
+    re.I,
+)
+
+HOUR_SLOT_RE = re.compile(
+    r"\b([01]?\d|2[0-3])[:\.]([0-5]\d)\s*[-–—]\s*([01]?\d|2[0-4])[:\.]([0-5]\d)\b[^\n.;]{0,90}"
 )
 
 
@@ -55,6 +75,26 @@ def log_msg(level, message):
 
 def get_kyiv_now():
   return datetime.now(timezone(timedelta(hours=2)))
+
+
+def fetch_url_text(url, referer=None, timeout=15):
+  headers = {
+      "User-Agent": (
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+          " AppleWebKit/537.36 (KHTML, like Gecko)"
+          " Chrome/124.0.0.0 Safari/537.36"
+      ),
+      "Accept-Language": "uk-UA,uk;q=0.9,ru;q=0.8,en;q=0.6",
+  }
+  if referer:
+    headers["Referer"] = referer
+  req = urllib.request.Request(url, headers=headers)
+  with urllib.request.urlopen(req, timeout=timeout) as resp:
+    raw = resp.read()
+    try:
+      return raw.decode("utf-8")
+    except UnicodeDecodeError:
+      return raw.decode("utf-8", errors="ignore")
 
 
 def run_tesseract(img_bytes):
@@ -126,102 +166,183 @@ def extract_tg_entries(raw_html):
   return entries
 
 
-def strip_generic_html(raw_html):
+def html_to_clean_text(raw_html):
   text = re.sub(r"<script.*?</script>", " ", raw_html, flags=re.S | re.I)
   text = re.sub(r"<style.*?</style>", " ", text, flags=re.S | re.I)
+  text = re.sub(r"</?(?:tr|li|p|div|br|h[1-6])[^>]*>", "\n", text, flags=re.I)
   text = re.sub(r"<[^>]+>", " ", text)
   text = html_lib.unescape(text)
-  return re.sub(r"\s+", " ", text)[-15000:]
+  text = re.sub(r"[ \t]+", " ", text)
+  text = re.sub(r"\n\s*\n+", "\n", text)
+  return text.strip()
 
 
-def extract_intervals_for_queues(clean_text):
-  found = defaultdict(set)
-  pattern_q = re.compile(
-      r"(?:черг[аиу]|очеред[ьи]|групп[аы]|gpv)?\s*([1-6]\.[12](?:\s*[,таі&/]\s*[1-6]\.[12])*)",
-      re.I,
-  )
-  pattern_time = re.compile(
-      r"(?:з|с|від)?\s*([01]?\d|2[0-4])[:\.]([0-5]\d)\s*(?:[-–—]|до)\s*([01]?\d|2[0-4])[:\.]([0-5]\d)"
-  )
+def time_range_to_hours(sh, sm, eh, em):
+  """Переводит интервал времени в список часов суток [0..23]."""
+  if not (0 <= sh <= 24 and 0 <= sm < 60 and 0 <= eh <= 24 and 0 <= em < 60):
+    return []
+  start_h = sh + (1 if sm >= 45 else 0)
+  if eh == 0 and em == 0:
+    end_h = 24
+  elif eh == 24 and em == 0:
+    end_h = 24
+  else:
+    end_h = eh + (1 if em >= 30 else 0)
+  if end_h <= start_h:
+    return []
+  return list(range(max(0, start_h), min(24, end_h)))
 
-  for match in pattern_q.finditer(clean_text):
+
+def parse_alerts_queue_page(raw_html):
+  """Разбирает страницу конкретной очереди на alerts.energy."""
+  clean = html_to_clean_text(raw_html)
+  off_hours = set()
+  has_explicit_schedule = False
+
+  # Ищем строки вида "00:00 - 01:00 ..." или "13:00–21:00 ..."
+  for m in HOUR_SLOT_RE.finditer(clean):
+    sh, sm, eh, em = map(int, m.groups()[:4])
+    ctx = m.group(0).lower()
+    if any(k in ctx for k in ("відключ", "вимкн", "немає", "отключ", "выкл")):
+      has_explicit_schedule = True
+      if not any(k in ctx for k in ("без відключ", "можлив", "сіра", "может")):
+        for h in time_range_to_hours(sh, sm, eh, em):
+          off_hours.add(h)
+    elif any(k in ctx for k in ("без відключ", "світло є", "ввімкн", "норма")):
+      has_explicit_schedule = True
+
+  if has_explicit_schedule:
+    return True, sorted(off_hours)
+
+  # Резервный разбор интервалов на странице очереди
+  fallback_hours = set()
+  for tm in TIME_RANGE_RE.finditer(clean):
+    sh, sm, eh, em = map(int, tm.groups())
+    ctx = clean[max(0, tm.start() - 40) : min(len(clean), tm.end() + 40)].lower()
+    if "без відключ" in ctx:
+      continue
+    for h in time_range_to_hours(sh, sm, eh, em):
+      fallback_hours.add(h)
+
+  if fallback_hours:
+    return True, sorted(fallback_hours)
+
+  if NO_OUTAGE_RE.search(clean):
+    return True, []
+
+  return False, []
+
+
+def extract_intervals_and_no_outage(clean_text):
+  """
+  Возвращает:
+    found_hours: dict[q] -> set(hours)
+    explicit_no_outage: set(queues), для которых явно указано «без відключень» без интервалов
+  """
+  found_hours = defaultdict(set)
+  explicit_no_outage = set()
+
+  # 1. Построчный поиск формата "6.2: без відключень" или "1.1, 1.2: 17:00-21:00"
+  for line in clean_text.splitlines():
+    line_s = line.strip()
+    if not line_s:
+      continue
+    q_match = QUEUE_LIST_RE.search(line_s)
+    if not q_match:
+      continue
+    q_list = re.findall(r"[1-6]\.[12]", q_match.group(1))
+    if not q_list:
+      continue
+    tail = line_s[q_match.end() :]
+    times_in_line = list(TIME_RANGE_RE.finditer(tail))
+    if times_in_line:
+      for tm in times_in_line:
+        sh, sm, eh, em = map(int, tm.groups())
+        ctx = tail[max(0, tm.start() - 25) : min(len(tail), tm.end() + 25)].lower()
+        if "без відключ" in ctx:
+          continue
+        for h in time_range_to_hours(sh, sm, eh, em):
+          for q in q_list:
+            found_hours[q].add(h)
+    elif NO_OUTAGE_RE.search(tail):
+      for q in q_list:
+        explicit_no_outage.add(q)
+
+  # 2. Оконный поиск по всему тексту на случай склеенных строк
+  flat_text = re.sub(r"\s+", " ", clean_text)
+  for match in QUEUE_LIST_RE.finditer(flat_text):
     q_list = re.findall(r"[1-6]\.[12]", match.group(1))
-    window = clean_text[match.end() : match.end() + 260]
-    next_q = pattern_q.search(window)
+    if not q_list:
+      continue
+    window = flat_text[match.end() : match.end() + 260]
+    next_q = QUEUE_LIST_RE.search(window)
     if next_q:
       window = window[: next_q.start()]
 
-    for t_match in pattern_time.finditer(window):
-      sh, sm, eh, em = map(int, t_match.groups())
-      start_h = sh
-      end_h = 24 if eh == 0 and em == 0 else (eh + (1 if em >= 30 else 0))
-      if end_h <= start_h:
-        continue
-      for h in range(max(0, start_h), min(24, end_h)):
-        for q in q_list:
-          found[q].add(h)
-  return found
+    t_matches = list(TIME_RANGE_RE.finditer(window))
+    if t_matches:
+      for t_match in t_matches:
+        sh, sm, eh, em = map(int, t_match.groups())
+        for h in time_range_to_hours(sh, sm, eh, em):
+          for q in q_list:
+            found_hours[q].add(h)
+    elif NO_OUTAGE_RE.search(window):
+      for q in q_list:
+        explicit_no_outage.add(q)
+
+  return found_hours, explicit_no_outage
 
 
-def process_source(src, votes, source_reports, samples, warnings, is_backup=False):
+def process_tg_or_web_source(src, votes, no_outage_votes, source_reports, samples, warnings, tag):
   name = src["name"]
   url = src["url"]
-  tag = "BACKUP" if is_backup else "PRIMARY"
   try:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-                " AppleWebKit/537.36"
-            ),
-            "Accept-Language": "uk-UA,uk;q=0.9,ru;q=0.8",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-      raw_html = resp.read().decode("utf-8", errors="ignore")
+    raw_html = fetch_url_text(url, referer="https://t.me/" if "t.me/" in url else None, timeout=15)
 
-      if "t.me/s/" in url:
-        entries = extract_tg_entries(raw_html)
-        light_entries = [e for e in entries if LIGHT_RE.search(e["text"])]
-        if not light_entries:
-          light_entries = [e for e in entries if e["images"]][-2:]
-        else:
-          light_entries = light_entries[-2:]
-
-        parts = []
-        for e in light_entries:
-          if e["text"]:
-            parts.append(e["text"])
-          for img_url in e["images"][:2]:
-            try:
-              img_bytes = fetch_image_bytes(img_url)
-              ocr_txt = run_tesseract(img_bytes)
-              if ocr_txt:
-                parts.append(ocr_txt)
-            except Exception as img_err:
-              log_msg("WARN", f"{name} image fetch error: {type(img_err).__name__}")
-              continue
-        target_text = "\n".join(parts)
-        if name in ("tg_Sila_GO", "tg_xydessa") and target_text:
-          samples[name] = target_text[:450]
+    if "t.me/s/" in url:
+      entries = extract_tg_entries(raw_html)
+      light_entries = [e for e in entries if LIGHT_RE.search(e["text"])]
+      if not light_entries:
+        light_entries = [e for e in entries if e["images"]][-2:]
       else:
-        target_text = strip_generic_html(raw_html)
+        light_entries = light_entries[-3:]
 
-      parsed = extract_intervals_for_queues(target_text)
-      matched_q_count = sum(1 for v in parsed.values() if v)
-      source_reports[name] = f"ok (queues_found: {matched_q_count})"
-      log_msg("INFO", f"[{tag}] {name}: ok, queues_found={matched_q_count}")
+      parts = []
+      for e in light_entries:
+        if e["text"]:
+          parts.append(e["text"])
+        for img_url in e["images"][:2]:
+          try:
+            img_bytes = fetch_image_bytes(img_url)
+            ocr_txt = run_tesseract(img_bytes)
+            if ocr_txt:
+              parts.append(ocr_txt)
+          except Exception as img_err:
+            log_msg("WARN", f"{name} image error: {type(img_err).__name__}")
+            continue
+      target_text = "\n".join(parts)
+      if name in ("tg_Sila_GO", "tg_xydessa") and target_text:
+        samples[name] = target_text[:450]
+    else:
+      target_text = html_to_clean_text(raw_html)
 
-      if matched_q_count == 0:
-        msg = f"{name}: источник ответил, но интервалы очередей не распознаны"
-        warnings.append(msg)
-        log_msg("WARN", msg)
+    parsed_hours, no_outage_q = extract_intervals_and_no_outage(target_text)
+    matched_q_count = sum(1 for v in parsed_hours.values() if v) + len(no_outage_q)
+    source_reports[name] = f"ok (queues_found: {matched_q_count}, no_outage: {len(no_outage_q)})"
+    log_msg("INFO", f"[{tag}] {name}: ok, queues_found={matched_q_count}, no_outage={sorted(no_outage_q)}")
 
-      for q, hrs in parsed.items():
-        for h in hrs:
-          votes[q][h] += 1
-      return matched_q_count
+    if matched_q_count == 0:
+      msg = f"{name}: источник ответил, но очереди/интервалы не распознаны"
+      warnings.append(msg)
+      log_msg("WARN", msg)
+
+    for q, hrs in parsed_hours.items():
+      for h in hrs:
+        votes[q][h] += 1
+    for q in no_outage_q:
+      no_outage_votes[q] += 1
+
+    return matched_q_count
   except Exception as e:
     err_detail = f"err: {type(e).__name__}"
     source_reports[name] = err_detail
@@ -231,29 +352,90 @@ def process_source(src, votes, source_reports, samples, warnings, is_backup=Fals
     return 0
 
 
+def collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warnings):
+  """Прямо опрашивает страницы каждой очереди на alerts.energy (сегодня и завтра)."""
+  today_ok_count = 0
+  tomorrow_queues = {q: [] for q in ALL_QUEUES}
+  tomorrow_any = False
+
+  for q in ALL_QUEUES:
+    q_url = f"{ALERTS_BASE}/{q}"
+    try:
+      raw_html = fetch_url_text(q_url, referer=ALERTS_BASE, timeout=12)
+      ok, hrs = parse_alerts_queue_page(raw_html)
+      if ok:
+        today_ok_count += 1
+        if len(hrs) == 0:
+          no_outage_votes[q] += 2
+        else:
+          for h in hrs:
+            votes[q][h] += 1
+    except Exception as e:
+      warnings.append(f"alerts_{q}: err {type(e).__name__}")
+
+    # Пробуем подтянуть график на завтра, если страница существует
+    zavtra_url = f"{ALERTS_BASE}/{q}/zavtra"
+    try:
+      z_html = fetch_url_text(zavtra_url, referer=q_url, timeout=10)
+      z_ok, z_hrs = parse_alerts_queue_page(z_html)
+      if z_ok and len(z_hrs) > 0:
+        tomorrow_any = True
+        tomorrow_queues[q] = z_hrs
+    except Exception:
+      pass
+
+  source_reports["alerts_energy_queues"] = f"ok ({today_ok_count}/{len(ALL_QUEUES)} queues)"
+  log_msg("INFO", f"[ALERTS] parsed {today_ok_count}/{len(ALL_QUEUES)} queues, tomorrow={tomorrow_any}")
+  if today_ok_count == 0:
+    msg = "alerts_energy_queues: не удалось разобрать ни одну страницу очереди"
+    warnings.append(msg)
+    log_msg("WARN", msg)
+
+  return tomorrow_queues if tomorrow_any else {}
+
+
 def run_consensus_parser():
   now_str = get_kyiv_now().strftime("%Y-%m-%d %H:%M:%S")
   votes = {q: defaultdict(int) for q in ALL_QUEUES}
+  no_outage_votes = defaultdict(int)
   source_reports = {}
   samples = {}
   warnings = []
   total_matched = 0
 
-  for src in SOURCES:
-    total_matched += process_source(src, votes, source_reports, samples, warnings, is_backup=False)
+  tomorrow_queues = collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warnings)
+
+  for src in TG_SOURCES + WEB_SOURCES:
+    total_matched += process_tg_or_web_source(
+        src, votes, no_outage_votes, source_reports, samples, warnings, tag="PRIMARY"
+    )
 
   active_primary = sum(1 for v in source_reports.values() if v.startswith("ok"))
-  if active_primary == 0 or total_matched == 0:
-    log_msg("WARN", "Основные источники дали слабый результат — подключаем резервные")
-    for bsrc in BACKUP_SOURCES:
-      total_matched += process_source(bsrc, votes, source_reports, samples, warnings, is_backup=True)
+  if active_primary <= 1 or total_matched == 0:
+    log_msg("WARN", "Основные источники дали слабый результат — подключаем резервные Telegram-каналы")
+    for bsrc in BACKUP_TG_SOURCES:
+      total_matched += process_tg_or_web_source(
+          bsrc, votes, no_outage_votes, source_reports, samples, warnings, tag="BACKUP"
+      )
 
   confirmed_queues = {}
   single_queues = {}
+  no_outage_confirmed = []
+
   for q in ALL_QUEUES:
     confirmed = sorted([h for h, cnt in votes[q].items() if cnt >= 2])
     single = sorted([h for h, cnt in votes[q].items() if cnt == 1])
-    confirmed_queues[q] = confirmed if confirmed else single
+
+    # Если по очереди есть явные сигналы «без відключень» и нет подтверждённых часов отключения — обнуляем список
+    if no_outage_votes[q] >= 2 and not confirmed:
+      confirmed_queues[q] = []
+      no_outage_confirmed.append(q)
+    elif no_outage_votes[q] >= 1 and len(single) <= 1 and not confirmed:
+      confirmed_queues[q] = []
+      no_outage_confirmed.append(q)
+    else:
+      confirmed_queues[q] = confirmed if confirmed else single
+
     single_queues[q] = single
 
   active_sources = sum(1 for v in source_reports.values() if v.startswith("ok"))
@@ -263,6 +445,7 @@ def run_consensus_parser():
       "updated_at": now_str,
       "region": "Odesa",
       "status": f"consensus_{active_sources}_of_{len(source_reports)}_sources",
+      "no_outage_queues": no_outage_confirmed,
       "failed_sources": failed_sources,
       "warnings": warnings,
       "sources": source_reports,
@@ -270,6 +453,8 @@ def run_consensus_parser():
       "queues": confirmed_queues,
       "single_source_hints": single_queues,
   }
+  if tomorrow_queues:
+    result["tomorrow_queues"] = tomorrow_queues
 
   with open("schedule.json", "w", encoding="utf-8") as f:
     json.dump(result, f, ensure_ascii=False, indent=2)
