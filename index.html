@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Світло Одеса — ДТЕК</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --on: #22c55e;
+      --off: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+      min-height: 100vh; display: flex; justify-content: center;
+    }
+    .app { width: 100%; max-width: 480px; }
+    .top {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; gap: 8px;
+    }
+    h1 { font-size: 1.2rem; margin: 0; }
+    select {
+      background: var(--card); color: var(--text); border: 1px solid #334155;
+      border-radius: 10px; padding: 8px 12px; font-size: 1rem; font-weight: 600;
+    }
+    .status-card {
+      background: var(--card); border-radius: 16px; padding: 20px;
+      margin-bottom: 14px; border-left: 6px solid var(--on);
+    }
+    .status-card.is-off { border-left-color: var(--off); }
+    .badge { font-size: 0.9rem; color: var(--muted); margin-bottom: 6px; }
+    .state { font-size: 1.5rem; font-weight: 700; margin-bottom: 8px; }
+    .timer { font-size: 2rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .meta { font-size: 0.8rem; color: var(--muted); margin-top: 10px; }
+    .timeline-card { background: var(--card); border-radius: 16px; padding: 16px; }
+    .timeline-title { font-size: 0.95rem; color: var(--muted); margin-bottom: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .slot {
+      padding: 8px 4px; border-radius: 8px; text-align: center;
+      font-size: 0.8rem; font-weight: 600; background: rgba(34, 197, 94, 0.18);
+      color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .slot.off {
+      background: rgba(239, 68, 68, 0.22); color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+    .slot.now { outline: 2px solid var(--accent); }
+    .btn {
+      width: 100%; margin-top: 12px; padding: 12px; border: none; border-radius: 12px;
+      background: #334155; color: var(--text); font-size: 0.95rem; font-weight: 600; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top">
+      <h1>Світло Одеса</h1>
+      <select id="queueSelect" aria-label="Оберіть чергу"></select>
+    </div>
+
+    <div id="statusCard" class="status-card">
+      <div class="badge" id="queueLabel">Черга 1.1</div>
+      <div class="state" id="stateText">Завантаження...</div>
+      <div class="timer" id="timerText">--:--:--</div>
+      <div class="meta" id="metaText">Оновлення даних...</div>
+    </div>
+
+    <div class="timeline-card">
+      <div class="timeline-title">Графік на 24 години (червоне — відключення)</div>
+      <div id="grid" class="grid"></div>
+      <button class="btn" id="refreshBtn">Оновити зараз</button>
+    </div>
+  </div>
+
+  <script>
+    const QUEUES = ["1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"];
+    let scheduleData = null;
+    let currentQueue = localStorage.getItem("odesa_queue") || "1.1";
+
+    const selectEl = document.getElementById("queueSelect");
+    QUEUES.forEach(q => {
+      const opt = document.createElement("option");
+      opt.value = q;
+      opt.textContent = "Черга " + q;
+      if (q === currentQueue) opt.selected = true;
+      selectEl.appendChild(opt);
+    });
+
+    selectEl.addEventListener("change", () => {
+      currentQueue = selectEl.value;
+      localStorage.setItem("odesa_queue", currentQueue);
+      render();
+    });
+
+    async function loadSchedule() {
+      try {
+        const res = await fetch("./schedule.json?t=" + Date.now());
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        scheduleData = await res.json();
+      } catch (e) {
+        document.getElementById("metaText").textContent = "Не вдалося завантажити schedule.json: " + e.message;
+      }
+      render();
+    }
+
+    function formatDiff(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    function render() {
+      document.getElementById("queueLabel").textContent = "Черга " + currentQueue;
+      const offHours = (scheduleData && scheduleData.queues && scheduleData.queues[currentQueue]) || [];
+      const now = new Date();
+      const curHour = now.getHours();
+      const isOffNow = offHours.includes(curHour);
+
+      const card = document.getElementById("statusCard");
+      card.classList.toggle("is-off", isOffNow);
+      document.getElementById("stateText").textContent = isOffNow ? "Світла немає" : "Світло є";
+
+      // Поиск ближайшего изменения статуса в течение следующих 24 часов
+      let nextChangeMs = null;
+      for (let step = 1; step <= 1440; step++) {
+        const checkDate = new Date(now.getTime() + step * 60000);
+        const h = checkDate.getHours();
+        const futureOff = offHours.includes(h);
+        if (futureOff !== isOffNow) {
+          nextChangeMs = checkDate.getTime() - now.getTime();
+          break;
+        }
+      }
+
+      const prefix = isOffNow ? "Увімкнення через: " : "Вимкнення через: ";
+      document.getElementById("timerText").textContent =
+        nextChangeMs !== null ? prefix + formatDiff(nextChangeMs) : "Без змін найближчу добу";
+
+      const updated = scheduleData && scheduleData.updated_at ? scheduleData.updated_at : "невідомо";
+      document.getElementById("metaText").textContent = `Дані оновлено: ${updated}`;
+
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+      for (let h = 0; h < 24; h++) {
+        const div = document.createElement("div");
+        const off = offHours.includes(h);
+        div.className = "slot" + (off ? " off" : "") + (h === curHour ? " now" : "");
+        div.textContent = String(h).padStart(2, "0") + ":00";
+        grid.appendChild(div);
+      }
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", loadSchedule);
+    loadSchedule();
+    setInterval(render, 1000);
+  </script>
+</body>
+</html>
