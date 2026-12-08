@@ -231,13 +231,12 @@ def extract_intervals_and_no_outage(clean_text):
   """
   Возвращает:
     found_hours: dict[q] -> set(hours)
-    explicit_no_outage: dict[q] -> int (вес явного сигнала «без відключень»)
+    explicit_no_outage: dict[q] -> int
   """
   found_hours = defaultdict(set)
   explicit_no_outage = defaultdict(int)
   is_fresh_update = bool(UPDATE_HEADER_RE.search(clean_text))
 
-  # 1. Общая строка вида "Черги без відключень: 5.1, 5.2, 6.1, 6.2"
   for line in clean_text.splitlines():
     line_s = line.strip()
     if not line_s:
@@ -246,12 +245,10 @@ def extract_intervals_and_no_outage(clean_text):
       for q in re.findall(r"[1-6]\.[12]", line_s):
         explicit_no_outage[q] += 3 if is_fresh_update else 2
 
-  # 2. Построчный разбор "6.2: без відключень" или "1.1: 17:00–21:00"
   for line in clean_text.splitlines():
     line_s = line.strip()
     if not line_s:
       continue
-    # Пропускаем обзорные заголовки "Черги з відключеннями: 1.1, 1.2..." и "Зміни для черг: 1.2, 6.2"
     if re.match(r"^(?:черги\s+з\s+відключ|зміни\s+для\s+черг|оновлено\s+графік)", line_s, re.I):
       continue
 
@@ -276,7 +273,6 @@ def extract_intervals_and_no_outage(clean_text):
       for q in q_list:
         explicit_no_outage[q] += 3 if is_fresh_update else 2
 
-  # 3. Оконный разбор только если построчно почти ничего не нашлось (например, OCR слипся в одну строку)
   if not found_hours and not explicit_no_outage:
     flat_text = re.sub(r"\s+", " ", clean_text)
     for match in QUEUE_LIST_RE.finditer(flat_text):
@@ -318,7 +314,6 @@ def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warn
     for e in light_entries:
       if e["text"]:
         parts.append(e["text"])
-      # Запускаем OCR только если в самом посте нет текстового расписания
       if not TIME_RANGE_RE.search(e["text"]) and not NO_OUTAGE_RE.search(e["text"]):
         for img_url in e["images"][:2]:
           try:
@@ -361,7 +356,6 @@ def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warn
 
 
 def collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warnings):
-  """Мягкий опрос страниц очередей на alerts.energy с паузой и остановкой при блокировке."""
   today_ok_count = 0
   tomorrow_queues = {q: [] for q in ALL_QUEUES}
   tomorrow_any = False
@@ -406,8 +400,30 @@ def collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warning
   return tomorrow_queues if tomorrow_any else {}
 
 
+def load_previous_same_day_queues(today_prefix, path="schedule.json"):
+  """Читает часы отключения из старого schedule.json, если он за сегодняшнюю дату."""
+  if not os.path.exists(path):
+    return {}
+  try:
+    with open(path, "r", encoding="utf-8") as f:
+      prev = json.load(f)
+    prev_updated = str(prev.get("updated_at", ""))
+    if not prev_updated.startswith(today_prefix):
+      return {}
+    prev_queues = prev.get("queues")
+    return prev_queues if isinstance(prev_queues, dict) else {}
+  except Exception:
+    return {}
+
+
 def run_consensus_parser():
-  now_str = get_kyiv_now().strftime("%Y-%m-%d %H:%M:%S")
+  now_dt = get_kyiv_now()
+  now_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+  today_prefix = now_dt.strftime("%Y-%m-%d")
+  cur_hour = now_dt.hour
+
+  prev_queues = load_previous_same_day_queues(today_prefix)
+
   votes = {q: defaultdict(int) for q in ALL_QUEUES}
   no_outage_votes = defaultdict(int)
   source_reports = {}
@@ -437,7 +453,6 @@ def run_consensus_parser():
     confirmed = sorted([h for h, cnt in votes[q].items() if cnt >= 2])
     single = sorted([h for h, cnt in votes[q].items() if cnt == 1])
 
-    # Если есть сильный явный сигнал «без відключень» (вес >= 3 из свежего апдейта) — обнуляем часы
     if no_outage_votes[q] >= 3:
       confirmed_queues[q] = []
       no_outage_confirmed.append(q)
@@ -445,7 +460,14 @@ def run_consensus_parser():
       confirmed_queues[q] = []
       no_outage_confirmed.append(q)
     else:
-      confirmed_queues[q] = confirmed if confirmed else single
+      merged = set(confirmed if confirmed else single)
+      # Подмешиваем прошедшие часы из предыдущего расписания за сегодня, чтобы вечерний апдейт не стирал прошлый день
+      prev_hrs = prev_queues.get(q)
+      if isinstance(prev_hrs, list):
+        for ph in prev_hrs:
+          if isinstance(ph, int) and 0 <= ph < cur_hour:
+            merged.add(ph)
+      confirmed_queues[q] = sorted(merged)
 
     single_queues[q] = single
 
@@ -454,6 +476,7 @@ def run_consensus_parser():
 
   result = {
       "updated_at": now_str,
+      "updated_hour": cur_hour,
       "region": "Odesa",
       "status": f"consensus_{active_sources}_of_{len(source_reports)}_sources",
       "no_outage_queues": no_outage_confirmed,
