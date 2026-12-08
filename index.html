@@ -109,6 +109,46 @@
     .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
     .card-title { font-size: 0.98rem; font-weight: 800; }
 
+    /* Live crowd radar */
+    .live-badge {
+      font-size: 0.7rem; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .live-status-box {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px 12px; margin-bottom: 10px; font-size: 0.82rem; line-height: 1.4;
+    }
+    .live-status-box.is-off {
+      border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.1);
+    }
+    .live-status-box.is-on {
+      border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.1);
+    }
+    .live-status-box.is-split {
+      border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.1);
+    }
+    .live-main-text { font-weight: 800; font-size: 0.88rem; }
+    .live-sub-text { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .live-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .vote-btn {
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px;
+      font-size: 0.8rem; font-weight: 800; cursor: pointer; transition: transform 0.1s, opacity 0.15s;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .vote-btn:active { transform: scale(0.98); }
+    .vote-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .vote-on {
+      background: rgba(16, 185, 129, 0.16); color: #34d399; border-color: rgba(16, 185, 129, 0.38);
+    }
+    .vote-off {
+      background: rgba(239, 68, 68, 0.16); color: #f87171; border-color: rgba(239, 68, 68, 0.38);
+    }
+    body.light .vote-on { color: #047857; }
+    body.light .vote-off { color: #b91c1c; }
+    .vote-hint {
+      margin-top: 8px; font-size: 0.72rem; color: var(--muted); text-align: center; min-height: 16px;
+    }
+
     .seg-switch {
       display: flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 11px; padding: 2px;
     }
@@ -246,6 +286,22 @@
     </div>
 
     <div class="card">
+      <div class="card-top" style="margin-bottom:10px;">
+        <div class="card-title" id="liveCardTitle">Ситуація по факту • Черга 2.1</div>
+        <span class="live-badge">LIVE</span>
+      </div>
+      <div class="live-status-box" id="liveStatusBox">
+        <div class="live-main-text" id="liveMainText">Поки немає свіжих відміток від людей</div>
+        <div class="live-sub-text" id="liveSubText">Натисніть кнопку нижче, якщо у вас зараз увімкнули або вимкнули світло</div>
+      </div>
+      <div class="live-actions">
+        <button class="vote-btn vote-on" id="btnVoteOn">⚡ Світло є зараз</button>
+        <button class="vote-btn vote-off" id="btnVoteOff">⊘ Вимкнули зараз</button>
+      </div>
+      <div class="vote-hint" id="voteHint"></div>
+    </div>
+
+    <div class="card">
       <div class="card-top">
         <div class="card-title">Графік на добу</div>
         <div class="seg-switch">
@@ -309,13 +365,32 @@
   </div>
 
   <script>
+    const FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app";
     const QUEUES = ["1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"];
+    const VOTE_WINDOW_MS = 45 * 60 * 1000; // Враховуємо голоси за останні 45 хвилин
+    const VOTE_COOLDOWN_MS = 10 * 60 * 1000; // Пауза 10 хв для повторного голосу за той самий статус
+
     let currentQueue = "2.1";
     let dayMode = "today";
     let scheduleJson = null;
+    let rawVotesMap = null;
     let remMinutes = 15;
     let remEnabled = false;
     let notifiedEventKey = "";
+
+    function getDeviceVoterId() {
+      try {
+        let id = localStorage.getItem("dtek_voter_id");
+        if (!id || !/^[a-z0-9]{12,32}$/.test(id)) {
+          id = "v" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+          localStorage.setItem("dtek_voter_id", id);
+        }
+        return id;
+      } catch (_) {
+        return "v" + Math.random().toString(36).slice(2, 14);
+      }
+    }
+    const VOTER_ID = getDeviceVoterId();
 
     const remToggle = document.getElementById("remToggle");
     const remSelect = document.getElementById("remMinutesSelect");
@@ -369,10 +444,13 @@
     qSelect.onchange = () => {
       currentQueue = qSelect.value;
       notifiedEventKey = "";
+      rawVotesMap = null;
+      document.getElementById("voteHint").textContent = "";
       try {
         localStorage.setItem("dtek_q", currentQueue);
       } catch (_) {}
       render();
+      loadLiveStatus();
     };
 
     document.getElementById("themeBtn").onclick = () => {
@@ -391,6 +469,136 @@
       document.getElementById("btnToday").classList.remove("active");
       render();
     };
+
+    function queueKey(q) {
+      return q.replace(".", "_");
+    }
+
+    function formatAgo(msDiff) {
+      const mins = Math.max(0, Math.floor(msDiff / 60000));
+      if (mins < 1) return "щойно";
+      return `${mins} хв тому`;
+    }
+
+    function formatVotesText(count) {
+      if (count === 1) return "1 користувачем";
+      return `${count} користувачами`;
+    }
+
+    function renderLiveBox() {
+      document.getElementById("liveCardTitle").textContent = `Ситуація по факту • Черга ${currentQueue}`;
+      const box = document.getElementById("liveStatusBox");
+      const mainEl = document.getElementById("liveMainText");
+      const subEl = document.getElementById("liveSubText");
+
+      box.classList.remove("is-off", "is-on", "is-split");
+
+      const now = Date.now();
+      let onCount = 0;
+      let offCount = 0;
+      let latestOnTs = 0;
+      let latestOffTs = 0;
+
+      if (rawVotesMap && typeof rawVotesMap === "object") {
+        Object.values(rawVotesMap).forEach(v => {
+          if (!v || typeof v.ts !== "number" || (now - v.ts > VOTE_WINDOW_MS)) return;
+          if (v.status === "on") {
+            onCount++;
+            if (v.ts > latestOnTs) latestOnTs = v.ts;
+          } else if (v.status === "off") {
+            offCount++;
+            if (v.ts > latestOffTs) latestOffTs = v.ts;
+          }
+        });
+      }
+
+      if (onCount === 0 && offCount === 0) {
+        mainEl.textContent = "Поки немає свіжих відміток за останні 45 хв";
+        subEl.textContent = "Натисніть кнопку нижче, якщо у вас зараз увімкнули або вимкнули світло";
+        return;
+      }
+
+      if (offCount > onCount) {
+        box.classList.add("is-off");
+        mainEl.textContent = "⊘ По факту: світла немає";
+        const splitNote = onCount > 0 ? ` (${offCount} за «немає» / ${onCount} за «є»)` : "";
+        subEl.textContent = `Підтверджено ${formatVotesText(offCount)}${splitNote} • ${formatAgo(now - latestOffTs)}`;
+      } else if (onCount > offCount) {
+        box.classList.add("is-on");
+        mainEl.textContent = "⚡ По факту: світло є";
+        const splitNote = offCount > 0 ? ` (${onCount} за «є» / ${offCount} за «немає»)` : "";
+        subEl.textContent = `Підтверджено ${formatVotesText(onCount)}${splitNote} • ${formatAgo(now - latestOnTs)}`;
+      } else {
+        box.classList.add("is-split");
+        mainEl.textContent = "◐ Думки розділились (порівну)";
+        subEl.textContent = `${onCount} за «світло є» • ${offCount} за «вимкнули» за останні 45 хв`;
+      }
+    }
+
+    async function loadLiveStatus() {
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/votes/${queueKey(currentQueue)}.json?t=${Date.now()}`);
+        if (res.ok) {
+          rawVotesMap = await res.json();
+          renderLiveBox();
+        }
+      } catch (_) {}
+    }
+
+    async function submitLiveVote(newStatus) {
+      const hintEl = document.getElementById("voteHint");
+      const btnOn = document.getElementById("btnVoteOn");
+      const btnOff = document.getElementById("btnVoteOff");
+
+      const storageKey = `dtek_voted_${queueKey(currentQueue)}`;
+      try {
+        const prevRaw = localStorage.getItem(storageKey);
+        if (prevRaw) {
+          const prev = JSON.parse(prevRaw);
+          if (prev.status === newStatus && (Date.now() - prev.time < VOTE_COOLDOWN_MS)) {
+            const waitMin = Math.ceil((VOTE_COOLDOWN_MS - (Date.now() - prev.time)) / 60000);
+            hintEl.textContent = `Ваш голос уже враховано. Повторно можна через ${waitMin} хв.`;
+            return;
+          }
+        }
+      } catch (_) {}
+
+      btnOn.disabled = true;
+      btnOff.disabled = true;
+      hintEl.textContent = "Зберігаємо ваш голос...";
+
+      try {
+        const payload = {
+          status: newStatus,
+          ts: Date.now()
+        };
+
+        const putRes = await fetch(`${FIREBASE_DB_URL}/votes/${queueKey(currentQueue)}/${VOTER_ID}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (!putRes.ok) throw new Error("Write failed");
+
+        if (!rawVotesMap || typeof rawVotesMap !== "object") rawVotesMap = {};
+        rawVotesMap[VOTER_ID] = payload;
+        renderLiveBox();
+
+        try {
+          localStorage.setItem(storageKey, JSON.stringify({ status: newStatus, time: Date.now() }));
+        } catch (_) {}
+        hintEl.textContent = "Дякуємо! Ваш голос додано до загальної статистики черги.";
+      } catch (err) {
+        hintEl.textContent = "Не вдалося зберегти. Перевірте інтернет або правила Firebase.";
+      } finally {
+        btnOn.disabled = false;
+        btnOff.disabled = false;
+      }
+    }
+
+    document.getElementById("btnVoteOn").onclick = () => submitLiveVote("on");
+    document.getElementById("btnVoteOff").onclick = () => submitLiveVote("off");
 
     function hasTomorrowSchedule() {
       return Boolean(
@@ -505,6 +713,8 @@
         const days = ["нд","пн","вт","ср","чт","пт","сб"];
         document.getElementById("clockSub").textContent =
           `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} • ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+        renderLiveBox();
 
         const states = buildDayStates();
         const curH = now.getHours();
@@ -642,8 +852,10 @@
 
     render();
     loadData();
+    loadLiveStatus();
     setInterval(render, 1000);
     setInterval(checkReminder, 20000);
+    setInterval(loadLiveStatus, 30000);
   </script>
 </body>
 </html>
