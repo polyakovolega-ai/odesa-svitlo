@@ -60,6 +60,20 @@
       padding: 8px 10px; font-weight: 800; font-size: 0.85rem; cursor: pointer;
     }
 
+    /* Schedule changed alert banner */
+    .change-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 10px;
+      background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.55);
+      border-radius: 16px; padding: 11px 13px; font-size: 0.82rem; line-height: 1.35;
+    }
+    .change-banner.show { display: flex; }
+    .change-banner-text strong { display: block; color: #fbbf24; font-size: 0.86rem; margin-bottom: 2px; }
+    body.light .change-banner-text strong { color: #b45309; }
+    .change-close {
+      background: rgba(245, 158, 11, 0.25); color: var(--text); border: none;
+      border-radius: 8px; padding: 6px 10px; font-weight: 800; font-size: 0.76rem; cursor: pointer; flex-shrink: 0;
+    }
+
     /* Hero status card */
     .hero {
       border-radius: 22px; padding: 16px; border: 1px solid rgba(239, 68, 68, 0.35);
@@ -146,8 +160,10 @@
     body.light .vote-on { color: #047857; }
     body.light .vote-off { color: #b91c1c; }
     .vote-hint {
-      margin-top: 8px; font-size: 0.72rem; color: var(--muted); text-align: center; min-height: 16px;
+      margin-top: 8px; font-size: 0.74rem; color: var(--muted); text-align: center; min-height: 16px; line-height: 1.35;
     }
+    .vote-hint.warn { color: #fbbf24; font-weight: 600; }
+    body.light .vote-hint.warn { color: #b45309; }
 
     .seg-switch {
       display: flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 11px; padding: 2px;
@@ -191,6 +207,10 @@
       display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: var(--muted);
     }
     .summary-line strong { color: #f87171; text-align: right; }
+    .updated-line {
+      margin-top: 8px; font-size: 0.72rem; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
 
     .notice-box {
       background: var(--panel-2); border: 1px dashed var(--border); border-radius: 14px;
@@ -264,6 +284,14 @@
       </div>
     </div>
 
+    <div class="change-banner" id="changeBanner">
+      <div class="change-banner-text">
+        <strong>⚡ Графік відключень оновився!</strong>
+        <span id="changeBannerSub">Для вашої черги змінились години відключень.</span>
+      </div>
+      <button class="change-close" id="changeCloseBtn">Ок</button>
+    </div>
+
     <div id="heroCard" class="hero">
       <div class="hero-tags">
         <span class="tag-red" id="heroBadge">● ВІДКЛЮЧЕННЯ</span>
@@ -328,6 +356,10 @@
         <span>Всього без світла:</span>
         <strong id="summaryText">0 год (+0 год сіра зона)</strong>
       </div>
+      <div class="updated-line">
+        <span>Графік оновлено:</span>
+        <span id="scheduleUpdatedText">перевірка...</span>
+      </div>
     </div>
 
     <div class="card">
@@ -368,11 +400,12 @@
     const FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app";
     const QUEUES = ["1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"];
     const VOTE_WINDOW_MS = 45 * 60 * 1000;
-    const VOTE_COOLDOWN_MS = 10 * 60 * 1000;
+    const VOTE_COOLDOWN_MS = 15 * 60 * 1000; // 15 хвилин пауза після будь-якого голосу
 
     let currentQueue = "2.1";
     let dayMode = "today";
     let scheduleJson = null;
+    let scheduleLastModified = null;
     let rawVotesMap = null;
     let remMinutes = 15;
     let remEnabled = false;
@@ -433,6 +466,10 @@
       if (remEnabled) checkReminder();
     };
 
+    document.getElementById("changeCloseBtn").onclick = () => {
+      document.getElementById("changeBanner").classList.remove("show");
+    };
+
     const qSelect = document.getElementById("queueSelect");
     QUEUES.forEach(q => {
       const opt = document.createElement("option");
@@ -445,10 +482,14 @@
       currentQueue = qSelect.value;
       notifiedEventKey = "";
       rawVotesMap = null;
-      document.getElementById("voteHint").textContent = "";
+      const hintEl = document.getElementById("voteHint");
+      hintEl.textContent = "";
+      hintEl.classList.remove("warn");
+      document.getElementById("changeBanner").classList.remove("show");
       try {
         localStorage.setItem("dtek_q", currentQueue);
       } catch (_) {}
+      checkScheduleChanges(false);
       render();
       loadLiveStatus();
     };
@@ -474,6 +515,8 @@
       return q.replace(".", "_");
     }
 
+    function pad(n) { return String(n).padStart(2, "0"); }
+
     function formatAgo(msDiff) {
       const mins = Math.max(0, Math.floor(msDiff / 60000));
       if (mins < 1) return "щойно";
@@ -483,6 +526,84 @@
     function formatVotesText(count) {
       if (count === 1) return "1 користувачем";
       return `${count} користувачами`;
+    }
+
+    function formatUpdatedDate(rawVal) {
+      if (!rawVal) return null;
+      const dt = new Date(rawVal);
+      if (isNaN(dt.getTime())) {
+        return typeof rawVal === "string" ? rawVal : null;
+      }
+      const now = new Date();
+      const isSameDay =
+        dt.getDate() === now.getDate() &&
+        dt.getMonth() === now.getMonth() &&
+        dt.getFullYear() === now.getFullYear();
+
+      const timeStr = `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+      if (isSameDay) return `сьогодні о ${timeStr}`;
+
+      const months = ["січ","лют","бер","квіт","трав","черв","лип","серп","вер","жовт","лист","груд"];
+      return `${dt.getDate()} ${months[dt.getMonth()]} о ${timeStr}`;
+    }
+
+    function getScheduleUpdatedLabel() {
+      if (scheduleJson) {
+        const rawField =
+          scheduleJson.updated_at ||
+          scheduleJson.updatedAt ||
+          scheduleJson.last_updated ||
+          scheduleJson.timestamp;
+        const formatted = formatUpdatedDate(rawField);
+        if (formatted) return formatted;
+      }
+      if (scheduleLastModified) {
+        const formattedHeader = formatUpdatedDate(scheduleLastModified);
+        if (formattedHeader) return formattedHeader;
+      }
+      return "невідомо";
+    }
+
+    function getQueueSignature(q) {
+      if (!scheduleJson) return "";
+      const todayArr = (scheduleJson.queues && Array.isArray(scheduleJson.queues[q]))
+        ? [...scheduleJson.queues[q]].sort((a, b) => a - b)
+        : [];
+      const tomArr = (scheduleJson.tomorrow_queues && Array.isArray(scheduleJson.tomorrow_queues[q]))
+        ? [...scheduleJson.tomorrow_queues[q]].sort((a, b) => a - b)
+        : [];
+      return JSON.stringify({ t: todayArr, tm: tomArr });
+    }
+
+    function checkScheduleChanges(notifyUser = true) {
+      if (!scheduleJson) return;
+      const sig = getQueueSignature(currentQueue);
+      if (!sig) return;
+
+      const storeKey = `dtek_sig_${queueKey(currentQueue)}`;
+      try {
+        const prevSig = localStorage.getItem(storeKey);
+        if (!prevSig) {
+          localStorage.setItem(storeKey, sig);
+          return;
+        }
+        if (prevSig !== sig) {
+          localStorage.setItem(storeKey, sig);
+          if (notifyUser) {
+            const banner = document.getElementById("changeBanner");
+            document.getElementById("changeBannerSub").textContent =
+              `Для черги ${currentQueue} оновився розклад відключень.`;
+            banner.classList.add("show");
+
+            if (remToggle.checked) {
+              sendBrowserNotification(
+                `ДТЕК Одеса • Черга ${currentQueue}`,
+                `Графік відключень для черги ${currentQueue} змінився!`
+              );
+            }
+          }
+        }
+      } catch (_) {}
     }
 
     function renderLiveBox() {
@@ -555,9 +676,10 @@
         const prevRaw = localStorage.getItem(storageKey);
         if (prevRaw) {
           const prev = JSON.parse(prevRaw);
-          if (prev.status === newStatus && (Date.now() - prev.time < VOTE_COOLDOWN_MS)) {
+          if (prev && typeof prev.time === "number" && (Date.now() - prev.time < VOTE_COOLDOWN_MS)) {
             const waitMin = Math.ceil((VOTE_COOLDOWN_MS - (Date.now() - prev.time)) / 60000);
-            hintEl.textContent = `Ваш голос уже враховано. Повторно можна через ${waitMin} хв.`;
+            hintEl.classList.add("warn");
+            hintEl.textContent = `Ви вже щойно проголосували — повторний натиск не зараховано (можна через ${waitMin} хв).`;
             return;
           }
         }
@@ -565,6 +687,7 @@
 
       btnOn.disabled = true;
       btnOff.disabled = true;
+      hintEl.classList.remove("warn");
       hintEl.textContent = "Зберігаємо ваш голос...";
 
       try {
@@ -588,8 +711,9 @@
         try {
           localStorage.setItem(storageKey, JSON.stringify({ status: newStatus, time: Date.now() }));
         } catch (_) {}
-        hintEl.textContent = "Дякуємо! Ваш голос додано до загальної статистики черги.";
+        hintEl.textContent = "Дякуємо! Ваш голос зараховано у загальну статистику черги.";
       } catch (err) {
+        hintEl.classList.add("warn");
         hintEl.textContent = "Не вдалося зберегти. Перевірте інтернет або правила Firebase.";
       } finally {
         btnOn.disabled = false;
@@ -653,8 +777,6 @@
       return res;
     }
 
-    function pad(n) { return String(n).padStart(2, "0"); }
-
     function sendBrowserNotification(title, body) {
       if (!("Notification" in window) || Notification.permission !== "granted") return;
       if (navigator.serviceWorker && navigator.serviceWorker.ready) {
@@ -715,6 +837,7 @@
           `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} • ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
         renderLiveBox();
+        document.getElementById("scheduleUpdatedText").textContent = getScheduleUpdatedLabel();
 
         const states = buildDayStates();
         const curH = now.getHours();
@@ -838,7 +961,11 @@
     async function loadData() {
       try {
         const res = await fetch("./schedule.json?t=" + Date.now());
-        if (res.ok) scheduleJson = await res.json();
+        if (res.ok) {
+          scheduleLastModified = res.headers.get("Last-Modified");
+          scheduleJson = await res.json();
+          checkScheduleChanges(true);
+        }
       } catch (_) {}
       render();
       checkReminder();
@@ -856,6 +983,7 @@
     setInterval(render, 1000);
     setInterval(checkReminder, 20000);
     setInterval(loadLiveStatus, 30000);
+    setInterval(loadData, 5 * 60 * 1000);
   </script>
 </body>
 </html>
