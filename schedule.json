@@ -1,37 +1,149 @@
 {
-  "updated_at": "2026-12-08 19:25:30",
+  "updated_at": "2026-12-08 19:46:59",
   "region": "Odesa",
   "status": "consensus_5_of_6_sources",
+  "no_outage_queues": [],
   "failed_sources": [
-    "alerts_energy_odesa"
+    "hromadske_od"
   ],
   "warnings": [
-    "tg_xydessa: источник ответил, но интервалы очередей не распознаны",
-    "tg_svet_odessaa: источник ответил, но интервалы очередей не распознаны",
-    "alerts_energy_odesa: err: RemoteDisconnected (Remote end closed connection without response)"
+    "alerts_1.1: err RemoteDisconnected",
+    "alerts_1.2: err RemoteDisconnected",
+    "alerts_2.1: err RemoteDisconnected",
+    "alerts_2.2: err RemoteDisconnected",
+    "alerts_3.1: err RemoteDisconnected",
+    "alerts_3.2: err RemoteDisconnected",
+    "alerts_4.1: err RemoteDisconnected",
+    "alerts_4.2: err RemoteDisconnected",
+    "alerts_5.1: err RemoteDisconnected",
+    "alerts_5.2: err RemoteDisconnected",
+    "alerts_6.1: err RemoteDisconnected",
+    "alerts_6.2: err RemoteDisconnected",
+    "alerts_energy_queues: не удалось разобрать ни одну страницу очереди",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
+    "tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны",
+    "hromadske_od: err: URLError (<urlopen error [Errno 101] Network is unreachable>)"
   ],
   "sources": {
-    "tg_Sila_GO": "ok (queues_found: 8)",
-    "tg_xydessa": "ok (queues_found: 0)",
-    "tg_svet_odesaa": "ok (queues_found: 12)",
-    "tg_svet_odessaa": "ok (queues_found: 0)",
-    "alerts_energy_odesa": "err: RemoteDisconnected",
-    "hromadske_od": "ok (queues_found: 12)"
+    "alerts_energy_queues": "ok (0/12 queues)",
+    "tg_Sila_GO": "ok (queues_found: 10, no_outage: 1)",
+    "tg_xydessa": "ok (queues_found: 0, no_outage: 0)",
+    "tg_svet_odesaa": "ok (queues_found: 12, no_outage: 0)",
+    "tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0)",
+    "hromadske_od": "err: URLError"
   },
   "samples": {
     "tg_Sila_GO": "💡 Одеса та область · 🕒 19:20\nОновлено графіки відключень на сьогодні, 08.12\nЧерги з відключеннями: 1.1, 1.2, 2.1, 2.2, 3.1, 3.2, 4.1, 4.2\nЗміни для черг: 1.2, 6.2\n 1.1: 17:00–21:00 (4 год)\n1.2: 17:00–21:00 (4 год)\n2.1: 17:00–21:00 (4 год)\n2.2: 17:00–21:00 (4 год)\n3.1: 20:30–24:00 (3,5 год)\n3.2: 20:30–24:00 (3,5 год)\n4.1: 20:30–24:00 (3,5 год)\n4.2: 20:30–24:00 (3,5 год)\n6.2: без відключень \n\n Сила Громади ❤️ Підписатись"
   },
   "queues": {
     "1.1": [
-      0,
-      7,
-      8,
-      9,
-      10,
       17,
       18,
       19,
       20
+    ],
+    "1.2": [
+      17,
+      18,
+      19,
+      20
+    ],
+    "2.1": [
+      17,
+      18,
+      19,
+      20
+    ],
+    "2.2": [
+      17,
+      18,
+      19,
+      20
+    ],
+    "3.1": [
+      20,
+      21,
+      22,
+      23
+    ],
+    "3.2": [
+      20,
+      21,
+      22,
+      23
+    ],
+    "4.1": [
+      20,
+      21,
+      22,
+      23
+    ],
+    "4.2": [
+      20,
+      21,
+      22,
+      23
+    ],
+    "5.1": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "5.2": [
+      6,
+      7,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "6.1": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "6.2": [
+      17,
+      18,
+      19,
+      20
+    ]
+  },
+  "single_source_hints": {
+    "1.1": [
+      0,
+      7,
+      8,
+      9,
+      10
     ],
     "1.2": [
       0,
@@ -39,38 +151,28 @@
       8,
       9,
       10,
-      17,
-      18,
-      19,
-      20,
       21,
       22
     ],
     "2.1": [
       0,
+      7,
       8,
       9,
       10,
       11,
       12,
-      13,
-      17,
-      18,
-      19,
-      20
+      13
     ],
     "2.2": [
       0,
+      7,
       8,
       9,
       10,
       11,
       12,
-      13,
-      17,
-      18,
-      19,
-      20
+      13
     ],
     "3.1": [
       0,
@@ -79,10 +181,10 @@
       11,
       12,
       13,
-      20,
-      21,
-      22,
-      23
+      14,
+      15,
+      16,
+      17
     ],
     "3.2": [
       0,
@@ -91,10 +193,10 @@
       11,
       12,
       13,
-      20,
-      21,
-      22,
-      23
+      14,
+      15,
+      16,
+      17
     ],
     "4.1": [
       0,
@@ -107,16 +209,13 @@
       14,
       15,
       16,
-      17,
-      20,
-      21,
-      22,
-      23
+      17
     ],
     "4.2": [
       0,
       1,
       2,
+      3,
       10,
       11,
       12,
@@ -124,13 +223,11 @@
       14,
       15,
       16,
-      17,
-      20,
-      21,
-      22,
-      23
+      17
     ],
     "5.1": [
+      3,
+      4,
       5,
       6,
       7,
@@ -141,14 +238,22 @@
       14,
       15,
       16,
-      17
+      17,
+      18,
+      19,
+      20
     ],
     "5.2": [
+      6,
+      7,
       13,
       14,
       15,
       16,
-      17
+      17,
+      18,
+      19,
+      20
     ],
     "6.1": [
       6,
@@ -161,61 +266,7 @@
       15,
       16,
       17,
-      18
-    ],
-    "6.2": [
-      6,
-      7,
-      13,
-      14,
-      15,
-      16,
-      17,
       18,
-      19,
-      20
-    ]
-  },
-  "single_source_hints": {
-    "1.1": [],
-    "1.2": [],
-    "2.1": [
-      7
-    ],
-    "2.2": [
-      7
-    ],
-    "3.1": [
-      14,
-      15,
-      16,
-      17
-    ],
-    "3.2": [
-      14,
-      15,
-      16,
-      17
-    ],
-    "4.1": [],
-    "4.2": [
-      3
-    ],
-    "5.1": [
-      3,
-      4,
-      18,
-      19,
-      20
-    ],
-    "5.2": [
-      6,
-      7,
-      18,
-      19,
-      20
-    ],
-    "6.1": [
       19,
       20,
       21
@@ -223,9 +274,15 @@
     "6.2": [
       4,
       5,
+      6,
+      7,
       8,
       9,
       10,
+      13,
+      14,
+      15,
+      16,
       21
     ]
   }
