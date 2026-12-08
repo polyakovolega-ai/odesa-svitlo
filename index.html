@@ -32,6 +32,7 @@
       margin: 0; padding: 14px 12px 36px; background: var(--bg); color: var(--text);
       display: flex; justify-content: center; min-height: 100vh;
     }
+    [hidden] { display: none !important; }
     .app { width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 14px; }
 
     /* Top bar */
@@ -123,11 +124,20 @@
     .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
     .card-title { font-size: 0.98rem; font-weight: 800; }
 
-    /* Live crowd radar */
+    /* Spoiler for Live crowd radar */
+    .live-spoiler-btn {
+      width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: transparent; border: none; padding: 0; color: var(--text); cursor: pointer;
+    }
+    .live-spoiler-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .live-spoiler-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .live-badge {
       font-size: 0.7rem; font-weight: 800; padding: 3px 8px; border-radius: 999px;
       background: rgba(56, 189, 248, 0.15); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.3);
     }
+    .spoiler-chevron { font-size: 0.85rem; color: var(--muted); }
+    .live-spoiler-body { margin-top: 12px; }
+
     .live-status-box {
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
       padding: 10px 12px; margin-bottom: 10px; font-size: 0.82rem; line-height: 1.4;
@@ -164,35 +174,6 @@
     }
     .vote-hint.warn { color: #fbbf24; font-weight: 600; }
     body.light .vote-hint.warn { color: #b45309; }
-
-    /* Spoiler: Fact vs Plan stats */
-    .spoiler-btn {
-      width: 100%; display: flex; justify-content: space-between; align-items: center;
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 11px 12px; color: var(--text); font-size: 0.86rem; font-weight: 800; cursor: pointer;
-    }
-    .spoiler-body { margin-top: 10px; display: flex; flex-direction: column; gap: 12px; }
-    .stat-sub-title { font-size: 0.74rem; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
-    .mini-bar-24 { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; height: 14px; }
-    .mini-seg { border-radius: 3px; background: var(--green); }
-    .mini-seg.off { background: var(--red); }
-    .mini-seg.maybe { background: var(--amber); }
-    .mini-seg.nodata { background: rgba(148, 163, 184, 0.22); }
-    .events-list {
-      margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px;
-      font-size: 0.76rem; color: var(--muted);
-    }
-    .events-list li strong { color: var(--text); }
-    .queues-mini-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
-    }
-    .q-mini-item {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
-      padding: 6px 8px; font-size: 0.74rem; display: flex; justify-content: space-between; align-items: center;
-    }
-    .q-dot-on { color: #34d399; font-weight: 800; }
-    .q-dot-off { color: #f87171; font-weight: 800; }
-    .q-dot-none { color: var(--muted); }
 
     .seg-switch {
       display: flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 11px; padding: 2px;
@@ -345,43 +326,26 @@
     </div>
 
     <div class="card">
-      <div class="card-top" style="margin-bottom:10px;">
-        <div class="card-title" id="liveCardTitle">Ситуація по факту • Черга 2.1</div>
-        <span class="live-badge">LIVE</span>
-      </div>
-      <div class="live-status-box" id="liveStatusBox">
-        <div class="live-main-text" id="liveMainText">Поки немає свіжих відміток від людей</div>
-        <div class="live-sub-text" id="liveSubText">Натисніть кнопку нижче, якщо у вас зараз увімкнули або вимкнули світло</div>
-      </div>
-      <div class="live-actions">
-        <button class="vote-btn vote-on" id="btnVoteOn">⚡ Світло є зараз</button>
-        <button class="vote-btn vote-off" id="btnVoteOff">⊘ Вимкнули зараз</button>
-      </div>
-      <div class="vote-hint" id="voteHint"></div>
-    </div>
-
-    <div class="card" id="factStatsCard">
-      <button type="button" class="spoiler-btn" id="factSpoilerBtn" aria-expanded="false">
-        <span>📊 Фактична статистика (Графік vs Факт)</span>
-        <span id="factSpoilerArrow">▾</span>
+      <button type="button" class="live-spoiler-btn" id="liveSpoilerBtn" aria-expanded="false">
+        <span class="live-spoiler-left">
+          <span class="card-title" id="liveCardTitle">Ситуація по факту • Черга 2.1</span>
+        </span>
+        <span class="live-spoiler-right">
+          <span class="live-badge">LIVE</span>
+          <span class="spoiler-chevron" id="liveSpoilerChevron">▾</span>
+        </span>
       </button>
-      <div class="spoiler-body" id="factSpoilerBody" hidden>
-        <div>
-          <div class="stat-sub-title">Графік (24 год)</div>
-          <div class="mini-bar-24" id="statPlanBar"></div>
+
+      <div class="live-spoiler-body" id="liveSpoilerBody" hidden>
+        <div class="live-status-box" id="liveStatusBox">
+          <div class="live-main-text" id="liveMainText">Поки немає свіжих відміток від людей</div>
+          <div class="live-sub-text" id="liveSubText">Натисніть кнопку нижче, якщо у вас зараз увімкнули або вимкнули світло</div>
         </div>
-        <div>
-          <div class="stat-sub-title">Факт за голосами (24 год)</div>
-          <div class="mini-bar-24" id="statFactBar"></div>
+        <div class="live-actions">
+          <button class="vote-btn vote-on" id="btnVoteOn">⚡ Світло є зараз</button>
+          <button class="vote-btn vote-off" id="btnVoteOff">⊘ Вимкнули зараз</button>
         </div>
-        <div>
-          <div class="stat-sub-title">Хронологія змін статусу (факт)</div>
-          <ul class="events-list" id="statEventsList"></ul>
-        </div>
-        <div>
-          <div class="stat-sub-title">Стан по всіх чергах (останні 45 хв)</div>
-          <div class="queues-mini-grid" id="statAllQueuesGrid"></div>
-        </div>
+        <div class="vote-hint" id="voteHint"></div>
       </div>
     </div>
 
@@ -448,13 +412,6 @@
           <option value="60">за 60 хв</option>
         </select>
       </div>
-      <div class="rem-select-row">
-        <span>Показувати блок фактичної статистики</span>
-        <label class="switch">
-          <input type="checkbox" id="showFactStatsToggle" checked />
-          <span class="slider"></span>
-        </label>
-      </div>
       <button class="test-btn" id="testNotifBtn">Перевірити як прийде сповіщення</button>
     </div>
   </div>
@@ -471,10 +428,8 @@
     let scheduleJson = null;
     let scheduleLastModified = null;
     let rawVotesMap = null;
-    let allVotesByQueue = {};
     let remMinutes = 15;
     let remEnabled = false;
-    let showFactStats = true;
     let notifiedEventKey = "";
 
     function getDeviceVoterId() {
@@ -494,11 +449,9 @@
     const remToggle = document.getElementById("remToggle");
     const remSelect = document.getElementById("remMinutesSelect");
     const remTitle = document.getElementById("remTitle");
-    const showFactStatsToggle = document.getElementById("showFactStatsToggle");
-    const factStatsCard = document.getElementById("factStatsCard");
-    const factSpoilerBtn = document.getElementById("factSpoilerBtn");
-    const factSpoilerBody = document.getElementById("factSpoilerBody");
-    const factSpoilerArrow = document.getElementById("factSpoilerArrow");
+    const liveSpoilerBtn = document.getElementById("liveSpoilerBtn");
+    const liveSpoilerBody = document.getElementById("liveSpoilerBody");
+    const liveSpoilerChevron = document.getElementById("liveSpoilerChevron");
 
     try {
       currentQueue = localStorage.getItem("dtek_q") || "2.1";
@@ -507,30 +460,17 @@
         remMinutes = savedMins;
       }
       remEnabled = localStorage.getItem("dtek_rem_on") === "1";
-      const savedFactPref = localStorage.getItem("dtek_show_fact_stats");
-      if (savedFactPref !== null) showFactStats = savedFactPref === "1";
     } catch (_) {}
 
     remSelect.value = String(remMinutes);
     remToggle.checked = remEnabled;
     remTitle.textContent = `Нагадування за ${remMinutes} хв`;
-    showFactStatsToggle.checked = showFactStats;
-    factStatsCard.style.display = showFactStats ? "" : "none";
 
-    showFactStatsToggle.onchange = () => {
-      showFactStats = showFactStatsToggle.checked;
-      factStatsCard.style.display = showFactStats ? "" : "none";
-      try {
-        localStorage.setItem("dtek_show_fact_stats", showFactStats ? "1" : "0");
-      } catch (_) {}
-    };
-
-    factSpoilerBtn.onclick = () => {
-      const isOpen = factSpoilerBtn.getAttribute("aria-expanded") === "true";
-      factSpoilerBtn.setAttribute("aria-expanded", String(!isOpen));
-      factSpoilerBody.hidden = isOpen;
-      factSpoilerArrow.textContent = isOpen ? "▾" : "▴";
-      if (!isOpen) renderFactStatistics();
+    liveSpoilerBtn.onclick = () => {
+      const isOpen = liveSpoilerBtn.getAttribute("aria-expanded") === "true";
+      liveSpoilerBtn.setAttribute("aria-expanded", String(!isOpen));
+      liveSpoilerBody.hidden = isOpen;
+      liveSpoilerChevron.textContent = isOpen ? "▾" : "▴";
     };
 
     remSelect.onchange = () => {
@@ -765,123 +705,12 @@
       }
     }
 
-    function summarizeVotesMap(votesObj, nowMs = Date.now()) {
-      let onCount = 0;
-      let offCount = 0;
-      if (!votesObj || typeof votesObj !== "object") {
-        return { state: "none", onCount, offCount };
-      }
-      Object.values(votesObj).forEach(v => {
-        if (!v || typeof v.ts !== "number" || (nowMs - v.ts > VOTE_WINDOW_MS)) return;
-        if (v.status === "on") onCount++;
-        else if (v.status === "off") offCount++;
-      });
-      if (onCount === 0 && offCount === 0) return { state: "none", onCount, offCount };
-      if (offCount > onCount) return { state: "off", onCount, offCount };
-      if (onCount > offCount) return { state: "on", onCount, offCount };
-      return { state: "split", onCount, offCount };
-    }
-
-    function renderFactStatistics() {
-      if (!showFactStats || factSpoilerBody.hidden) return;
-
-      const planBar = document.getElementById("statPlanBar");
-      const factBar = document.getElementById("statFactBar");
-      const eventsList = document.getElementById("statEventsList");
-      const queuesGrid = document.getElementById("statAllQueuesGrid");
-
-      const todayPlan = buildTodayStates();
-      planBar.innerHTML = "";
-      todayPlan.forEach((st, h) => {
-        const cls = st === 1 ? "off" : st === 2 ? "maybe" : "";
-        planBar.innerHTML += `<div class="mini-seg ${cls}" title="${pad(h)}:00"></div>`;
-      });
-
-      const now = new Date();
-      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      const hourBuckets = Array.from({ length: 24 }, () => ({ on: 0, off: 0 }));
-      const dayVotes = [];
-
-      if (rawVotesMap && typeof rawVotesMap === "object") {
-        Object.values(rawVotesMap).forEach(v => {
-          if (!v || typeof v.ts !== "number" || (v.status !== "on" && v.status !== "off")) return;
-          if (v.ts >= startOfDay && v.ts <= startOfDay + 24 * 3600 * 1000) {
-            const h = new Date(v.ts).getHours();
-            if (v.status === "on") hourBuckets[h].on++;
-            else hourBuckets[h].off++;
-            dayVotes.push(v);
-          }
-        });
-      }
-
-      factBar.innerHTML = "";
-      for (let h = 0; h < 24; h++) {
-        const b = hourBuckets[h];
-        let cls = "nodata";
-        if (b.off > b.on) cls = "off";
-        else if (b.on > b.off) cls = "on";
-        else if (b.on > 0 && b.off > 0) cls = "maybe";
-        factBar.innerHTML += `<div class="mini-seg ${cls}" title="${pad(h)}:00"></div>`;
-      }
-
-      dayVotes.sort((a, b) => a.ts - b.ts);
-      const transitions = [];
-      let lastStatus = null;
-      dayVotes.forEach(v => {
-        if (v.status !== lastStatus) {
-          const dt = new Date(v.ts);
-          transitions.push({
-            time: `${pad(dt.getHours())}:${pad(dt.getMinutes())}`,
-            status: v.status
-          });
-          lastStatus = v.status;
-        }
-      });
-
-      if (transitions.length === 0) {
-        eventsList.innerHTML = `<li>За сьогодні ще немає зафіксованих змін статусу по черзі ${currentQueue}.</li>`;
-      } else {
-        eventsList.innerHTML = transitions.slice(-8).map(tr => {
-          const text = tr.status === "off" ? "Фактичне відключення" : "Фактичне включення світла";
-          return `<li><strong>${tr.time}</strong> — ${text}</li>`;
-        }).join("");
-      }
-
-      queuesGrid.innerHTML = "";
-      QUEUES.forEach(q => {
-        const key = queueKey(q);
-        const qMap = q === currentQueue ? rawVotesMap : allVotesByQueue[key];
-        const sum = summarizeVotesMap(qMap, Date.now());
-        let badge = `<span class="q-dot-none">—</span>`;
-        if (sum.state === "on") badge = `<span class="q-dot-on">● Є</span>`;
-        else if (sum.state === "off") badge = `<span class="q-dot-off">● Нема</span>`;
-        else if (sum.state === "split") badge = `<span style="color:var(--amber);font-weight:800;">◐ 50/50</span>`;
-        queuesGrid.innerHTML += `<div class="q-mini-item"><span>${q}</span>${badge}</div>`;
-      });
-    }
-
     async function loadLiveStatus() {
-      try {
-        const allRes = await fetch(`${FIREBASE_DB_URL}/votes.json?t=${Date.now()}`);
-        if (allRes.ok) {
-          const parsedAll = await allRes.json();
-          if (parsedAll && typeof parsedAll === "object") {
-            allVotesByQueue = parsedAll;
-            rawVotesMap = parsedAll[queueKey(currentQueue)] || null;
-            renderLiveBox();
-            renderFactStatistics();
-            return;
-          }
-        }
-      } catch (_) {}
-
       try {
         const res = await fetch(`${FIREBASE_DB_URL}/votes/${queueKey(currentQueue)}.json?t=${Date.now()}`);
         if (res.ok) {
           rawVotesMap = await res.json();
-          allVotesByQueue[queueKey(currentQueue)] = rawVotesMap;
           renderLiveBox();
-          renderFactStatistics();
         }
       } catch (_) {}
     }
@@ -926,9 +755,7 @@
 
         if (!rawVotesMap || typeof rawVotesMap !== "object") rawVotesMap = {};
         rawVotesMap[VOTER_ID] = payload;
-        allVotesByQueue[queueKey(currentQueue)] = rawVotesMap;
         renderLiveBox();
-        renderFactStatistics();
 
         try {
           localStorage.setItem(storageKey, JSON.stringify({ status: newStatus, time: Date.now() }));
@@ -1215,7 +1042,6 @@
         }
       } catch (_) {}
       render();
-      renderFactStatistics();
       checkReminder();
     }
 
