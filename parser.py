@@ -23,6 +23,11 @@ SOURCES = [
     },
 ]
 
+BACKUP_SOURCES = [
+    {"name": "backup_tg_dtek_odessa_info", "url": "https://t.me/s/dtek_odesa_info"},
+    {"name": "backup_tg_odessa_svitlo", "url": "https://t.me/s/odessa_svitlo"},
+]
+
 ALL_QUEUES = [
     "1.1",
     "1.2",
@@ -44,6 +49,10 @@ LIGHT_RE = re.compile(
 )
 
 
+def log_msg(level, message):
+  print(f"[{level}] {message}")
+
+
 def get_kyiv_now():
   return datetime.now(timezone(timedelta(hours=2)))
 
@@ -62,11 +71,12 @@ def run_tesseract(img_bytes):
       )
       if proc.returncode == 0:
         return proc.stdout.strip()
+      log_msg("WARN", f"Tesseract exit={proc.returncode}: {proc.stderr.strip()}")
     finally:
       if os.path.exists(tmp_path):
         os.remove(tmp_path)
-  except Exception:
-    pass
+  except Exception as e:
+    log_msg("WARN", f"OCR error: {type(e).__name__}: {e}")
   return ""
 
 
@@ -153,67 +163,90 @@ def extract_intervals_for_queues(clean_text):
   return found
 
 
+def process_source(src, votes, source_reports, samples, warnings, is_backup=False):
+  name = src["name"]
+  url = src["url"]
+  tag = "BACKUP" if is_backup else "PRIMARY"
+  try:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+                " AppleWebKit/537.36"
+            ),
+            "Accept-Language": "uk-UA,uk;q=0.9,ru;q=0.8",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+      raw_html = resp.read().decode("utf-8", errors="ignore")
+
+      if "t.me/s/" in url:
+        entries = extract_tg_entries(raw_html)
+        light_entries = [e for e in entries if LIGHT_RE.search(e["text"])]
+        if not light_entries:
+          light_entries = [e for e in entries if e["images"]][-2:]
+        else:
+          light_entries = light_entries[-2:]
+
+        parts = []
+        for e in light_entries:
+          if e["text"]:
+            parts.append(e["text"])
+          for img_url in e["images"][:2]:
+            try:
+              img_bytes = fetch_image_bytes(img_url)
+              ocr_txt = run_tesseract(img_bytes)
+              if ocr_txt:
+                parts.append(ocr_txt)
+            except Exception as img_err:
+              log_msg("WARN", f"{name} image fetch error: {type(img_err).__name__}")
+              continue
+        target_text = "\n".join(parts)
+        if name in ("tg_Sila_GO", "tg_xydessa") and target_text:
+          samples[name] = target_text[:450]
+      else:
+        target_text = strip_generic_html(raw_html)
+
+      parsed = extract_intervals_for_queues(target_text)
+      matched_q_count = sum(1 for v in parsed.values() if v)
+      source_reports[name] = f"ok (queues_found: {matched_q_count})"
+      log_msg("INFO", f"[{tag}] {name}: ok, queues_found={matched_q_count}")
+
+      if matched_q_count == 0:
+        msg = f"{name}: источник ответил, но интервалы очередей не распознаны"
+        warnings.append(msg)
+        log_msg("WARN", msg)
+
+      for q, hrs in parsed.items():
+        for h in hrs:
+          votes[q][h] += 1
+      return matched_q_count
+  except Exception as e:
+    err_detail = f"err: {type(e).__name__}"
+    source_reports[name] = err_detail
+    msg = f"{name}: {err_detail} ({e})"
+    warnings.append(msg)
+    log_msg("ERROR", f"[{tag}] {msg}")
+    return 0
+
+
 def run_consensus_parser():
   now_str = get_kyiv_now().strftime("%Y-%m-%d %H:%M:%S")
   votes = {q: defaultdict(int) for q in ALL_QUEUES}
   source_reports = {}
   samples = {}
-  ocr_used_count = 0
+  warnings = []
+  total_matched = 0
 
   for src in SOURCES:
-    name = src["name"]
-    url = src["url"]
-    try:
-      req = urllib.request.Request(
-          url,
-          headers={
-              "User-Agent": (
-                  "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-                  " AppleWebKit/537.36"
-              ),
-              "Accept-Language": "uk-UA,uk;q=0.9,ru;q=0.8",
-          },
-      )
-      with urllib.request.urlopen(req, timeout=15) as resp:
-        raw_html = resp.read().decode("utf-8", errors="ignore")
+    total_matched += process_source(src, votes, source_reports, samples, warnings, is_backup=False)
 
-        if "t.me/s/" in url:
-          entries = extract_tg_entries(raw_html)
-          # Ищем посты про свет/графики
-          light_entries = [e for e in entries if LIGHT_RE.search(e["text"])]
-          # Если таких нет по подписи, берем самые свежие посты с картинками (на случай альбома без подписи)
-          if not light_entries:
-            light_entries = [e for e in entries if e["images"]][-2:]
-          else:
-            light_entries = light_entries[-2:]
-
-          parts = []
-          for e in light_entries:
-            if e["text"]:
-              parts.append(e["text"])
-            for img_url in e["images"][:2]:
-              try:
-                img_bytes = fetch_image_bytes(img_url)
-                ocr_txt = run_tesseract(img_bytes)
-                if ocr_txt:
-                  ocr_used_count += 1
-                  parts.append(ocr_txt)
-              except Exception:
-                continue
-          target_text = "\n".join(parts)
-          if name in ("tg_Sila_GO", "tg_xydessa") and target_text:
-            samples[name] = target_text[:450]
-        else:
-          target_text = strip_generic_html(raw_html)
-
-        parsed = extract_intervals_for_queues(target_text)
-        matched_q_count = sum(1 for v in parsed.values() if v)
-        source_reports[name] = f"ok (queues_found: {matched_q_count})"
-        for q, hrs in parsed.items():
-          for h in hrs:
-            votes[q][h] += 1
-    except Exception as e:
-      source_reports[name] = f"err: {type(e).__name__}"
+  active_primary = sum(1 for v in source_reports.values() if v.startswith("ok"))
+  if active_primary == 0 or total_matched == 0:
+    log_msg("WARN", "Основные источники дали слабый результат — подключаем резервные")
+    for bsrc in BACKUP_SOURCES:
+      total_matched += process_source(bsrc, votes, source_reports, samples, warnings, is_backup=True)
 
   confirmed_queues = {}
   single_queues = {}
@@ -223,14 +256,15 @@ def run_consensus_parser():
     confirmed_queues[q] = confirmed if confirmed else single
     single_queues[q] = single
 
-  active_sources = sum(
-      1 for v in source_reports.values() if v.startswith("ok")
-  )
+  active_sources = sum(1 for v in source_reports.values() if v.startswith("ok"))
+  failed_sources = [k for k, v in source_reports.items() if not v.startswith("ok")]
+
   result = {
       "updated_at": now_str,
       "region": "Odesa",
-      "status": f"consensus_{active_sources}_of_{len(SOURCES)}_sources",
-      "ocr_images_processed": ocr_used_count,
+      "status": f"consensus_{active_sources}_of_{len(source_reports)}_sources",
+      "failed_sources": failed_sources,
+      "warnings": warnings,
       "sources": source_reports,
       "samples": samples,
       "queues": confirmed_queues,
@@ -239,6 +273,7 @@ def run_consensus_parser():
 
   with open("schedule.json", "w", encoding="utf-8") as f:
     json.dump(result, f, ensure_ascii=False, indent=2)
+  log_msg("INFO", f"Saved schedule.json at {now_str}, active_sources={active_sources}")
 
 
 if __name__ == "__main__":
