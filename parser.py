@@ -1,14 +1,18 @@
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+import html as html_lib
 import json
+import os
 import re
+import subprocess
+import tempfile
 import urllib.request
 
-# Открытые источники: веб-ленты Telegram-каналов (t.me/s/...) + веб-агрегаторы по Одессе
 SOURCES = [
+    {"name": "tg_Sila_GO", "url": "https://t.me/s/Sila_GO"},
+    {"name": "tg_xydessa", "url": "https://t.me/s/xydessa"},
     {"name": "tg_svet_odesaa", "url": "https://t.me/s/svet_odesaa"},
     {"name": "tg_svet_odessaa", "url": "https://t.me/s/svet_odessaa"},
-    {"name": "tg_odessa_life", "url": "https://t.me/s/odessalife"},
     {
         "name": "alerts_energy_odesa",
         "url": "https://alerts.energy/odeska-oblast/dtek-oblenergo",
@@ -34,29 +38,96 @@ ALL_QUEUES = [
     "6.2",
 ]
 
+LIGHT_RE = re.compile(
+    r"(світл|свет|дтек|дтэк|черг|очеред|відключ|отключ|графік|график|gpv)",
+    re.I,
+)
+
 
 def get_kyiv_now():
   return datetime.now(timezone(timedelta(hours=2)))
 
 
-def strip_html(html_text):
-  # Оставляем только свежую нижнюю часть страницы (последние сообщения в t.me/s/)
-  text = re.sub(
-      r"<script.*?</script>", " ", html_text, flags=re.S | re.I
+def run_tesseract(img_bytes):
+  try:
+    with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tmp:
+      tmp.write(img_bytes)
+      tmp_path = tmp.name
+    try:
+      proc = subprocess.run(
+          ["tesseract", tmp_path, "stdout", "-l", "ukr+rus", "--psm", "6"],
+          capture_output=True,
+          text=True,
+          timeout=25,
+      )
+      if proc.returncode == 0:
+        return proc.stdout.strip()
+    finally:
+      if os.path.exists(tmp_path):
+        os.remove(tmp_path)
+  except Exception:
+    pass
+  return ""
+
+
+def fetch_image_bytes(img_url):
+  req = urllib.request.Request(
+      img_url,
+      headers={
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+          "Referer": "https://t.me/",
+      },
   )
+  with urllib.request.urlopen(req, timeout=15) as resp:
+    return resp.read()
+
+
+def extract_tg_entries(raw_html):
+  """Извлекает последние посты с текстом и ссылками на картинки из t.me/s/."""
+  msg_blocks = re.findall(
+      r'<div class="tgme_widget_message_bubble".*?(?=<div class="tgme_widget_message_bubble"|$)',
+      raw_html,
+      flags=re.S | re.I,
+  )
+  entries = []
+  for block in msg_blocks[-25:]:
+    text_m = re.search(
+        r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>',
+        block,
+        flags=re.S | re.I,
+    )
+    txt = ""
+    if text_m:
+      txt = re.sub(r"<br\s*/?>", "\n", text_m.group(1), flags=re.I)
+      txt = re.sub(r"<[^>]+>", " ", txt)
+      txt = html_lib.unescape(txt)
+      txt = re.sub(r"[ \t]+", " ", txt).strip()
+
+    img_urls = []
+    for style_m in re.finditer(
+        r'class="tgme_widget_message_photo_wrap"[^>]*style="[^"]*background-image:\s*url\([\'"]([^\'"]+)[\'"]\)',
+        block,
+        flags=re.I,
+    ):
+      img_urls.append(html_lib.unescape(style_m.group(1)))
+
+    if txt or img_urls:
+      entries.append({"text": txt, "images": img_urls})
+  return entries
+
+
+def strip_generic_html(raw_html):
+  text = re.sub(r"<script.*?</script>", " ", raw_html, flags=re.S | re.I)
   text = re.sub(r"<style.*?</style>", " ", text, flags=re.S | re.I)
   text = re.sub(r"<[^>]+>", " ", text)
-  text = re.sub(r"\s+", " ", text)
-  return text[-18000:]
+  text = html_lib.unescape(text)
+  return re.sub(r"\s+", " ", text)[-15000:]
 
 
 def extract_intervals_for_queues(clean_text):
-  """Ищет в тексте упоминания очередей (1.1..6.2) и привязанные к ним интервалы времени."""
   found = defaultdict(set)
-
-  # Разбиваем текст на локальные фрагменты вокруг упоминания очереди
   pattern_q = re.compile(
-      r"(?:черг[аиу]|очеред[ьи]|групп[аы]|gpv)\s*[:\-]?\s*([1-6]\.[12](?:\s*[,таі&]\s*[1-6]\.[12])*)",
+      r"(?:черг[аиу]|очеред[ьи]|групп[аы]|gpv)?\s*([1-6]\.[12](?:\s*[,таі&/]\s*[1-6]\.[12])*)",
       re.I,
   )
   pattern_time = re.compile(
@@ -65,9 +136,7 @@ def extract_intervals_for_queues(clean_text):
 
   for match in pattern_q.finditer(clean_text):
     q_list = re.findall(r"[1-6]\.[12]", match.group(1))
-    # Смотрим окно в 220 символов после упоминания очереди
-    window = clean_text[match.end() : match.end() + 220]
-    # Обрезаем окно, если началась следующая очередь
+    window = clean_text[match.end() : match.end() + 260]
     next_q = pattern_q.search(window)
     if next_q:
       window = window[: next_q.start()]
@@ -81,7 +150,6 @@ def extract_intervals_for_queues(clean_text):
       for h in range(max(0, start_h), min(24, end_h)):
         for q in q_list:
           found[q].add(h)
-
   return found
 
 
@@ -89,6 +157,8 @@ def run_consensus_parser():
   now_str = get_kyiv_now().strftime("%Y-%m-%d %H:%M:%S")
   votes = {q: defaultdict(int) for q in ALL_QUEUES}
   source_reports = {}
+  samples = {}
+  ocr_used_count = 0
 
   for src in SOURCES:
     name = src["name"]
@@ -106,8 +176,37 @@ def run_consensus_parser():
       )
       with urllib.request.urlopen(req, timeout=15) as resp:
         raw_html = resp.read().decode("utf-8", errors="ignore")
-        clean = strip_html(raw_html)
-        parsed = extract_intervals_for_queues(clean)
+
+        if "t.me/s/" in url:
+          entries = extract_tg_entries(raw_html)
+          # Ищем посты про свет/графики
+          light_entries = [e for e in entries if LIGHT_RE.search(e["text"])]
+          # Если таких нет по подписи, берем самые свежие посты с картинками (на случай альбома без подписи)
+          if not light_entries:
+            light_entries = [e for e in entries if e["images"]][-2:]
+          else:
+            light_entries = light_entries[-2:]
+
+          parts = []
+          for e in light_entries:
+            if e["text"]:
+              parts.append(e["text"])
+            for img_url in e["images"][:2]:
+              try:
+                img_bytes = fetch_image_bytes(img_url)
+                ocr_txt = run_tesseract(img_bytes)
+                if ocr_txt:
+                  ocr_used_count += 1
+                  parts.append(ocr_txt)
+              except Exception:
+                continue
+          target_text = "\n".join(parts)
+          if name in ("tg_Sila_GO", "tg_xydessa") and target_text:
+            samples[name] = target_text[:450]
+        else:
+          target_text = strip_generic_html(raw_html)
+
+        parsed = extract_intervals_for_queues(target_text)
         matched_q_count = sum(1 for v in parsed.values() if v)
         source_reports[name] = f"ok (queues_found: {matched_q_count})"
         for q, hrs in parsed.items():
@@ -117,15 +216,12 @@ def run_consensus_parser():
       source_reports[name] = f"err: {type(e).__name__}"
 
   confirmed_queues = {}
-  tentative_queues = {}
-
+  single_queues = {}
   for q in ALL_QUEUES:
-    # Консенсус: совпало минимум у 2 источников
     confirmed = sorted([h for h, cnt in votes[q].items() if cnt >= 2])
-    # Запасной вариант: нашлось хотя бы в 1 источнике
     single = sorted([h for h, cnt in votes[q].items() if cnt == 1])
     confirmed_queues[q] = confirmed if confirmed else single
-    tentative_queues[q] = single
+    single_queues[q] = single
 
   active_sources = sum(
       1 for v in source_reports.values() if v.startswith("ok")
@@ -134,9 +230,11 @@ def run_consensus_parser():
       "updated_at": now_str,
       "region": "Odesa",
       "status": f"consensus_{active_sources}_of_{len(SOURCES)}_sources",
+      "ocr_images_processed": ocr_used_count,
       "sources": source_reports,
+      "samples": samples,
       "queues": confirmed_queues,
-      "single_source_hints": tentative_queues,
+      "single_source_hints": single_queues,
   }
 
   with open("schedule.json", "w", encoding="utf-8") as f:
