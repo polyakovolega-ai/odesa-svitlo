@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#090d16" />
+  <link rel="manifest" href="./manifest.json" />
   <title>ДТЕК Одеса — Графік відключень</title>
   <style>
     :root {
@@ -157,9 +158,6 @@
     }
 
     /* Intervals list */
-    .link-btn {
-      background: none; border: none; color: var(--blue); font-size: 0.78rem; font-weight: 700; cursor: pointer;
-    }
     .intervals { display: flex; flex-direction: column; gap: 8px; }
     .iv-row {
       display: flex; justify-content: space-between; align-items: center;
@@ -270,7 +268,6 @@
     <div class="card">
       <div class="card-top">
         <div class="card-title">Інтервали за графіком</div>
-        <button class="link-btn" id="editTestBtn">✎ Змінити / Тест</button>
       </div>
       <div class="intervals" id="intervalsList"></div>
     </div>
@@ -295,12 +292,9 @@
     let currentQueue = "2.1";
     let dayMode = "today";
     let scheduleJson = null;
-    let customStates = null;
 
     try {
       currentQueue = localStorage.getItem("dtek_q") || "2.1";
-      const rawCustom = localStorage.getItem("dtek_custom");
-      if (rawCustom) customStates = JSON.parse(rawCustom);
     } catch (_) {}
 
     const qSelect = document.getElementById("queueSelect");
@@ -315,9 +309,7 @@
       currentQueue = qSelect.value;
       try {
         localStorage.setItem("dtek_q", currentQueue);
-        localStorage.removeItem("dtek_custom");
       } catch (_) {}
-      customStates = null;
       render();
     };
 
@@ -348,7 +340,6 @@
     }
 
     function buildTodayStates() {
-      if (Array.isArray(customStates) && customStates.length === 24) return customStates;
       const arr = new Array(24).fill(0);
       const offList = (scheduleJson && scheduleJson.queues && scheduleJson.queues[currentQueue]) || [];
       offList.forEach(h => {
@@ -500,39 +491,12 @@
             </div>
             <span class="iv-badge ${badgeCls}">${iv.len} год</span>
           `;
-
-          if (dayMode === "today" && Array.isArray(customStates)) {
-            row.style.cursor = "pointer";
-            row.onclick = () => {
-              const nextSt = (iv.state + 1) % 3;
-              for (let h = iv.start; h < iv.end; h++) customStates[h] = nextSt;
-              try { localStorage.setItem("dtek_custom", JSON.stringify(customStates)); } catch (_) {}
-              render();
-            };
-          }
           listEl.appendChild(row);
         });
       } catch (e) {
         document.getElementById("clockSub").textContent = "Помилка відображення";
       }
     }
-
-    document.getElementById("editTestBtn").onclick = () => {
-      if (dayMode !== "today") {
-        alert("Редагування доступне для вкладки «Сьогодні».");
-        return;
-      }
-      if (!Array.isArray(customStates)) {
-        customStates = [...buildTodayStates()];
-        try { localStorage.setItem("dtek_custom", JSON.stringify(customStates)); } catch (_) {}
-        alert("Режим «Змінити / Тест» увімкнено. Натискайте на інтервали нижче, щоб змінювати їхній стан.");
-      } else {
-        customStates = null;
-        try { localStorage.removeItem("dtek_custom"); } catch (_) {}
-        alert("Повернуто дані з графіка.");
-      }
-      render();
-    };
 
     document.getElementById("testNotifBtn").onclick = async () => {
       if ("Notification" in window) {
@@ -553,6 +517,12 @@
         if (res.ok) scheduleJson = await res.json();
       } catch (_) {}
       render();
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
     }
 
     render();
