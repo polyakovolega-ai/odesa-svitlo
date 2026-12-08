@@ -1,0 +1,17 @@
+{
+  "name": "ДТЕК Одеса — Графік відключень",
+  "short_name": "Світло Одеса",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%23111827'/%3E%3Cpath d='M108 26L46 106h44l-6 60 62-80h-44l6-60z' fill='%23f59e0b'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
