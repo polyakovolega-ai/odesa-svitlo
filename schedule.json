@@ -1,8 +1,12 @@
 {
-  "updated_at": "2026-12-08 14:56:06",
-  "source_updated": "",
+  "updated_at": "2026-12-08 15:12:43",
   "region": "Odesa",
-  "status": "error: HTTP Error 404: Not Found",
+  "status": "no_match",
+  "debug": {
+    "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/odesa.json": "HTTP 404",
+    "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/refs/heads/main/data/odesa.json": "HTTP 404",
+    "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/odesa.json": "HTTP 404"
+  },
   "queues": {
     "1.1": [],
     "1.2": [],
