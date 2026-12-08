@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 import urllib.request
 
 ALERTS_BASE = "https://alerts.energy/odeska-oblast/dtek-oblenergo"
@@ -20,13 +21,6 @@ TG_SOURCES = [
 BACKUP_TG_SOURCES = [
     {"name": "backup_tg_dtek_odessa_info", "url": "https://t.me/s/dtek_odesa_info"},
     {"name": "backup_tg_odessa_svitlo", "url": "https://t.me/s/odessa_svitlo"},
-]
-
-WEB_SOURCES = [
-    {
-        "name": "hromadske_od",
-        "url": "https://hromadske.od.ua/grafik-vidkliuchen-svitla/",
-    },
 ]
 
 ALL_QUEUES = [
@@ -45,12 +39,17 @@ ALL_QUEUES = [
 ]
 
 LIGHT_RE = re.compile(
-    r"(світл|свет|дтек|дтэк|черг|очеред|відключ|отключ|графік|график|gpv|оновлен)",
+    r"(світл|свет|дтек|дтэк|черг|очеред|відключ|отключ|графік|график|gpv|оновлен|зміни)",
+    re.I,
+)
+
+UPDATE_HEADER_RE = re.compile(
+    r"(оновлен\w*\s+графік|зміни\s+для\s+черг|актуал\w*\s+графік|обновлен\w*\s+график)",
     re.I,
 )
 
 NO_OUTAGE_RE = re.compile(
-    r"(без\s+відключ\w*|без\s+отключ\w*|відключ\w*\s+немає|отключ\w*\s+нет|без\s+світл\w*\s+не\s+план\w*|без\s+света)",
+    r"(без\s+відключ\w*|без\s+отключ\w*|відключ\w*\s+немає|отключ\w*\s+нет|світло\s+є\s+весь\s+день|без\s+света)",
     re.I,
 )
 
@@ -77,24 +76,35 @@ def get_kyiv_now():
   return datetime.now(timezone(timedelta(hours=2)))
 
 
-def fetch_url_text(url, referer=None, timeout=15):
+def fetch_url_text(url, referer=None, timeout=15, retries=2, retry_delay=1.5):
   headers = {
       "User-Agent": (
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
           " AppleWebKit/537.36 (KHTML, like Gecko)"
-          " Chrome/124.0.0.0 Safari/537.36"
+          " Chrome/125.0.0.0 Safari/537.36"
       ),
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "Accept-Language": "uk-UA,uk;q=0.9,ru;q=0.8,en;q=0.6",
+      "Connection": "close",
   }
   if referer:
     headers["Referer"] = referer
-  req = urllib.request.Request(url, headers=headers)
-  with urllib.request.urlopen(req, timeout=timeout) as resp:
-    raw = resp.read()
+
+  last_err = None
+  for attempt in range(retries):
     try:
-      return raw.decode("utf-8")
-    except UnicodeDecodeError:
-      return raw.decode("utf-8", errors="ignore")
+      req = urllib.request.Request(url, headers=headers)
+      with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read()
+        try:
+          return raw.decode("utf-8")
+        except UnicodeDecodeError:
+          return raw.decode("utf-8", errors="ignore")
+    except Exception as e:
+      last_err = e
+      if attempt + 1 < retries:
+        time.sleep(retry_delay * (attempt + 1))
+  raise last_err
 
 
 def run_tesseract(img_bytes):
@@ -182,9 +192,7 @@ def time_range_to_hours(sh, sm, eh, em):
   if not (0 <= sh <= 24 and 0 <= sm < 60 and 0 <= eh <= 24 and 0 <= em < 60):
     return []
   start_h = sh + (1 if sm >= 45 else 0)
-  if eh == 0 and em == 0:
-    end_h = 24
-  elif eh == 24 and em == 0:
+  if (eh == 0 and em == 0) or (eh == 24 and em == 0):
     end_h = 24
   else:
     end_h = eh + (1 if em >= 30 else 0)
@@ -199,7 +207,6 @@ def parse_alerts_queue_page(raw_html):
   off_hours = set()
   has_explicit_schedule = False
 
-  # Ищем строки вида "00:00 - 01:00 ..." или "13:00–21:00 ..."
   for m in HOUR_SLOT_RE.finditer(clean):
     sh, sm, eh, em = map(int, m.groups()[:4])
     ctx = m.group(0).lower()
@@ -214,19 +221,6 @@ def parse_alerts_queue_page(raw_html):
   if has_explicit_schedule:
     return True, sorted(off_hours)
 
-  # Резервный разбор интервалов на странице очереди
-  fallback_hours = set()
-  for tm in TIME_RANGE_RE.finditer(clean):
-    sh, sm, eh, em = map(int, tm.groups())
-    ctx = clean[max(0, tm.start() - 40) : min(len(clean), tm.end() + 40)].lower()
-    if "без відключ" in ctx:
-      continue
-    for h in time_range_to_hours(sh, sm, eh, em):
-      fallback_hours.add(h)
-
-  if fallback_hours:
-    return True, sorted(fallback_hours)
-
   if NO_OUTAGE_RE.search(clean):
     return True, []
 
@@ -237,16 +231,30 @@ def extract_intervals_and_no_outage(clean_text):
   """
   Возвращает:
     found_hours: dict[q] -> set(hours)
-    explicit_no_outage: set(queues), для которых явно указано «без відключень» без интервалов
+    explicit_no_outage: dict[q] -> int (вес явного сигнала «без відключень»)
   """
   found_hours = defaultdict(set)
-  explicit_no_outage = set()
+  explicit_no_outage = defaultdict(int)
+  is_fresh_update = bool(UPDATE_HEADER_RE.search(clean_text))
 
-  # 1. Построчный поиск формата "6.2: без відключень" или "1.1, 1.2: 17:00-21:00"
+  # 1. Общая строка вида "Черги без відключень: 5.1, 5.2, 6.1, 6.2"
   for line in clean_text.splitlines():
     line_s = line.strip()
     if not line_s:
       continue
+    if re.search(r"черг[аи]\s+без\s+відключ", line_s, re.I):
+      for q in re.findall(r"[1-6]\.[12]", line_s):
+        explicit_no_outage[q] += 3 if is_fresh_update else 2
+
+  # 2. Построчный разбор "6.2: без відключень" или "1.1: 17:00–21:00"
+  for line in clean_text.splitlines():
+    line_s = line.strip()
+    if not line_s:
+      continue
+    # Пропускаем обзорные заголовки "Черги з відключеннями: 1.1, 1.2..." и "Зміни для черг: 1.2, 6.2"
+    if re.match(r"^(?:черги\s+з\s+відключ|зміни\s+для\s+черг|оновлено\s+графік)", line_s, re.I):
+      continue
+
     q_match = QUEUE_LIST_RE.search(line_s)
     if not q_match:
       continue
@@ -266,51 +274,52 @@ def extract_intervals_and_no_outage(clean_text):
             found_hours[q].add(h)
     elif NO_OUTAGE_RE.search(tail):
       for q in q_list:
-        explicit_no_outage.add(q)
+        explicit_no_outage[q] += 3 if is_fresh_update else 2
 
-  # 2. Оконный поиск по всему тексту на случай склеенных строк
-  flat_text = re.sub(r"\s+", " ", clean_text)
-  for match in QUEUE_LIST_RE.finditer(flat_text):
-    q_list = re.findall(r"[1-6]\.[12]", match.group(1))
-    if not q_list:
-      continue
-    window = flat_text[match.end() : match.end() + 260]
-    next_q = QUEUE_LIST_RE.search(window)
-    if next_q:
-      window = window[: next_q.start()]
+  # 3. Оконный разбор только если построчно почти ничего не нашлось (например, OCR слипся в одну строку)
+  if not found_hours and not explicit_no_outage:
+    flat_text = re.sub(r"\s+", " ", clean_text)
+    for match in QUEUE_LIST_RE.finditer(flat_text):
+      q_list = re.findall(r"[1-6]\.[12]", match.group(1))
+      if not q_list:
+        continue
+      window = flat_text[match.end() : match.end() + 220]
+      next_q = QUEUE_LIST_RE.search(window)
+      if next_q:
+        window = window[: next_q.start()]
 
-    t_matches = list(TIME_RANGE_RE.finditer(window))
-    if t_matches:
-      for t_match in t_matches:
-        sh, sm, eh, em = map(int, t_match.groups())
-        for h in time_range_to_hours(sh, sm, eh, em):
-          for q in q_list:
-            found_hours[q].add(h)
-    elif NO_OUTAGE_RE.search(window):
-      for q in q_list:
-        explicit_no_outage.add(q)
+      t_matches = list(TIME_RANGE_RE.finditer(window))
+      if t_matches:
+        for t_match in t_matches:
+          sh, sm, eh, em = map(int, t_match.groups())
+          for h in time_range_to_hours(sh, sm, eh, em):
+            for q in q_list:
+              found_hours[q].add(h)
+      elif NO_OUTAGE_RE.search(window):
+        for q in q_list:
+          explicit_no_outage[q] += 2
 
   return found_hours, explicit_no_outage
 
 
-def process_tg_or_web_source(src, votes, no_outage_votes, source_reports, samples, warnings, tag):
+def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warnings, tag):
   name = src["name"]
   url = src["url"]
   try:
-    raw_html = fetch_url_text(url, referer="https://t.me/" if "t.me/" in url else None, timeout=15)
+    raw_html = fetch_url_text(url, referer="https://t.me/", timeout=15, retries=2)
+    entries = extract_tg_entries(raw_html)
+    light_entries = [e for e in entries if LIGHT_RE.search(e["text"])]
+    if not light_entries:
+      light_entries = [e for e in entries if e["images"]][-2:]
+    else:
+      light_entries = light_entries[-2:]
 
-    if "t.me/s/" in url:
-      entries = extract_tg_entries(raw_html)
-      light_entries = [e for e in entries if LIGHT_RE.search(e["text"])]
-      if not light_entries:
-        light_entries = [e for e in entries if e["images"]][-2:]
-      else:
-        light_entries = light_entries[-3:]
-
-      parts = []
-      for e in light_entries:
-        if e["text"]:
-          parts.append(e["text"])
+    parts = []
+    for e in light_entries:
+      if e["text"]:
+        parts.append(e["text"])
+      # Запускаем OCR только если в самом посте нет текстового расписания
+      if not TIME_RANGE_RE.search(e["text"]) and not NO_OUTAGE_RE.search(e["text"]):
         for img_url in e["images"][:2]:
           try:
             img_bytes = fetch_image_bytes(img_url)
@@ -320,16 +329,15 @@ def process_tg_or_web_source(src, votes, no_outage_votes, source_reports, sample
           except Exception as img_err:
             log_msg("WARN", f"{name} image error: {type(img_err).__name__}")
             continue
-      target_text = "\n".join(parts)
-      if name in ("tg_Sila_GO", "tg_xydessa") and target_text:
-        samples[name] = target_text[:450]
-    else:
-      target_text = html_to_clean_text(raw_html)
+
+    target_text = "\n".join(parts)
+    if name in ("tg_Sila_GO", "tg_xydessa") and target_text:
+      samples[name] = target_text[:500]
 
     parsed_hours, no_outage_q = extract_intervals_and_no_outage(target_text)
     matched_q_count = sum(1 for v in parsed_hours.values() if v) + len(no_outage_q)
     source_reports[name] = f"ok (queues_found: {matched_q_count}, no_outage: {len(no_outage_q)})"
-    log_msg("INFO", f"[{tag}] {name}: ok, queues_found={matched_q_count}, no_outage={sorted(no_outage_q)}")
+    log_msg("INFO", f"[{tag}] {name}: ok, queues_found={matched_q_count}, no_outage={dict(no_outage_q)}")
 
     if matched_q_count == 0:
       msg = f"{name}: источник ответил, но очереди/интервалы не распознаны"
@@ -339,8 +347,8 @@ def process_tg_or_web_source(src, votes, no_outage_votes, source_reports, sample
     for q, hrs in parsed_hours.items():
       for h in hrs:
         votes[q][h] += 1
-    for q in no_outage_q:
-      no_outage_votes[q] += 1
+    for q, weight in no_outage_q.items():
+      no_outage_votes[q] += weight
 
     return matched_q_count
   except Exception as e:
@@ -353,16 +361,22 @@ def process_tg_or_web_source(src, votes, no_outage_votes, source_reports, sample
 
 
 def collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warnings):
-  """Прямо опрашивает страницы каждой очереди на alerts.energy (сегодня и завтра)."""
+  """Мягкий опрос страниц очередей на alerts.energy с паузой и остановкой при блокировке."""
   today_ok_count = 0
   tomorrow_queues = {q: [] for q in ALL_QUEUES}
   tomorrow_any = False
+  consecutive_errors = 0
 
   for q in ALL_QUEUES:
+    if consecutive_errors >= 2:
+      warnings.append("alerts_energy: остановлен после повторных разрывов соединения")
+      break
+
     q_url = f"{ALERTS_BASE}/{q}"
     try:
-      raw_html = fetch_url_text(q_url, referer=ALERTS_BASE, timeout=12)
+      raw_html = fetch_url_text(q_url, referer=ALERTS_BASE, timeout=12, retries=2, retry_delay=1.5)
       ok, hrs = parse_alerts_queue_page(raw_html)
+      consecutive_errors = 0
       if ok:
         today_ok_count += 1
         if len(hrs) == 0:
@@ -370,27 +384,25 @@ def collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warning
         else:
           for h in hrs:
             votes[q][h] += 1
-    except Exception as e:
-      warnings.append(f"alerts_{q}: err {type(e).__name__}")
+      time.sleep(1.1)
 
-    # Пробуем подтянуть график на завтра, если страница существует
-    zavtra_url = f"{ALERTS_BASE}/{q}/zavtra"
-    try:
-      z_html = fetch_url_text(zavtra_url, referer=q_url, timeout=10)
-      z_ok, z_hrs = parse_alerts_queue_page(z_html)
-      if z_ok and len(z_hrs) > 0:
-        tomorrow_any = True
-        tomorrow_queues[q] = z_hrs
-    except Exception:
-      pass
+      zavtra_url = f"{ALERTS_BASE}/{q}/zavtra"
+      try:
+        z_html = fetch_url_text(zavtra_url, referer=q_url, timeout=10, retries=1)
+        z_ok, z_hrs = parse_alerts_queue_page(z_html)
+        if z_ok and len(z_hrs) > 0:
+          tomorrow_any = True
+          tomorrow_queues[q] = z_hrs
+      except Exception:
+        pass
+      time.sleep(0.8)
+    except Exception as e:
+      consecutive_errors += 1
+      warnings.append(f"alerts_{q}: err {type(e).__name__}")
+      time.sleep(1.5)
 
   source_reports["alerts_energy_queues"] = f"ok ({today_ok_count}/{len(ALL_QUEUES)} queues)"
   log_msg("INFO", f"[ALERTS] parsed {today_ok_count}/{len(ALL_QUEUES)} queues, tomorrow={tomorrow_any}")
-  if today_ok_count == 0:
-    msg = "alerts_energy_queues: не удалось разобрать ни одну страницу очереди"
-    warnings.append(msg)
-    log_msg("WARN", msg)
-
   return tomorrow_queues if tomorrow_any else {}
 
 
@@ -405,16 +417,15 @@ def run_consensus_parser():
 
   tomorrow_queues = collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warnings)
 
-  for src in TG_SOURCES + WEB_SOURCES:
-    total_matched += process_tg_or_web_source(
+  for src in TG_SOURCES:
+    total_matched += process_tg_source(
         src, votes, no_outage_votes, source_reports, samples, warnings, tag="PRIMARY"
     )
 
-  active_primary = sum(1 for v in source_reports.values() if v.startswith("ok"))
-  if active_primary <= 1 or total_matched == 0:
-    log_msg("WARN", "Основные источники дали слабый результат — подключаем резервные Telegram-каналы")
+  if total_matched == 0:
+    log_msg("WARN", "Основные источники не дали интервалов — подключаем резервные Telegram-каналы")
     for bsrc in BACKUP_TG_SOURCES:
-      total_matched += process_tg_or_web_source(
+      total_matched += process_tg_source(
           bsrc, votes, no_outage_votes, source_reports, samples, warnings, tag="BACKUP"
       )
 
@@ -426,11 +437,11 @@ def run_consensus_parser():
     confirmed = sorted([h for h, cnt in votes[q].items() if cnt >= 2])
     single = sorted([h for h, cnt in votes[q].items() if cnt == 1])
 
-    # Если по очереди есть явные сигналы «без відключень» и нет подтверждённых часов отключения — обнуляем список
-    if no_outage_votes[q] >= 2 and not confirmed:
+    # Если есть сильный явный сигнал «без відключень» (вес >= 3 из свежего апдейта) — обнуляем часы
+    if no_outage_votes[q] >= 3:
       confirmed_queues[q] = []
       no_outage_confirmed.append(q)
-    elif no_outage_votes[q] >= 1 and len(single) <= 1 and not confirmed:
+    elif no_outage_votes[q] >= 2 and not confirmed:
       confirmed_queues[q] = []
       no_outage_confirmed.append(q)
     else:
