@@ -180,6 +180,15 @@
 
     /* Reminder card */
     .rem-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .rem-select-row {
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      font-size: 0.8rem; color: var(--muted);
+    }
+    .rem-select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 6px 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
     .switch { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
@@ -275,13 +284,25 @@
     <div class="card">
       <div class="rem-row">
         <div>
-          <div class="card-title" style="font-size:0.9rem;">Нагадування за 15 хв</div>
-          <div style="font-size:0.75rem;color:var(--muted);">Попереджати перед відключенням</div>
+          <div class="card-title" style="font-size:0.9rem;" id="remTitle">Нагадування за 15 хв</div>
+          <div style="font-size:0.75rem;color:var(--muted);">Попереджати перед зміною статусу</div>
         </div>
         <label class="switch">
           <input type="checkbox" id="remToggle" />
           <span class="slider"></span>
         </label>
+      </div>
+      <div class="rem-select-row">
+        <span>За скільки хвилин попереджати:</span>
+        <select id="remMinutesSelect" class="rem-select" aria-label="Інтервал нагадування">
+          <option value="5">за 5 хв</option>
+          <option value="10">за 10 хв</option>
+          <option value="15" selected>за 15 хв</option>
+          <option value="20">за 20 хв</option>
+          <option value="30">за 30 хв</option>
+          <option value="45">за 45 хв</option>
+          <option value="60">за 60 хв</option>
+        </select>
       </div>
       <button class="test-btn" id="testNotifBtn">Перевірити як прийде сповіщення</button>
     </div>
@@ -292,10 +313,50 @@
     let currentQueue = "2.1";
     let dayMode = "today";
     let scheduleJson = null;
+    let remMinutes = 15;
+    let remEnabled = false;
+    let notifiedEventKey = "";
+
+    const remToggle = document.getElementById("remToggle");
+    const remSelect = document.getElementById("remMinutesSelect");
+    const remTitle = document.getElementById("remTitle");
 
     try {
       currentQueue = localStorage.getItem("dtek_q") || "2.1";
+      const savedMins = parseInt(localStorage.getItem("dtek_rem_mins"), 10);
+      if ([5, 10, 15, 20, 30, 45, 60].includes(savedMins)) {
+        remMinutes = savedMins;
+      }
+      remEnabled = localStorage.getItem("dtek_rem_on") === "1";
     } catch (_) {}
+
+    remSelect.value = String(remMinutes);
+    remToggle.checked = remEnabled;
+    remTitle.textContent = `Нагадування за ${remMinutes} хв`;
+
+    remSelect.onchange = () => {
+      remMinutes = parseInt(remSelect.value, 10) || 15;
+      remTitle.textContent = `Нагадування за ${remMinutes} хв`;
+      notifiedEventKey = "";
+      try {
+        localStorage.setItem("dtek_rem_mins", String(remMinutes));
+      } catch (_) {}
+      checkReminder();
+    };
+
+    remToggle.onchange = async () => {
+      if (remToggle.checked && "Notification" in window && Notification.permission === "default") {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          remToggle.checked = false;
+        }
+      }
+      remEnabled = remToggle.checked;
+      try {
+        localStorage.setItem("dtek_rem_on", remEnabled ? "1" : "0");
+      } catch (_) {}
+      if (remEnabled) checkReminder();
+    };
 
     const qSelect = document.getElementById("queueSelect");
     QUEUES.forEach(q => {
@@ -307,6 +368,7 @@
     });
     qSelect.onchange = () => {
       currentQueue = qSelect.value;
+      notifiedEventKey = "";
       try {
         localStorage.setItem("dtek_q", currentQueue);
       } catch (_) {}
@@ -384,6 +446,57 @@
     }
 
     function pad(n) { return String(n).padStart(2, "0"); }
+
+    function sendBrowserNotification(title, body) {
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready
+          .then((reg) => reg.showNotification(title, { body }))
+          .catch(() => {
+            try { new Notification(title, { body }); } catch (_) {}
+          });
+      } else {
+        try { new Notification(title, { body }); } catch (_) {}
+      }
+    }
+
+    function checkReminder() {
+      if (!remToggle.checked) return;
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+      const now = new Date();
+      const curH = now.getHours();
+      const nowTotalSec = curH * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      const states = buildTodayStates();
+      const curState = states[curH];
+
+      let nextChangeHour = null;
+      let nextState = curState;
+      for (let h = curH + 1; h < 24; h++) {
+        if (states[h] !== curState) {
+          nextChangeHour = h;
+          nextState = states[h];
+          break;
+        }
+      }
+      if (nextChangeHour === null) return;
+
+      const secLeft = nextChangeHour * 3600 - nowTotalSec;
+      if (secLeft > 0 && secLeft <= remMinutes * 60) {
+        const key = `${now.toISOString().slice(0, 10)}-${nextChangeHour}-${nextState}-${remMinutes}`;
+        if (notifiedEventKey === key) return;
+        notifiedEventKey = key;
+
+        const targetStr = `${pad(nextChangeHour)}:00`;
+        const actionText = nextState === 1
+          ? `О ${targetStr} планове відключення світла (черга ${currentQueue}).`
+          : nextState === 2
+            ? `О ${targetStr} починається сіра зона (черга ${currentQueue}).`
+            : `О ${targetStr} очікується поява світла (черга ${currentQueue}).`;
+
+        sendBrowserNotification(`ДТЕК Одеса • За ${remMinutes} хв`, actionText);
+      }
+    }
 
     function render() {
       try {
@@ -502,13 +615,14 @@
       if ("Notification" in window) {
         const perm = await Notification.requestPermission();
         if (perm === "granted") {
-          new Notification("ДТЕК Одеса • Черга " + currentQueue, {
-            body: "Тестове сповіщення: перевірка нагадування за 15 хв."
-          });
+          sendBrowserNotification(
+            "ДТЕК Одеса • Черга " + currentQueue,
+            `Тестове сповіщення: попередження за ${remMinutes} хв до зміни статусу.`
+          );
           return;
         }
       }
-      alert("Тестове сповіщення: через 15 хв можлива зміна статусу по черзі " + currentQueue);
+      alert(`Тестове сповіщення: за ${remMinutes} хв до зміни статусу по черзі ${currentQueue}`);
     };
 
     async function loadData() {
@@ -517,6 +631,7 @@
         if (res.ok) scheduleJson = await res.json();
       } catch (_) {}
       render();
+      checkReminder();
     }
 
     if ("serviceWorker" in navigator) {
@@ -528,6 +643,7 @@
     render();
     loadData();
     setInterval(render, 1000);
+    setInterval(checkReminder, 20000);
   </script>
 </body>
 </html>
