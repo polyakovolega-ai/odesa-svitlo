@@ -2,87 +2,168 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>Світло Одеса — ДТЕК</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>ДТЕК Одеса — Світло</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
+      --bg: #0b1120;
+      --surface: #1e293b;
+      --surface-light: #334155;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --on: #22c55e;
-      --off: #ef4444;
-      --accent: #38bdf8;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.15);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.15);
+      --blue: #38bdf8;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0; padding: 16px; background: var(--bg); color: var(--text);
       min-height: 100vh; display: flex; justify-content: center;
     }
-    .app { width: 100%; max-width: 480px; }
-    .top {
+    .container { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; }
+
+    /* Header */
+    .header { display: flex; justify-content: space-between; align-items: center; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      display: flex; align-items: center; justify-content: center; font-size: 20px;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+    }
+    .brand-title { font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
+    .brand-sub { font-size: 0.78rem; color: var(--muted); }
+
+    .queue-select {
+      background: var(--surface); color: var(--text); border: 1px solid var(--surface-light);
+      border-radius: 12px; padding: 10px 14px; font-size: 0.95rem; font-weight: 700;
+      cursor: pointer; outline: none;
+    }
+
+    /* Main Hero Card */
+    .hero {
+      border-radius: 24px; padding: 24px 20px; position: relative; overflow: hidden;
+      background: linear-gradient(145deg, #064e3b, #0f172a);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      transition: all 0.3s ease;
+    }
+    .hero.off {
+      background: linear-gradient(145deg, #7f1d1d, #0f172a);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+      border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+      background: rgba(16, 185, 129, 0.2); color: #6ee7b7;
+    }
+    .hero.off .pill { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; }
+    .hero.off .dot { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+    .status-heading { font-size: 1.75rem; font-weight: 800; margin: 0 0 4px 0; letter-spacing: -0.02em; }
+    .timer-caption { font-size: 0.9rem; color: #cbd5e1; margin-bottom: 6px; }
+    .countdown {
+      font-size: 2.6rem; font-weight: 800; letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums; color: #ffffff;
+    }
+    .hero-footer {
+      margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.1);
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 14px; gap: 8px;
+      font-size: 0.78rem; color: #94a3b8;
     }
-    h1 { font-size: 1.2rem; margin: 0; }
-    select {
-      background: var(--card); color: var(--text); border: 1px solid #334155;
-      border-radius: 10px; padding: 8px 12px; font-size: 1rem; font-weight: 600;
+
+    /* Timeline Card */
+    .card {
+      background: var(--surface); border-radius: 22px; padding: 18px;
+      border: 1px solid rgba(255,255,255,0.06);
     }
-    .status-card {
-      background: var(--card); border-radius: 16px; padding: 20px;
-      margin-bottom: 14px; border-left: 6px solid var(--on);
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .card-title { font-size: 0.95rem; font-weight: 700; }
+    .legend { display: flex; gap: 10px; font-size: 0.75rem; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .l-box { width: 10px; height: 10px; border-radius: 3px; }
+
+    .hours-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
+    .hour-cell {
+      padding: 10px 2px; border-radius: 10px; text-align: center;
+      font-size: 0.78rem; font-weight: 700; cursor: pointer; user-select: none;
+      background: var(--green-bg); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.25);
+      transition: transform 0.1s ease;
     }
-    .status-card.is-off { border-left-color: var(--off); }
-    .badge { font-size: 0.9rem; color: var(--muted); margin-bottom: 6px; }
-    .state { font-size: 1.5rem; font-weight: 700; margin-bottom: 8px; }
-    .timer { font-size: 2rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
-    .meta { font-size: 0.8rem; color: var(--muted); margin-top: 10px; }
-    .timeline-card { background: var(--card); border-radius: 16px; padding: 16px; }
-    .timeline-title { font-size: 0.95rem; color: var(--muted); margin-bottom: 12px; }
-    .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-    .slot {
-      padding: 8px 4px; border-radius: 8px; text-align: center;
-      font-size: 0.8rem; font-weight: 600; background: rgba(34, 197, 94, 0.18);
-      color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35);
+    .hour-cell:active { transform: scale(0.94); }
+    .hour-cell.off {
+      background: var(--red-bg); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35);
     }
-    .slot.off {
-      background: rgba(239, 68, 68, 0.22); color: #fca5a5;
-      border-color: rgba(239, 68, 68, 0.45);
+    .hour-cell.current {
+      outline: 2px solid var(--blue); outline-offset: 1px;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
     }
-    .slot.now { outline: 2px solid var(--accent); }
+
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
     .btn {
-      width: 100%; margin-top: 12px; padding: 12px; border: none; border-radius: 12px;
-      background: #334155; color: var(--text); font-size: 0.95rem; font-weight: 600; cursor: pointer;
+      padding: 12px; border-radius: 12px; border: none; font-size: 0.88rem; font-weight: 700;
+      cursor: pointer; background: var(--surface-light); color: var(--text);
     }
+    .btn-primary { background: #0284c7; color: #fff; }
+    .hint { text-align: center; font-size: 0.75rem; color: var(--muted); margin-top: 10px; }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="top">
-      <h1>Світло Одеса</h1>
-      <select id="queueSelect" aria-label="Оберіть чергу"></select>
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <div class="brand-title">ДТЕК Одеса</div>
+          <div class="brand-sub">Графік відключень</div>
+        </div>
+      </div>
+      <select id="queueSelect" class="queue-select" aria-label="Черга"></select>
     </div>
 
-    <div id="statusCard" class="status-card">
-      <div class="badge" id="queueLabel">Черга 1.1</div>
-      <div class="state" id="stateText">Завантаження...</div>
-      <div class="timer" id="timerText">--:--:--</div>
-      <div class="meta" id="metaText">Оновлення даних...</div>
+    <div id="heroCard" class="hero">
+      <div class="hero-top">
+        <div class="pill"><span class="dot"></span><span id="pillText">ОНЛАЙН</span></div>
+        <div style="font-size:0.85rem;font-weight:700;opacity:0.9;" id="queueBadge">Черга 2.1</div>
+      </div>
+      <h2 class="status-heading" id="statusTitle">Світло є</h2>
+      <div class="timer-caption" id="timerCaption">Наступне відключення через</div>
+      <div class="countdown" id="countdownText">--:--:--</div>
+      <div class="hero-footer">
+        <span id="updatedText">Оновлено: --:--</span>
+        <span id="sourceStatus">ДТЕК</span>
+      </div>
     </div>
 
-    <div class="timeline-card">
-      <div class="timeline-title">Графік на 24 години (червоне — відключення)</div>
-      <div id="grid" class="grid"></div>
-      <button class="btn" id="refreshBtn">Оновити зараз</button>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Шкала на 24 години</div>
+        <div class="legend">
+          <span><i class="l-box" style="background:#10b981;"></i>Є</span>
+          <span><i class="l-box" style="background:#ef4444;"></i>Немає</span>
+        </div>
+      </div>
+      <div id="hoursGrid" class="hours-grid"></div>
+      <div class="actions">
+        <button class="btn btn-primary" id="refreshBtn">🔄 Оновити графік</button>
+        <button class="btn" id="resetManualBtn">↩ Скинути правки</button>
+      </div>
+      <div class="hint">Натисніть на будь-яку годину вище, щоб підправити графік вручну</div>
     </div>
   </div>
 
   <script>
     const QUEUES = ["1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"];
-    let scheduleData = null;
-    let currentQueue = localStorage.getItem("odesa_queue") || "1.1";
+    let currentQueue = localStorage.getItem("odesa_queue") || "2.1";
+    let serverData = null;
+    let manualOverrides = JSON.parse(localStorage.getItem("odesa_manual") || "{}");
 
     const selectEl = document.getElementById("queueSelect");
     QUEUES.forEach(q => {
@@ -99,68 +180,99 @@
       render();
     });
 
-    async function loadSchedule() {
-      try {
-        const res = await fetch("./schedule.json?t=" + Date.now());
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        scheduleData = await res.json();
-      } catch (e) {
-        document.getElementById("metaText").textContent = "Не вдалося завантажити schedule.json: " + e.message;
+    function getActiveOffHours() {
+      if (manualOverrides[currentQueue]) return manualOverrides[currentQueue];
+      if (serverData && serverData.queues && Array.isArray(serverData.queues[currentQueue])) {
+        return serverData.queues[currentQueue];
       }
-      render();
+      return [];
     }
 
-    function formatDiff(ms) {
-      const totalSec = Math.max(0, Math.floor(ms / 1000));
-      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
-      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
-      const s = String(totalSec % 60).padStart(2, "0");
+    async function fetchSchedule() {
+      const btn = document.getElementById("refreshBtn");
+      btn.textContent = "⏳ Завантаження...";
+      try {
+        const res = await fetch("./schedule.json?t=" + Date.now());
+        if (res.ok) {
+          serverData = await res.json();
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        btn.textContent = "🔄 Оновити графік";
+        render();
+      }
+    }
+
+    function formatHMS(ms) {
+      const sec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
       return `${h}:${m}:${s}`;
     }
 
     function render() {
-      document.getElementById("queueLabel").textContent = "Черга " + currentQueue;
-      const offHours = (scheduleData && scheduleData.queues && scheduleData.queues[currentQueue]) || [];
+      const offHours = getActiveOffHours();
       const now = new Date();
-      const curHour = now.getHours();
-      const isOffNow = offHours.includes(curHour);
+      const curH = now.getHours();
+      const isOff = offHours.includes(curH);
 
-      const card = document.getElementById("statusCard");
-      card.classList.toggle("is-off", isOffNow);
-      document.getElementById("stateText").textContent = isOffNow ? "Світла немає" : "Світло є";
+      const hero = document.getElementById("heroCard");
+      hero.classList.toggle("off", isOff);
 
-      // Поиск ближайшего изменения статуса в течение следующих 24 часов
-      let nextChangeMs = null;
-      for (let step = 1; step <= 1440; step++) {
-        const checkDate = new Date(now.getTime() + step * 60000);
-        const h = checkDate.getHours();
-        const futureOff = offHours.includes(h);
-        if (futureOff !== isOffNow) {
-          nextChangeMs = checkDate.getTime() - now.getTime();
+      document.getElementById("queueBadge").textContent = "Черга " + currentQueue;
+      document.getElementById("pillText").textContent = isOff ? "ВІДКЛЮЧЕННЯ" : "СВІТЛО Є";
+      document.getElementById("statusTitle").textContent = isOff ? "Зараз без світла" : "Зараз зі світлом";
+      document.getElementById("timerCaption").textContent = isOff ? "Орієнтовне увімкнення через" : "Наступне відключення через";
+
+      let nextMs = null;
+      for (let m = 1; m <= 1440; m++) {
+        const t = new Date(now.getTime() + m * 60000);
+        if (offHours.includes(t.getHours()) !== isOff) {
+          // Выравниваем до начала часа смены
+          const target = new Date(t.getFullYear(), t.getMonth(), t.getDate(), t.getHours(), 0, 0);
+          nextMs = target.getTime() - now.getTime();
           break;
         }
       }
 
-      const prefix = isOffNow ? "Увімкнення через: " : "Вимкнення через: ";
-      document.getElementById("timerText").textContent =
-        nextChangeMs !== null ? prefix + formatDiff(nextChangeMs) : "Без змін найближчу добу";
+      document.getElementById("countdownText").textContent =
+        nextMs !== null ? formatHMS(nextMs) : "Без змін 24 год";
 
-      const updated = scheduleData && scheduleData.updated_at ? scheduleData.updated_at : "невідомо";
-      document.getElementById("metaText").textContent = `Дані оновлено: ${updated}`;
+      const upd = serverData && serverData.updated_at ? serverData.updated_at : "очікування...";
+      const st = manualOverrides[currentQueue] ? "Ручна правка" : (serverData && serverData.status ? serverData.status : "DTEK");
+      document.getElementById("updatedText").textContent = "Оновлено: " + upd;
+      document.getElementById("sourceStatus").textContent = st;
 
-      const grid = document.getElementById("grid");
+      const grid = document.getElementById("hoursGrid");
       grid.innerHTML = "";
       for (let h = 0; h < 24; h++) {
-        const div = document.createElement("div");
-        const off = offHours.includes(h);
-        div.className = "slot" + (off ? " off" : "") + (h === curHour ? " now" : "");
-        div.textContent = String(h).padStart(2, "0") + ":00";
-        grid.appendChild(div);
+        const cell = document.createElement("div");
+        const cellOff = offHours.includes(h);
+        cell.className = "hour-cell" + (cellOff ? " off" : "") + (h === curH ? " current" : "");
+        cell.textContent = String(h).padStart(2, "0") + ":00";
+        cell.onclick = () => {
+          const base = [...getActiveOffHours()];
+          const idx = base.indexOf(h);
+          if (idx >= 0) base.splice(idx, 1);
+          else base.push(h);
+          manualOverrides[currentQueue] = base.sort((a, b) => a - b);
+          localStorage.setItem("odesa_manual", JSON.stringify(manualOverrides));
+          render();
+        };
+        grid.appendChild(cell);
       }
     }
 
-    document.getElementById("refreshBtn").addEventListener("click", loadSchedule);
-    loadSchedule();
+    document.getElementById("refreshBtn").onclick = fetchSchedule;
+    document.getElementById("resetManualBtn").onclick = () => {
+      delete manualOverrides[currentQueue];
+      localStorage.setItem("odesa_manual", JSON.stringify(manualOverrides));
+      render();
+    };
+
+    fetchSchedule();
     setInterval(render, 1000);
   </script>
 </body>
