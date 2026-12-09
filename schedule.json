@@ -1,8 +1,13 @@
 {
-  "updated_at": "2026-12-09 13:04:18",
+  "updated_at": "2026-12-09 13:51:05",
   "updated_hour": 13,
   "region": "Odesa",
   "status": "consensus_5_of_5_sources",
+  "emergency": {
+    "active": false,
+    "text": "",
+    "time": ""
+  },
   "no_outage_queues": [
     "2.1"
   ],
