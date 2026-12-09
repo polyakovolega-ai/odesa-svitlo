@@ -808,7 +808,8 @@
 
     function buildTodayStates() {
       const arr = new Array(24).fill(0);
-      const offList = (scheduleJson && scheduleJson.queues && scheduleJson.queues[currentQueue]) || [];
+      const rawOffList = (scheduleJson && scheduleJson.queues && scheduleJson.queues[currentQueue]) || [];
+      const offList = [...new Set(rawOffList.filter(h => typeof h === "number" && h >= 0 && h < 24))].sort((a, b) => a - b);
       const noOutageList = (scheduleJson && Array.isArray(scheduleJson.no_outage_queues))
         ? scheduleJson.no_outage_queues
         : [];
@@ -818,11 +819,12 @@
         if (typeof h === "number" && h >= 0 && h < 24) arr[h] = 1;
       });
 
-      for (let h = 0; h < 24; h++) {
-        if (arr[h] === 0 && (arr[h - 1] === 1 || arr[h + 1] === 1)) {
-          arr[h] = 2;
-        }
-      }
+      // Точні години з графіка не розширюємо автоматичною «сірою зоною» (state = 2),
+      // якщо такі години явно не передані у schedule.json (maybe_queues)
+      const maybeList = (scheduleJson && scheduleJson.maybe_queues && scheduleJson.maybe_queues[currentQueue]) || [];
+      maybeList.forEach(h => {
+        if (typeof h === "number" && h >= 0 && h < 24 && arr[h] === 0) arr[h] = 2;
+      });
 
       // Если график обновился вечером (например, после 17:00) и по очереди нет подтверждённых отключений/апдейтов
       // за ранние часы, помечаем часы до обновления нейтральным статусом 3 ("Немає даних")
@@ -844,15 +846,15 @@
       if (dayMode === "tomorrow") {
         if (!hasTomorrowSchedule()) return new Array(24).fill(-1);
         const arr = new Array(24).fill(0);
-        const tomList = scheduleJson.tomorrow_queues[currentQueue] || [];
+        const rawTomList = scheduleJson.tomorrow_queues[currentQueue] || [];
+        const tomList = [...new Set(rawTomList.filter(h => typeof h === "number" && h >= 0 && h < 24))].sort((a, b) => a - b);
         tomList.forEach(h => {
           if (typeof h === "number" && h >= 0 && h < 24) arr[h] = 1;
         });
-        for (let h = 0; h < 24; h++) {
-          if (arr[h] === 0 && (arr[h - 1] === 1 || arr[h + 1] === 1)) {
-            arr[h] = 2;
-          }
-        }
+        const tomMaybeList = (scheduleJson.tomorrow_maybe_queues && scheduleJson.tomorrow_maybe_queues[currentQueue]) || [];
+        tomMaybeList.forEach(h => {
+          if (typeof h === "number" && h >= 0 && h < 24 && arr[h] === 0) arr[h] = 2;
+        });
         return arr;
       }
       return buildTodayStates();
@@ -979,7 +981,8 @@
         frag.appendChild(row);
       });
 
-      listEl.replaceChildren(frag);
+      listEl.innerHTML = "";
+      listEl.appendChild(frag);
     }
 
     function render() {
@@ -1036,8 +1039,9 @@
           });
           const pct = ((curH + now.getMinutes() / 60) / 24) * 100;
           needle.style.left = pct + "%";
+          const greySuffix = maybeCount > 0 ? ` (+${maybeCount} год сіра зона)` : "";
           document.getElementById("summaryText").innerHTML =
-            `<strong>${offCount} год (+${maybeCount} год сіра зона)</strong>`;
+            `<strong>${offCount} год${greySuffix}</strong>`;
         }
 
         const todayStates = buildTodayStates();
