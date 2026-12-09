@@ -67,7 +67,7 @@ LIGHT_RE = re.compile(
 )
 
 UPDATE_HEADER_RE = re.compile(
-    r"(оновлен\w*\s+графік|зміни\s+для\s+черг|актуал\w*\s+графік|обновлен\w*\s+графік|новий\s+графік|экстрен|екстре)",
+    r"(оновлен\w*\s+графік|зміни\s+для\s+черг|актуал\w*\s+графік|обновлен\w*\s+графік|новий\w*\s+графік|экстрен|екстре)",
     re.I,
 )
 
@@ -118,7 +118,7 @@ STREET_OR_DISTRICT_RE = re.compile(
 )
 
 POWER_NOTICE_RE = re.compile(
-    r"(?:світл\w*|свет\w*|електроенерг\w*|электроэнерг\w*|електропостачан\w*|электроснабжен\w*|дтек|дтэк|укренерго|укрэнерго|обленерго|облэнерго|екстрені\s+відключ\w*|экстренные\s+отключ\w*)",
+    r"(?:світл\w*|свет\w*|електроенерг\w*|электроэнерг\w*|електропостачан\w*|электроснабжен\w*|дтек|дтэк|укренерго|укрэнерго|обленерго|облэнерго|графік\w*|график\w*|черг\w*|очеред\w*|екстрені\s+відключ\w*|экстренные\s+отключ\w*)",
     re.I,
 )
 
@@ -272,6 +272,7 @@ def clean_notice_text(raw_text):
 
 
 def classify_notice(text, default_category=None):
+  """Классифицирует любые городские новости, ремонты, воду, газ и свет. Никак не влияет на графики."""
   if not text or len(text) < 20:
     return None
   norm_txt = normalize_hashtags_for_matching(text)
@@ -299,16 +300,11 @@ def classify_notice(text, default_category=None):
   ):
     return "gas"
 
-  queues_mentioned = len(set(re.findall(r"\b[1-6]\.[12]\b", norm_txt)))
-  has_power_word = bool(POWER_NOTICE_RE.search(norm_txt))
-  has_repair_or_street = bool(REPAIR_WORK_RE.search(norm_txt) or STREET_OR_DISTRICT_RE.search(norm_txt))
-
-  if queues_mentioned < 6 and (
-      has_power_word
-      or (REPAIR_WORK_RE.search(norm_txt) and has_repair_or_street)
+  if POWER_NOTICE_RE.search(norm_txt) or (
+      REPAIR_WORK_RE.search(norm_txt) and STREET_OR_DISTRICT_RE.search(norm_txt)
   ):
     if re.search(
-        r"(?:світл|свет|електро|электро|відключ|отключ|ремонт|робіт|работ|дтек|дтэк|укренерго|укрэнерго|перекри|завтра)",
+        r"(?:світл|свет|електро|электро|відключ|отключ|ремонт|робіт|работ|дтек|дтэк|укренерго|укрэнерго|графік|график|черг|очеред|перекри|завтра)",
         norm_txt,
         re.I,
     ):
@@ -675,20 +671,27 @@ def time_range_to_hours(sh, sm, eh, em):
 
 
 def parse_alerts_queue_page(raw_html):
+  """Строго выделяет только гарантированные отключения, отбрасывая возможные/серые и светлые слоты."""
   clean = normalize_hashtags_for_matching(html_to_clean_text(raw_html))
   off_hours = set()
   has_explicit_schedule = False
 
-  for m in HOUR_SLOT_RE.finditer(clean):
-    sh, sm, eh, em = map(int, m.groups()[:4])
-    ctx = m.group(0).lower()
-    if any(k in ctx for k in ("відключ", "вимкн", "немає", "отключ", "выкл")):
+  for line in clean.splitlines():
+    line_s = line.strip()
+    if not line_s:
+      continue
+    low = line_s.lower()
+    if any(k in low for k in ("можлив", "сіра", "серая", "может", "без відключ", "без отключ", "світло є", "свет есть", "ввімкн", "норма")):
+      if any(m in low for m in ("без відключ", "світло є", "ввімкн", "норма", "можлив", "сіра")):
+        has_explicit_schedule = True
+      continue
+
+    if any(k in low for k in ("гарантован", "відключення світла", "світла немає", "отключение света", "света нет", "вимкнення")):
       has_explicit_schedule = True
-      if not any(k in ctx for k in ("без відключ", "можлив", "сіра", "может")):
+      for tm in TIME_RANGE_RE.finditer(line_s):
+        sh, sm, eh, em = map(int, tm.groups())
         for h in time_range_to_hours(sh, sm, eh, em):
           off_hours.add(h)
-    elif any(k in ctx for k in ("без відключ", "світло є", "ввімкн", "норма")):
-      has_explicit_schedule = True
 
   if has_explicit_schedule:
     return True, sorted(off_hours)
@@ -923,7 +926,7 @@ def fetch_alerts_single_queue(q, check_tomorrow=False):
 
 
 def collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings, now_dt):
-  """Опрос alerts.energy с автоматическим подключением headless-браузера при блокировке."""
+  """Опрос alerts.energy как дополнительного (весом 1) источника без перебивания консенсуса."""
   check_tomorrow = now_dt.hour >= 17
   today_ok_count = 0
   tomorrow_queues = {q: [] for q in ALL_QUEUES}
@@ -947,10 +950,10 @@ def collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings,
       today_ok_count += 1
       hrs = res["hrs"]
       if len(hrs) == 0:
-        no_outage_votes[q] += 2
+        no_outage_votes[q] += 1
       else:
         for h in hrs:
-          votes[q][h] += 2
+          votes[q][h] += 1
       if res["z_hrs"]:
         tomorrow_any = True
         tomorrow_queues[q] = res["z_hrs"]
