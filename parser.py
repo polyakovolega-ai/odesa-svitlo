@@ -133,6 +133,70 @@ def is_post_for_today(text, now_dt, post_dt=None):
   return True
 
 
+UA_MONTHS_MAP = {
+    "січ": 1, "січня": 1, "січень": 1,
+    "лют": 2, "лютого": 2, "лютий": 2,
+    "бер": 3, "березня": 3, "березень": 3,
+    "квіт": 4, "квітня": 4, "квітень": 4,
+    "трав": 5, "травня": 5, "травень": 5,
+    "черв": 6, "червня": 6, "червень": 6,
+    "лип": 7, "липня": 7, "липень": 7,
+    "серп": 8, "серпня": 8, "серпень": 8,
+    "вер": 9, "вересня": 9, "вересень": 9,
+    "жовт": 10, "жовтня": 10, "жовтень": 10,
+    "лист": 11, "листопада": 11, "листопад": 11,
+    "груд": 12, "грудня": 12, "грудень": 12,
+}
+
+UA_DATE_SPAN_RE = re.compile(
+    r"\b(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?\s+(січ\w*|лют\w*|бер\w*|квіт\w*|трав\w*|черв\w*|лип\w*|серп\w*|вер\w*|жовт\w*|лист\w*|груд\w*)(?:\s+(20\d{2}))?",
+    re.I,
+)
+
+
+def is_notice_text_outdated(text, now_dt):
+  """Возвращает True, если в объявлении явно указаны даты строго раньше сегодняшнего дня."""
+  if not text or now_dt is None:
+    return False
+  today_date = now_dt.date()
+  cur_year = now_dt.year
+
+  for m in UA_DATE_SPAN_RE.finditer(text):
+    d1 = int(m.group(1))
+    d2 = int(m.group(2)) if m.group(2) else d1
+    mon_raw = (m.group(3) or "").lower()
+    yr = int(m.group(4)) if m.group(4) else cur_year
+
+    month_num = None
+    for prefix, m_idx in UA_MONTHS_MAP.items():
+      if mon_raw.startswith(prefix):
+        month_num = m_idx
+        break
+    if not month_num:
+      continue
+
+    max_day = max(d1, d2)
+    try:
+      end_dt = now_dt.replace(year=yr, month=month_num, day=max_day).date()
+      if end_dt < today_date:
+        return True
+    except ValueError:
+      continue
+
+  head = "\n".join(text.splitlines()[:6])
+  for d_str, m_str in DATE_IN_POST_RE.findall(head):
+    d_i, m_i = int(d_str), int(m_str)
+    if 1 <= d_i <= 31 and 1 <= m_i <= 12:
+      try:
+        dt_cand = now_dt.replace(year=cur_year, month=m_i, day=d_i).date()
+        if dt_cand < today_date and (today_date - dt_cand).days <= 31:
+          return True
+      except ValueError:
+        continue
+
+  return False
+
+
 def clean_notice_text(raw_text):
   """Убирает рекламные хвосты, призывы подписаться и лишние ссылки из текста объявления."""
   if not raw_text:
@@ -168,7 +232,6 @@ def classify_notice(text, default_category=None):
   if GAS_NOTICE_RE.search(text):
     return "gas"
 
-  # Районные/ремонтные объявления по свету (отличаем от стандартной простыни очередей 1.1–6.2)
   queues_mentioned = len(set(re.findall(r"\b[1-6]\.[12]\b", text)))
   if queues_mentioned < 4 and POWER_NOTICE_RE.search(text):
     if re.search(r"(?:світл|свет|електроенерг|відключ|отключ|ремонт|дтек|укренерго)", text, re.I):
@@ -186,7 +249,11 @@ def collect_notice_from_entry(entry, source_label, notices_bucket, now_dt, defau
       return
 
   raw_txt = entry.get("text") or ""
+  if is_notice_text_outdated(raw_txt, now_dt):
+    return
   cleaned = clean_notice_text(raw_txt)
+  if is_notice_text_outdated(cleaned, now_dt):
+    return
   category = classify_notice(cleaned, default_category=default_category)
   if not category:
     return
@@ -917,7 +984,11 @@ def run_consensus_parser():
   if not final_notices and isinstance(existing_data.get("notices"), list):
     prev_upd = str(existing_data.get("updated_at", ""))
     if prev_upd.startswith(today_prefix):
-      final_notices = existing_data["notices"][:10]
+      filtered_prev = [
+          n for n in existing_data["notices"]
+          if isinstance(n, dict) and not is_notice_text_outdated(f"{n.get('title', '')}\n{n.get('text', '')}", now_dt)
+      ]
+      final_notices = filtered_prev[:10]
 
   active_sources = sum(1 for v in source_reports.values() if v.startswith("ok"))
   failed_sources = [k for k, v in source_reports.items() if not v.startswith("ok")]
