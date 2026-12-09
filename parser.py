@@ -45,23 +45,6 @@ ALL_QUEUES = [
     "6.2",
 ]
 
-AD_BLOCK_PATTERNS = (
-    "googlesyndication",
-    "doubleclick",
-    "adservice",
-    "googletagmanager",
-    "google-analytics",
-    "facebook.net",
-    "yandex",
-    "hotjar",
-    "clarity.ms",
-    "taboola",
-    "outbrain",
-    "mgid",
-    "propellerads",
-    "adsterra",
-)
-
 LIGHT_RE = re.compile(
     r"(світл|свет|дтек|дтэк|черг|очеред|відключ|отключ|графік|график|gpv|оновлен|зміни)",
     re.I,
@@ -153,7 +136,7 @@ RU_MONTHS_MAP = {
     "фев": 2, "февраля": 2, "февраль": 2,
     "мар": 3, "марта": 3, "март": 3,
     "апр": 4, "апреля": 4, "апрель": 4,
-    "май": 5, "мая": 5, "май": 5,
+    "май": 5, "мая": 5,
     "июн": 6, "июня": 6, "июнь": 6,
     "июл": 7, "июля": 7, "июль": 7,
     "авг": 8, "августа": 8, "август": 8,
@@ -186,7 +169,6 @@ UA_DATE_SPAN_RE = re.compile(
 
 
 def normalize_hashtags_for_matching(text):
-  """Убирает # и заменяет _ на пробелы для поиска слов, чтобы хэштеги не мешали матчам."""
   if not text:
     return ""
   s = re.sub(r"#", " ", text)
@@ -203,7 +185,6 @@ def get_kyiv_now():
 
 
 def is_post_for_today(text, now_dt, post_dt=None):
-  """Проверяет, относится ли пост именно к сегодняшнему дню (а не к завтрашнему)."""
   if post_dt is not None:
     age_hours = (now_dt - post_dt).total_seconds() / 3600.0
     if age_hours > 20 or post_dt.date() < now_dt.date():
@@ -246,7 +227,6 @@ def is_post_for_today(text, now_dt, post_dt=None):
 
 
 def extract_tomorrow_queues_from_entries(entries, now_dt):
-  """Извлекает расписание на завтра из свежих постов, явно помеченных на завтра."""
   tomorrow_dt = now_dt.date() + timedelta(days=1)
   tom_d, tom_m = tomorrow_dt.day, tomorrow_dt.month
   tom_hours = defaultdict(set)
@@ -349,7 +329,6 @@ def clean_notice_text(raw_text):
 
 
 def classify_notice(text, default_category=None):
-  """Отбирает адресные ремонты/аварии/наличие воды, газа и света, отсекая общие сводки графиков и рекламу."""
   if not text or len(text) < 20:
     return None
   norm_txt = normalize_hashtags_for_matching(text)
@@ -588,57 +567,6 @@ def fetch_url_text(url, referer=None, timeout=9, retries=2, retry_delay=0.5):
   raise last_err
 
 
-def fetch_url_with_browser(url, timeout_ms=15000):
-  """Заходит на страницу через headless Chromium с блокировкой рекламы и трекеров."""
-  try:
-    from playwright.sync_api import sync_playwright
-  except ImportError:
-    return None
-
-  try:
-    with sync_playwright() as p:
-      browser = p.chromium.launch(
-          headless=True,
-          args=[
-              "--no-sandbox",
-              "--disable-dev-shm-usage",
-              "--disable-blink-features=AutomationControlled",
-          ],
-      )
-      context = browser.new_context(
-          user_agent=(
-              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-              "AppleWebKit/537.36 (KHTML, like Gecko) "
-              "Chrome/125.0.0.0 Safari/537.36"
-          ),
-          locale="uk-UA",
-      )
-      page = context.new_page()
-
-      def handle_route(route):
-        req_url = route.request.url.lower()
-        res_type = route.request.resource_type
-        if res_type in ("image", "media", "font") or any(pat in req_url for pat in AD_BLOCK_PATTERNS):
-          route.abort()
-        else:
-          route.continue_()
-
-      page.route("**/*", handle_route)
-      page.set_default_timeout(timeout_ms)
-      page.goto(url, wait_until="domcontentloaded")
-      try:
-        page.wait_for_load_state("networkidle", timeout=6000)
-      except Exception:
-        page.wait_for_timeout(1500)
-
-      content = page.content()
-      browser.close()
-      return content
-  except Exception as e:
-    log_msg("WARN", f"Browser fallback error for {url}: {type(e).__name__}: {e}")
-    return None
-
-
 def run_tesseract(img_bytes):
   try:
     with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tmp:
@@ -763,22 +691,16 @@ def parse_alerts_queue_page(raw_html):
   off_hours = set()
   has_explicit_schedule = False
 
-  for line in clean.splitlines():
-    line_s = line.strip()
-    if not line_s:
-      continue
-    low = line_s.lower()
-    if any(k in low for k in ("можлив", "сіра", "серая", "может", "без відключ", "без отключ", "світло є", "свет есть", "ввімкн", "норма")):
-      if any(m in low for m in ("без відключ", "світло є", "ввімкн", "норма", "можлив", "сіра")):
-        has_explicit_schedule = True
-      continue
-
-    if any(k in low for k in ("гарантован", "відключення світла", "світла немає", "отключение света", "света нет", "вимкнення")):
+  for m in HOUR_SLOT_RE.finditer(clean):
+    sh, sm, eh, em = map(int, m.groups()[:4])
+    ctx = m.group(0).lower()
+    if any(k in ctx for k in ("відключ", "вимкн", "немає", "отключ", "выкл")):
       has_explicit_schedule = True
-      for tm in TIME_RANGE_RE.finditer(line_s):
-        sh, sm, eh, em = map(int, tm.groups())
+      if not any(k in ctx for k in ("без відключ", "можлив", "сіра", "может")):
         for h in time_range_to_hours(sh, sm, eh, em):
           off_hours.add(h)
+    elif any(k in ctx for k in ("без відключ", "світло є", "ввімкн", "норма")):
+      has_explicit_schedule = True
 
   if has_explicit_schedule:
     return True, sorted(off_hours)
@@ -855,7 +777,6 @@ def extract_intervals_and_no_outage(clean_text):
 
 
 def fetch_tg_source_worker(src, tag, now_dt):
-  """Выполняет сетевой запрос и разбор одного Telegram-источника в отдельном потоке."""
   name = src["name"]
   url = src["url"]
   local_notices = []
@@ -975,47 +896,24 @@ def fetch_water_worker(src, now_dt):
 
 def fetch_alerts_single_queue(q, check_tomorrow=False):
   q_url = f"{ALERTS_BASE}/{q}"
-  ok = False
-  hrs = []
-  last_err = "no_schedule"
-
   try:
     raw_html = fetch_url_text(q_url, referer=ALERTS_BASE, timeout=8, retries=1)
     ok, hrs = parse_alerts_queue_page(raw_html)
+    z_hrs = []
+    if ok and check_tomorrow:
+      try:
+        z_html = fetch_url_text(f"{q_url}/zavtra", referer=q_url, timeout=7, retries=1)
+        z_ok, z_parsed = parse_alerts_queue_page(z_html)
+        if z_ok and z_parsed:
+          z_hrs = z_parsed
+      except Exception:
+        pass
+    return {"ok": ok, "q": q, "hrs": hrs, "z_hrs": z_hrs}
   except Exception as e:
-    last_err = type(e).__name__
-
-  if not ok:
-    browser_html = fetch_url_with_browser(q_url)
-    if browser_html:
-      ok, hrs = parse_alerts_queue_page(browser_html)
-      if ok:
-        last_err = ""
-
-  if not ok:
-    return {"ok": False, "q": q, "err": last_err}
-
-  z_hrs = []
-  if check_tomorrow:
-    z_url = f"{q_url}/zavtra"
-    z_ok = False
-    z_parsed = []
-    try:
-      z_html = fetch_url_text(z_url, referer=q_url, timeout=7, retries=1)
-      z_ok, z_parsed = parse_alerts_queue_page(z_html)
-    except Exception:
-      pass
-    if not z_ok:
-      z_browser = fetch_url_with_browser(z_url)
-      if z_browser:
-        z_ok, z_parsed = parse_alerts_queue_page(z_browser)
-    if z_ok and z_parsed:
-      z_hrs = z_parsed
-
-  return {"ok": True, "q": q, "hrs": hrs, "z_hrs": z_hrs}
+    return {"ok": False, "q": q, "err": type(e).__name__}
 
 
-def collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings, now_dt):
+def collect_alerts_energy_fast(source_reports, warnings, now_dt):
   """Опрос alerts.energy только для расписания на завтра (не вмешивается в сегодняшний график)."""
   check_tomorrow = now_dt.hour >= 17
   if not check_tomorrow:
@@ -1033,7 +931,7 @@ def collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings,
     return {}
 
   results = [probe]
-  with ThreadPoolExecutor(max_workers=3) as pool:
+  with ThreadPoolExecutor(max_workers=4) as pool:
     futs = [pool.submit(fetch_alerts_single_queue, q, True) for q in ALL_QUEUES[1:]]
     for f in as_completed(futs):
       results.append(f.result())
@@ -1157,7 +1055,7 @@ def run_consensus_parser():
         source_reports[wres["name"]] = wres["err_short"]
         warnings.append(f"{wres['name']}: {wres['err_short']} ({wres['err']})")
 
-  alerts_tomorrow = collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings, now_dt)
+  alerts_tomorrow = collect_alerts_energy_fast(source_reports, warnings, now_dt)
   for q, hrs in alerts_tomorrow.items():
     if hrs:
       tomorrow_bucket[q].update(hrs)
