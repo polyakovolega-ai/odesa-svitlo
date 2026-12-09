@@ -24,6 +24,10 @@ BACKUP_TG_SOURCES = [
     {"name": "backup_tg_odessa_svitlo", "url": "https://t.me/s/odessa_svitlo"},
 ]
 
+WATER_TG_SOURCES = [
+    {"name": "tg_infoxvodokanal", "url": "https://t.me/s/infoxvodokanal"},
+]
+
 ALL_QUEUES = [
     "1.1",
     "1.2",
@@ -45,7 +49,7 @@ LIGHT_RE = re.compile(
 )
 
 UPDATE_HEADER_RE = re.compile(
-    r"(оновлен\w*\s+графік|зміни\s+для\s+черг|актуал\w*\s+графік|обновлен\w*\s+график|новий\s+графік|экстрен|екстре)",
+    r"(оновлен\w*\s+графік|зміни\s+для\s+черг|актуал\w*\s+графік|обновлен\w*\s+графік|новий\s+графік|экстрен|екстре)",
     re.I,
 )
 
@@ -74,6 +78,24 @@ TOMORROW_HEADER_RE = re.compile(
 )
 
 DATE_IN_POST_RE = re.compile(r"\b(\d{1,2})[\./](\d{1,2})(?:[\./]20\d{2})?\b")
+
+# Городские объявления: Свет (районные ремонты/аварии), Вода, Газ
+POWER_NOTICE_RE = re.compile(
+    r"(?:приморськ\w*|київськ\w*|пересипськ\w*|хаджибейськ\w*|одеськ\w*\s+район\w*|ремонт\w*\s+роб\w*|планов\w*\s+ремонт\w*|аварійн\w*\s+відключ\w*|укренерго)",
+    re.I,
+)
+WATER_NOTICE_RE = re.compile(
+    r"(?:інфоксводоканал|водопостачан\w*|відключення\s+води|отключени\w*\s+воды|без\s+води|без\s+воды|ремонт\w*\s+водопровод\w*|аварійн\w*\s+відключення\s+води)",
+    re.I,
+)
+GAS_NOTICE_RE = re.compile(
+    r"(?:одесагаз|газопостачан\w*|відключення\s+газу|отключени\w*\s+газа|без\s+газу|без\s+газа|газорозподіл\w*)",
+    re.I,
+)
+PROMO_LINE_RE = re.compile(
+    r"(?:підписатис\w*|подписаться|присоединиться|дивитись\s+графіки|смотреть\s+графики|t\.me/|https?://|@[\w_]{4,}|надіслати\s+новину|прислать\s+новость|реклама)",
+    re.I,
+)
 
 
 def log_msg(level, message):
@@ -109,6 +131,107 @@ def is_post_for_today(text, now_dt, post_dt=None):
     if valid_dates and (today_d, today_m) not in valid_dates:
       return False
   return True
+
+
+def clean_notice_text(raw_text):
+  """Убирает рекламные хвосты, призывы подписаться и лишние ссылки из текста объявления."""
+  if not raw_text:
+    return ""
+  kept_lines = []
+  for line in raw_text.splitlines():
+    s = line.strip()
+    if not s:
+      continue
+    if PROMO_LINE_RE.search(s):
+      continue
+    s = re.sub(r"^[➡️👉🔹🔸⚡💧🔥💡📢❗⚠️•\-–—]+\s*", "", s).strip()
+    if len(s) < 4:
+      continue
+    kept_lines.append(s)
+
+  cleaned = "\n".join(kept_lines).strip()
+  return cleaned[:1200]
+
+
+def classify_notice(text, default_category=None):
+  """Определяет категорию городского объявления ('power', 'water', 'gas') или None."""
+  if not text or len(text) < 25:
+    return None
+
+  if default_category == "water":
+    if re.search(r"(?:вод|водоканал|водопостач|адрес|вул\.|пров\.|відключ|ремонт)", text, re.I):
+      return "water"
+    return None
+
+  if WATER_NOTICE_RE.search(text):
+    return "water"
+  if GAS_NOTICE_RE.search(text):
+    return "gas"
+
+  # Районные/ремонтные объявления по свету (отличаем от стандартной простыни очередей 1.1–6.2)
+  queues_mentioned = len(set(re.findall(r"\b[1-6]\.[12]\b", text)))
+  if queues_mentioned < 4 and POWER_NOTICE_RE.search(text):
+    if re.search(r"(?:світл|свет|електроенерг|відключ|отключ|ремонт|дтек|укренерго)", text, re.I):
+      return "power"
+
+  return None
+
+
+def collect_notice_from_entry(entry, source_label, notices_bucket, now_dt, default_category=None):
+  """Проверяет пост Telegram за последние 24 часа и добавляет очищенное городское объявление."""
+  post_dt = entry.get("dt")
+  if post_dt is not None:
+    age_hours = (now_dt - post_dt).total_seconds() / 3600.0
+    if age_hours > 24 or age_hours < -2:
+      return
+
+  raw_txt = entry.get("text") or ""
+  cleaned = clean_notice_text(raw_txt)
+  category = classify_notice(cleaned, default_category=default_category)
+  if not category:
+    return
+
+  lines = [ln.strip() for ln in cleaned.splitlines() if ln.strip()]
+  if not lines:
+    return
+
+  title = lines[0]
+  if len(title) > 110:
+    title = title[:107].rstrip() + "..."
+
+  time_str = post_dt.strftime("%H:%M") if post_dt is not None else now_dt.strftime("%H:%M")
+  ts_val = post_dt.timestamp() if post_dt is not None else now_dt.timestamp()
+
+  notices_bucket.append({
+      "category": category,
+      "title": title,
+      "text": cleaned,
+      "time": time_str,
+      "source": source_label,
+      "_ts": ts_val,
+  })
+
+
+def deduplicate_notices(notices_list, limit=10):
+  """Сортирует объявления от свежих к старым и убирает дубли."""
+  sorted_items = sorted(notices_list, key=lambda x: x.get("_ts", 0), reverse=True)
+  seen_keys = set()
+  unique = []
+  for item in sorted_items:
+    norm_key = re.sub(r"\W+", "", item["text"].lower())[:90]
+    if not norm_key or norm_key in seen_keys:
+      continue
+    seen_keys.add(norm_key)
+    unique.append({
+        "category": item["category"],
+        "title": item["title"],
+        "text": item["text"],
+        "time": item["time"],
+        "source": item["source"],
+    })
+    if len(unique) >= limit:
+      break
+  return unique
 
 
 def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
@@ -447,7 +570,7 @@ def extract_intervals_and_no_outage(clean_text):
   return found_hours, explicit_no_outage
 
 
-def process_tg_source(src, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, tag, now_dt=None):
+def process_water_tg_source(src, notices_bucket, source_reports, warnings, now_dt=None):
   if now_dt is None:
     now_dt = get_kyiv_now()
   name = src["name"]
@@ -455,6 +578,33 @@ def process_tg_source(src, votes, no_outage_votes, latest_updates, source_report
   try:
     raw_html = fetch_url_text(url, referer="https://t.me/", timeout=15, retries=2)
     entries = extract_tg_entries(raw_html)
+    before_cnt = len(notices_bucket)
+    for e in entries[-10:]:
+      collect_notice_from_entry(e, "Інфоксводоканал", notices_bucket, now_dt, default_category="water")
+    added = len(notices_bucket) - before_cnt
+    source_reports[name] = f"ok (water_notices: {added})"
+    log_msg("INFO", f"[WATER] {name}: ok, water_notices={added}")
+  except Exception as e:
+    err_detail = f"err: {type(e).__name__}"
+    source_reports[name] = err_detail
+    msg = f"{name}: {err_detail} ({e})"
+    warnings.append(msg)
+    log_msg("WARN", f"[WATER] {msg}")
+
+
+def process_tg_source(src, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, tag, notices_bucket=None, now_dt=None):
+  if now_dt is None:
+    now_dt = get_kyiv_now()
+  name = src["name"]
+  url = src["url"]
+  try:
+    raw_html = fetch_url_text(url, referer="https://t.me/", timeout=15, retries=2)
+    entries = extract_tg_entries(raw_html)
+
+    if notices_bucket is not None:
+      pretty_src = name.replace("backup_tg_", "").replace("tg_", "")
+      for e in entries[-12:]:
+        collect_notice_from_entry(e, pretty_src, notices_bucket, now_dt)
 
     today_entries = [e for e in entries if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))]
     light_entries = [e for e in today_entries if LIGHT_RE.search(e["text"])]
@@ -641,14 +791,27 @@ def run_consensus_parser():
   source_reports = {}
   samples = {}
   warnings = []
+  notices_bucket = []
   total_matched = 0
 
   tomorrow_queues = collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warnings)
 
   for src in TG_SOURCES:
     total_matched += process_tg_source(
-        src, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, tag="PRIMARY", now_dt=now_dt
+        src,
+        votes,
+        no_outage_votes,
+        latest_updates,
+        source_reports,
+        samples,
+        warnings,
+        tag="PRIMARY",
+        notices_bucket=notices_bucket,
+        now_dt=now_dt,
     )
+
+  for wsrc in WATER_TG_SOURCES:
+    process_water_tg_source(wsrc, notices_bucket, source_reports, warnings, now_dt=now_dt)
 
   recognized_queues_count = sum(
       1 for q in ALL_QUEUES if len(votes[q]) > 0 or no_outage_votes[q] > 0
@@ -661,7 +824,16 @@ def run_consensus_parser():
     )
     for bsrc in BACKUP_TG_SOURCES:
       total_matched += process_tg_source(
-          bsrc, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, tag="BACKUP", now_dt=now_dt
+          bsrc,
+          votes,
+          no_outage_votes,
+          latest_updates,
+          source_reports,
+          samples,
+          warnings,
+          tag="BACKUP",
+          notices_bucket=notices_bucket,
+          now_dt=now_dt,
       )
 
   confirmed_queues = {}
@@ -722,6 +894,12 @@ def run_consensus_parser():
   if not tomorrow_queues and isinstance(existing_data.get("tomorrow_queues"), dict):
     tomorrow_queues = existing_data["tomorrow_queues"]
 
+  final_notices = deduplicate_notices(notices_bucket, limit=10)
+  if not final_notices and isinstance(existing_data.get("notices"), list):
+    prev_upd = str(existing_data.get("updated_at", ""))
+    if prev_upd.startswith(today_prefix):
+      final_notices = existing_data["notices"][:10]
+
   active_sources = sum(1 for v in source_reports.values() if v.startswith("ok"))
   failed_sources = [k for k, v in source_reports.items() if not v.startswith("ok")]
 
@@ -737,13 +915,14 @@ def run_consensus_parser():
       "samples": samples,
       "queues": confirmed_queues,
       "single_source_hints": single_queues,
+      "notices": final_notices,
   }
   if tomorrow_queues:
     result["tomorrow_queues"] = tomorrow_queues
 
   with open("schedule.json", "w", encoding="utf-8") as f:
     json.dump(result, f, ensure_ascii=False, indent=2)
-  log_msg("INFO", f"Saved schedule.json at {now_str}, active_sources={active_sources}")
+  log_msg("INFO", f"Saved schedule.json at {now_str}, active_sources={active_sources}, notices={len(final_notices)}")
 
 
 if __name__ == "__main__":
