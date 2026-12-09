@@ -19,6 +19,8 @@ TG_SOURCES = [
 ]
 
 BACKUP_TG_SOURCES = [
+    {"name": "backup_tg_svet_odessaa", "url": "https://t.me/s/svet_odessaa"},
+    {"name": "backup_tg_odesa_svitlo_svet1", "url": "https://t.me/s/odesa_svitlo_svet1"},
     {"name": "backup_tg_dtek_odessa_info", "url": "https://t.me/s/dtek_odesa_info"},
     {"name": "backup_tg_odessa_svitlo", "url": "https://t.me/s/odessa_svitlo"},
 ]
@@ -67,8 +69,6 @@ HOUR_SLOT_RE = re.compile(
     r"\b([01]?\d|2[0-3])[:\.]([0-5]\d)\s*[-–—]\s*([01]?\d|2[0-4])[:\.]([0-5]\d)\b[^\n.;]{0,90}"
 )
 
-
-
 TOMORROW_HEADER_RE = re.compile(
     r"(графік\w*\s+на\s+завтра|на\s+завтра\s*,?\s*\d{1,2}[\./]\d{1,2}|відключ\w*\s+на\s+завтра)",
     re.I,
@@ -96,6 +96,102 @@ def is_post_for_today(text, now_dt):
     if valid_dates and (today_d, today_m) not in valid_dates:
       return False
   return True
+
+
+def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
+  """
+  Резервный разбор картинки графика через Gemini API, когда в посте нет текстовых интервалов.
+  Возвращает (found_hours: dict[q, set[int]], explicit_no_outage: dict[q, int]) или (None, None) при ошибке/отсутствии ключа.
+  """
+  api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+  if not api_key:
+    return None, None
+
+  try:
+    import base64
+
+    if now_dt is None:
+      now_dt = get_kyiv_now()
+
+    b64_img = base64.b64encode(img_bytes).decode("ascii")
+    prompt = (
+        "Ты парсер графиков отключений света для Одессы (ДТЕК). "
+        f"Текущая дата: {now_dt.strftime('%Y-%m-%d')}. "
+        "Посмотри на изображение графика и сопутствующий текст поста (если есть). "
+        "Определи для очередей 1.1, 1.2, 2.1, 2.2, 3.1, 3.2, 4.1, 4.2, 5.1, 5.2, 6.1, 6.2 "
+        "часы гарантированного отключения света (целые числа от 0 до 23, где час H означает интервал H:00-(H+1):00). "
+        "Если для очереди указано, что отключений нет — верни для неё пустой список []. "
+        "Если график на картинке относится явно к другому дню (не к текущей дате) или на картинке нет графика — верни пустой объект {}. "
+        "Отвечай СТРОГО валидным JSON без markdown-оформления вида: "
+        '{"queues": {"1.1": [6, 7], "2.1": [14, 15, 16, 17]}, "no_outage": ["3.1"]}'
+    )
+    if post_text:
+      prompt += f"\nТекст поста: {post_text[:400]}"
+
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {
+                        "inline_data": {
+                            "mime_type": "image/jpeg",
+                            "data": b64_img,
+                        }
+                    },
+                ]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=25) as resp:
+      raw_resp = json.loads(resp.read().decode("utf-8"))
+
+    candidates = raw_resp.get("candidates") or []
+    if not candidates:
+      return None, None
+    parts = ((candidates[0].get("content") or {}).get("parts")) or []
+    text_out = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
+    if not text_out:
+      return None, None
+
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text_out, flags=re.I | re.S).strip()
+    parsed = json.loads(cleaned)
+    if not isinstance(parsed, dict):
+      return None, None
+
+    found_hours = defaultdict(set)
+    explicit_no_outage = defaultdict(int)
+
+    q_map = parsed.get("queues")
+    if isinstance(q_map, dict):
+      for q, hrs in q_map.items():
+        if q in ALL_QUEUES and isinstance(hrs, list):
+          for h in hrs:
+            if isinstance(h, int) and 0 <= h < 24:
+              found_hours[q].add(h)
+
+    no_out = parsed.get("no_outage")
+    if isinstance(no_out, list):
+      for q in no_out:
+        if q in ALL_QUEUES:
+          explicit_no_outage[q] += 1
+
+    return found_hours, explicit_no_outage
+  except Exception as e:
+    log_msg("WARN", f"Gemini fallback error: {type(e).__name__}: {e}")
+    return None, None
 
 
 def log_msg(level, message):
@@ -208,7 +304,7 @@ def extract_tg_entries(raw_html):
 
 def html_to_clean_text(raw_html):
   text = re.sub(r"<script.*?</script>", " ", raw_html, flags=re.S | re.I)
-  text = re.sub(r"<style.*?</style>", " ", text, flags=re.S | re.I)
+  text = re.sub(r"<style.*?</style>", " ", raw_html, flags=re.S | re.I)
   text = re.sub(r"</?(?:tr|li|p|div|br|h[1-6])[^>]*>", "\n", text, flags=re.I)
   text = re.sub(r"<[^>]+>", " ", text)
   text = html_lib.unescape(text)
@@ -343,20 +439,34 @@ def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warn
     if not light_entries:
       light_entries = [e for e in entries if e["images"]][-1:]
     else:
-      # Берём ТОЛЬКО самый последний актуальный пост за сегодня, чтобы не смешивать со старыми версиями графика
       light_entries = light_entries[-1:]
 
     parts = []
+    gemini_hours = defaultdict(set)
+    gemini_no_outage = defaultdict(int)
+    used_gemini = False
+
     for e in light_entries:
       if e["text"]:
         parts.append(e["text"])
-      if not TIME_RANGE_RE.search(e["text"]) and not NO_OUTAGE_RE.search(e["text"]):
+      has_text_schedule = bool(
+          TIME_RANGE_RE.search(e["text"]) or NO_OUTAGE_RE.search(e["text"])
+      )
+      if not has_text_schedule and e["images"]:
         for img_url in e["images"][:2]:
           try:
             img_bytes = fetch_image_bytes(img_url)
-            ocr_txt = run_tesseract(img_bytes)
-            if ocr_txt:
-              parts.append(ocr_txt)
+            g_hrs, g_no_out = parse_image_with_gemini(img_bytes, post_text=e["text"], now_dt=now_dt)
+            if g_hrs is not None:
+              used_gemini = True
+              for q, hrs in g_hrs.items():
+                gemini_hours[q].update(hrs)
+              for q, w in (g_no_out or {}).items():
+                gemini_no_outage[q] += w
+            else:
+              ocr_txt = run_tesseract(img_bytes)
+              if ocr_txt:
+                parts.append(ocr_txt)
           except Exception as img_err:
             log_msg("WARN", f"{name} image error: {type(img_err).__name__}")
             continue
@@ -365,10 +475,17 @@ def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warn
     if name in ("tg_Sila_GO", "tg_xydessa") and target_text:
       samples[name] = target_text[:500]
 
-    is_urgent_update = bool(UPDATE_HEADER_RE.search(target_text))
-    vote_weight = 3 if is_urgent_update else 1
-
     parsed_hours, no_outage_q = extract_intervals_and_no_outage(target_text)
+
+    if not parsed_hours and not no_outage_q and used_gemini:
+      parsed_hours = gemini_hours
+      no_outage_q = gemini_no_outage
+      vote_weight = 1
+    else:
+      is_backup = str(tag).upper() == "BACKUP"
+      is_urgent_update = bool(UPDATE_HEADER_RE.search(target_text)) and not is_backup
+      vote_weight = 3 if is_urgent_update else 1
+
     matched_q_count = sum(1 for v in parsed_hours.values() if v) + len(no_outage_q)
     source_reports[name] = (
         f"ok (queues_found: {matched_q_count}, no_outage: {len(no_outage_q)}, weight: {vote_weight})"
@@ -444,13 +561,24 @@ def collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warning
   return tomorrow_queues if tomorrow_any else {}
 
 
-def load_previous_same_day_queues(today_prefix, path="schedule.json"):
-  """Читает часы отключения из старого schedule.json, если он за сегодняшнюю дату."""
+def load_existing_schedule(path="schedule.json"):
+  """Читает существующий schedule.json для защиты от пустой перезаписи при сбое источников."""
   if not os.path.exists(path):
     return {}
   try:
     with open(path, "r", encoding="utf-8") as f:
-      prev = json.load(f)
+      data = json.load(f)
+    return data if isinstance(data, dict) else {}
+  except Exception:
+    return {}
+
+
+def load_previous_same_day_queues(today_prefix, existing_data=None):
+  """Читает часы отключения из старого schedule.json, если он за сегодняшнюю дату."""
+  prev = existing_data if isinstance(existing_data, dict) else load_existing_schedule()
+  if not prev:
+    return {}
+  try:
     prev_updated = str(prev.get("updated_at", ""))
     if not prev_updated.startswith(today_prefix):
       return {}
@@ -466,7 +594,8 @@ def run_consensus_parser():
   today_prefix = now_dt.strftime("%Y-%m-%d")
   cur_hour = now_dt.hour
 
-  prev_queues = load_previous_same_day_queues(today_prefix)
+  existing_data = load_existing_schedule()
+  prev_queues = load_previous_same_day_queues(today_prefix, existing_data=existing_data)
 
   votes = {q: defaultdict(int) for q in ALL_QUEUES}
   no_outage_votes = defaultdict(int)
@@ -505,7 +634,6 @@ def run_consensus_parser():
       no_outage_confirmed.append(q)
     else:
       merged = set(confirmed if confirmed else single)
-      # Подмешиваем прошедшие часы из предыдущего расписания за сегодня, чтобы вечерний апдейт не стирал прошлый день
       prev_hrs = prev_queues.get(q)
       if isinstance(prev_hrs, list):
         for ph in prev_hrs:
@@ -514,6 +642,29 @@ def run_consensus_parser():
       confirmed_queues[q] = sorted(merged)
 
     single_queues[q] = single
+
+  existing_queues = existing_data.get("queues") if isinstance(existing_data.get("queues"), dict) else {}
+  has_existing_non_empty = any(
+      isinstance(existing_queues.get(q), list) and len(existing_queues.get(q)) > 0
+      for q in ALL_QUEUES
+  )
+  all_computed_empty = all(len(confirmed_queues.get(q, [])) == 0 for q in ALL_QUEUES)
+
+  if total_matched == 0 and all_computed_empty and has_existing_non_empty:
+    guard_msg = "Предохранитель: источники не вернули расписания, сохранён предыдущий непустой schedule.json"
+    warnings.append(guard_msg)
+    log_msg("WARN", guard_msg)
+    for q in ALL_QUEUES:
+      ex_hrs = existing_queues.get(q, [])
+      if isinstance(ex_hrs, list):
+        confirmed_queues[q] = sorted(
+            {h for h in ex_hrs if isinstance(h, int) and 0 <= h < 24}
+        )
+    if isinstance(existing_data.get("no_outage_queues"), list):
+      no_outage_confirmed = existing_data["no_outage_queues"]
+
+  if not tomorrow_queues and isinstance(existing_data.get("tomorrow_queues"), dict):
+    tomorrow_queues = existing_data["tomorrow_queues"]
 
   active_sources = sum(1 for v in source_reports.values() if v.startswith("ok"))
   failed_sources = [k for k, v in source_reports.items() if not v.startswith("ok")]
