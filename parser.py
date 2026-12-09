@@ -1,4 +1,5 @@
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 import html as html_lib
 import json
@@ -89,7 +90,6 @@ TOMORROW_HEADER_RE = re.compile(
 
 DATE_IN_POST_RE = re.compile(r"\b(\d{1,2})[\./](\d{1,2})(?:[\./](20\d{2}))?\b")
 
-# Городские объявления: Свет (районные ремонты/аварии), Вода, Газ
 POWER_NOTICE_RE = re.compile(
     r"(?:приморськ\w*|київськ\w*|пересипськ\w*|хаджибейськ\w*|одеськ\w*\s+район\w*|ремонт\w*\s+роб\w*|планов\w*\s+ремонт\w*|аварійн\w*\s+відключ\w*|укренерго|екстрені\s+відключ\w*|экстренные\s+отключ\w*)",
     re.I,
@@ -117,7 +117,6 @@ def get_kyiv_now():
 
 
 def is_post_for_today(text, now_dt, post_dt=None):
-  """Отсекает посты про завтрашний день, посты с явной чужой датой и слишком старые публикации."""
   if post_dt is not None:
     age_hours = (now_dt - post_dt).total_seconds() / 3600.0
     if age_hours > 20 or post_dt.date() < now_dt.date():
@@ -165,10 +164,6 @@ UA_DATE_SPAN_RE = re.compile(
 
 
 def is_notice_text_outdated(text, now_dt):
-  """
-  Возвращает True только если в объявлении найдены даты и ВСЕ они строго раньше сегодняшнего дня.
-  Если есть хотя бы одна сегодняшняя или будущая дата (например, ВКЛЮЧЕНИЕ: 09.12.2026) — пост актуален.
-  """
   if not text or now_dt is None:
     return False
   today_date = now_dt.date()
@@ -210,58 +205,42 @@ def is_notice_text_outdated(text, now_dt):
 
   if not extracted_dates:
     return False
-
   if any(d >= today_date for d in extracted_dates):
     return False
-
   return True
 
 
 def clean_notice_text(raw_text):
-  """Убирает рекламные хвосты, призывы подписаться и лишние ссылки из текста объявления."""
   if not raw_text:
     return ""
   kept_lines = []
   for line in raw_text.splitlines():
     s = line.strip()
-    if not s:
-      continue
-    if PROMO_LINE_RE.search(s):
+    if not s or PROMO_LINE_RE.search(s):
       continue
     s = re.sub(r"^[➡️👉🔹🔸⚡💧🔥💡📢❗⚠️•\-–—]+\s*", "", s).strip()
-    if len(s) < 3:
-      continue
-    kept_lines.append(s)
-
-  cleaned = "\n".join(kept_lines).strip()
-  return cleaned[:4000]
+    if len(s) >= 3:
+      kept_lines.append(s)
+  return "\n".join(kept_lines).strip()[:4000]
 
 
 def classify_notice(text, default_category=None):
-  """Определяет категорию городского объявления ('power', 'water', 'gas') или None."""
   if not text or len(text) < 25:
     return None
-
   if default_category == "water":
-    if re.search(r"(?:вод|водоканал|водопостач|адрес|вул\.|пров\.|відключ|отключ|ремонт)", text, re.I):
-      return "water"
-    return None
-
+    return "water" if re.search(r"(?:вод|водоканал|водопостач|адрес|вул\.|пров\.|відключ|отключ|ремонт)", text, re.I) else None
   if WATER_NOTICE_RE.search(text):
     return "water"
   if GAS_NOTICE_RE.search(text):
     return "gas"
-
   queues_mentioned = len(set(re.findall(r"\b[1-6]\.[12]\b", text)))
   if queues_mentioned < 4 and POWER_NOTICE_RE.search(text):
     if re.search(r"(?:світл|свет|електроенерг|відключ|отключ|ремонт|дтек|укренерго)", text, re.I):
       return "power"
-
   return None
 
 
 def collect_notice_from_entry(entry, source_label, notices_bucket, now_dt, default_category=None):
-  """Проверяет пост Telegram за последние 24 часа и добавляет очищенное городское объявление."""
   post_dt = entry.get("dt")
   if post_dt is not None:
     age_hours = (now_dt - post_dt).total_seconds() / 3600.0
@@ -285,18 +264,13 @@ def collect_notice_from_entry(entry, source_label, notices_bucket, now_dt, defau
   first_line = lines[0]
   if first_line.endswith(":") and len(lines) > 1:
     combined_head = f"{first_line} {lines[1]}"
-    if len(combined_head) <= 115:
-      title = combined_head
-    else:
-      cut = combined_head[:115].rsplit(" ", 1)[0].strip()
-      title = (cut or combined_head[:115].strip()) + "..."
+    title = combined_head if len(combined_head) <= 115 else (combined_head[:115].rsplit(" ", 1)[0].strip() or combined_head[:115].strip()) + "..."
   else:
     sentence_m = re.match(r"^(.{12,115}?[.!?])(?:\s|$)", first_line)
     if sentence_m:
       title = sentence_m.group(1).strip()
     elif len(first_line) > 115:
-      cut = first_line[:115].rsplit(" ", 1)[0].strip()
-      title = (cut or first_line[:115].strip()) + "..."
+      title = (first_line[:115].rsplit(" ", 1)[0].strip() or first_line[:115].strip()) + "..."
     else:
       title = first_line
 
@@ -314,7 +288,6 @@ def collect_notice_from_entry(entry, source_label, notices_bucket, now_dt, defau
 
 
 def deduplicate_notices(notices_list, limit=10):
-  """Сортирует объявления от свежих к старым и убирает дубли."""
   sorted_items = sorted(notices_list, key=lambda x: x.get("_ts", 0), reverse=True)
   seen_keys = set()
   unique = []
@@ -336,7 +309,6 @@ def deduplicate_notices(notices_list, limit=10):
 
 
 def evaluate_emergency_status(entries, now_dt, current_best):
-  """Отслеживает самые свежие сообщения об экстренных отключениях (ГАВ/СГАВ) по Одессе за последние 5 часов."""
   best = dict(current_best) if isinstance(current_best, dict) else {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
   for e in entries[-25:]:
     post_dt = e.get("dt")
@@ -352,88 +324,42 @@ def evaluate_emergency_status(entries, now_dt, current_best):
     if ts_val < best.get("ts", 0.0):
       continue
     if EMERGENCY_OFF_RE.search(txt):
-      best = {
-          "active": False,
-          "ts": ts_val,
-          "text": "",
-          "time": post_dt.strftime("%H:%M"),
-          "source": "",
-      }
+      best = {"active": False, "ts": ts_val, "text": "", "time": post_dt.strftime("%H:%M"), "source": ""}
     elif EMERGENCY_ON_RE.search(txt):
       cleaned = clean_notice_text(txt)
       first_line = (cleaned.splitlines()[0] if cleaned.splitlines() else "В Одеській області діють екстрені відключення").strip()
       if len(first_line) > 130:
         first_line = first_line[:127].rsplit(" ", 1)[0] + "..."
-      best = {
-          "active": True,
-          "ts": ts_val,
-          "text": first_line,
-          "time": post_dt.strftime("%H:%M"),
-          "source": "Telegram",
-      }
+      best = {"active": True, "ts": ts_val, "text": first_line, "time": post_dt.strftime("%H:%M"), "source": "Telegram"}
   return best
 
 
 def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
-  """
-  Резервный разбор картинки графика через Gemini API, когда в посте нет текстовых интервалов.
-  Возвращает (found_hours: dict[q, set[int]], explicit_no_outage: dict[q, int]) или (None, None) при ошибке/отсутствии ключа.
-  """
   api_key = os.environ.get("GEMINI_API_KEY", "").strip()
   if not api_key:
     return None, None
-
   try:
     import base64
-
     if now_dt is None:
       now_dt = get_kyiv_now()
-
     b64_img = base64.b64encode(img_bytes).decode("ascii")
     prompt = (
         "Ты парсер графиков отключений света для Одессы (ДТЕК). "
         f"Текущая дата: {now_dt.strftime('%Y-%m-%d')}. "
-        "Посмотри на изображение графика и сопутствующий текст поста (если есть). "
         "Определи для очередей 1.1, 1.2, 2.1, 2.2, 3.1, 3.2, 4.1, 4.2, 5.1, 5.2, 6.1, 6.2 "
-        "часы гарантированного отключения света (целые числа от 0 до 23, где час H означает интервал H:00-(H+1):00). "
-        "Если для очереди указано, что отключений нет — верни для неё пустой список []. "
-        "Если график на картинке относится явно к другому дню (не к текущей дате) или на картинке нет графика — верни пустой объект {}. "
-        "Отвечай СТРОГО валидным JSON без markdown-оформления вида: "
-        '{"queues": {"1.1": [6, 7], "2.1": [14, 15, 16, 17]}, "no_outage": ["3.1"]}'
+        "часы гарантированного отключения света (целые числа 0..23). "
+        'Отвечай СТРОГО JSON вида: {"queues": {"1.1": [6, 7]}, "no_outage": ["3.1"]}'
     )
     if post_text:
       prompt += f"\nТекст поста: {post_text[:400]}"
-
     payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": prompt},
-                    {
-                        "inline_data": {
-                            "mime_type": "image/jpeg",
-                            "data": b64_img,
-                        }
-                    },
-                ]
-            }
-        ],
-        "generationConfig": {
-            "temperature": 0,
-            "responseMimeType": "application/json",
-        },
+        "contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": "image/jpeg", "data": b64_img}}]}],
+        "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
     }
-
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=25) as resp:
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=18) as resp:
       raw_resp = json.loads(resp.read().decode("utf-8"))
-
     candidates = raw_resp.get("candidates") or []
     if not candidates:
       return None, None
@@ -441,15 +367,12 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
     text_out = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
     if not text_out:
       return None, None
-
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text_out, flags=re.I | re.S).strip()
     parsed = json.loads(cleaned)
     if not isinstance(parsed, dict):
       return None, None
-
     found_hours = defaultdict(set)
     explicit_no_outage = defaultdict(int)
-
     q_map = parsed.get("queues")
     if isinstance(q_map, dict):
       for q, hrs in q_map.items():
@@ -457,20 +380,18 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
           for h in hrs:
             if isinstance(h, int) and 0 <= h < 24:
               found_hours[q].add(h)
-
     no_out = parsed.get("no_outage")
     if isinstance(no_out, list):
       for q in no_out:
         if q in ALL_QUEUES:
           explicit_no_outage[q] += 1
-
     return found_hours, explicit_no_outage
   except Exception as e:
     log_msg("WARN", f"Gemini fallback error: {type(e).__name__}: {e}")
     return None, None
 
 
-def fetch_url_text(url, referer=None, timeout=15, retries=2, retry_delay=1.5):
+def fetch_url_text(url, referer=None, timeout=9, retries=2, retry_delay=0.5):
   headers = {
       "User-Agent": (
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
@@ -497,7 +418,7 @@ def fetch_url_text(url, referer=None, timeout=15, retries=2, retry_delay=1.5):
     except Exception as e:
       last_err = e
       if attempt + 1 < retries:
-        time.sleep(retry_delay * (attempt + 1))
+        time.sleep(retry_delay)
   raise last_err
 
 
@@ -511,11 +432,10 @@ def run_tesseract(img_bytes):
           ["tesseract", tmp_path, "stdout", "-l", "ukr+rus", "--psm", "6"],
           capture_output=True,
           text=True,
-          timeout=25,
+          timeout=18,
       )
       if proc.returncode == 0:
         return proc.stdout.strip()
-      log_msg("WARN", f"Tesseract exit={proc.returncode}: {proc.stderr.strip()}")
     finally:
       if os.path.exists(tmp_path):
         os.remove(tmp_path)
@@ -527,17 +447,13 @@ def run_tesseract(img_bytes):
 def fetch_image_bytes(img_url):
   req = urllib.request.Request(
       img_url,
-      headers={
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-          "Referer": "https://t.me/",
-      },
+      headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Referer": "https://t.me/"},
   )
-  with urllib.request.urlopen(req, timeout=15) as resp:
+  with urllib.request.urlopen(req, timeout=10) as resp:
     return resp.read()
 
 
 def parse_tg_datetime(block):
-  """Извлекает datetime публикации из <time datetime="..."> в посте Telegram."""
   dt_m = re.search(r'<time[^>]+datetime="([^"]+)"', block, flags=re.I)
   if not dt_m:
     return None
@@ -554,7 +470,6 @@ def parse_tg_datetime(block):
 
 
 def extract_tg_message_text_html(block):
-  """Извлекает внутренний HTML блока tgme_widget_message_text с учётом вложенных <div>."""
   start_m = re.search(r'<div class="tgme_widget_message_text[^"]*"[^>]*>', block, flags=re.I)
   if not start_m:
     return ""
@@ -571,7 +486,6 @@ def extract_tg_message_text_html(block):
 
 
 def extract_tg_entries(raw_html):
-  """Извлекает последние посты с текстом, временем публикации и ссылками на картинки из t.me/s/."""
   msg_blocks = re.findall(
       r'<div class="tgme_widget_message_bubble".*?(?=<div class="tgme_widget_message_bubble"|$)',
       raw_html,
@@ -615,7 +529,6 @@ def html_to_clean_text(raw_html):
 
 
 def time_range_to_hours(sh, sm, eh, em):
-  """Переводит интервал времени в список часов суток [0..23]."""
   if not (0 <= sh <= 24 and 0 <= sm < 60 and 0 <= eh <= 24 and 0 <= em < 60):
     return []
   start_h = sh + (1 if sm >= 45 else 0)
@@ -629,7 +542,6 @@ def time_range_to_hours(sh, sm, eh, em):
 
 
 def parse_alerts_queue_page(raw_html):
-  """Разбирает страницу конкретной очереди на alerts.energy."""
   clean = html_to_clean_text(raw_html)
   off_hours = set()
   has_explicit_schedule = False
@@ -647,19 +559,12 @@ def parse_alerts_queue_page(raw_html):
 
   if has_explicit_schedule:
     return True, sorted(off_hours)
-
   if NO_OUTAGE_RE.search(clean):
     return True, []
-
   return False, []
 
 
 def extract_intervals_and_no_outage(clean_text):
-  """
-  Возвращает:
-    found_hours: dict[q] -> set(hours)
-    explicit_no_outage: dict[q] -> int
-  """
   found_hours = defaultdict(set)
   explicit_no_outage = defaultdict(int)
   is_fresh_update = bool(UPDATE_HEADER_RE.search(clean_text))
@@ -725,65 +630,37 @@ def extract_intervals_and_no_outage(clean_text):
   return found_hours, explicit_no_outage
 
 
-def process_water_tg_source(src, notices_bucket, source_reports, warnings, now_dt=None):
-  if now_dt is None:
-    now_dt = get_kyiv_now()
+def fetch_tg_source_worker(src, tag, now_dt):
+  """Выполняет сетевой запрос и разбор одного Telegram-источника в отдельном потоке."""
   name = src["name"]
   url = src["url"]
+  local_notices = []
+  local_emergency = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
   try:
-    raw_html = fetch_url_text(url, referer="https://t.me/", timeout=15, retries=2)
-    entries = extract_tg_entries(raw_html)
-    before_cnt = len(notices_bucket)
-    for e in entries[-15:]:
-      collect_notice_from_entry(e, "Інфоксводоканал", notices_bucket, now_dt, default_category="water")
-    added = len(notices_bucket) - before_cnt
-    source_reports[name] = f"ok (water_notices: {added})"
-    log_msg("INFO", f"[WATER] {name}: ok, water_notices={added}")
-  except Exception as e:
-    err_detail = f"err: {type(e).__name__}"
-    source_reports[name] = err_detail
-    msg = f"{name}: {err_detail} ({e})"
-    warnings.append(msg)
-    log_msg("WARN", f"[WATER] {msg}")
-
-
-def process_tg_source(src, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, tag, notices_bucket=None, emergency_state=None, now_dt=None):
-  if now_dt is None:
-    now_dt = get_kyiv_now()
-  name = src["name"]
-  url = src["url"]
-  try:
-    raw_html = fetch_url_text(url, referer="https://t.me/", timeout=15, retries=2)
+    raw_html = fetch_url_text(url, referer="https://t.me/", timeout=9, retries=2, retry_delay=0.4)
     entries = extract_tg_entries(raw_html)
 
-    if notices_bucket is not None:
-      pretty_src = name.replace("backup_tg_", "").replace("tg_", "")
-      for e in entries[-25:]:
-        collect_notice_from_entry(e, pretty_src, notices_bucket, now_dt)
+    pretty_src = name.replace("backup_tg_", "").replace("tg_", "")
+    for e in entries[-25:]:
+      collect_notice_from_entry(e, pretty_src, local_notices, now_dt)
 
-    if isinstance(emergency_state, dict):
-      updated_em = evaluate_emergency_status(entries, now_dt, emergency_state)
-      emergency_state.clear()
-      emergency_state.update(updated_em)
+    local_emergency = evaluate_emergency_status(entries, now_dt, local_emergency)
 
     today_entries = [e for e in entries if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))]
     light_entries = [e for e in today_entries if LIGHT_RE.search(e["text"])]
     if not light_entries:
-      light_entries = [e for e in today_entries if e["images"]][-2:]
+      light_entries = [e for e in today_entries if e["images"]][-1:]
     else:
-      light_entries = light_entries[-3:]
+      light_entries = light_entries[-2:]
 
     parsed_hours = defaultdict(set)
     no_outage_q = defaultdict(int)
+    local_updates = {}
     text_snippets = []
     max_weight = 1
-    newest_ts = 0.0
 
     for e in light_entries:
       e_dt = e.get("dt")
-      if e_dt is not None:
-        newest_ts = max(newest_ts, e_dt.timestamp())
-
       e_text = e["text"]
       if e_text:
         text_snippets.append(e_text)
@@ -792,7 +669,7 @@ def process_tg_source(src, votes, no_outage_votes, latest_updates, source_report
       has_text_schedule = bool(e_hours or e_no_out)
 
       if not has_text_schedule and e["images"]:
-        for img_url in e["images"][:2]:
+        for img_url in e["images"][:1]:
           try:
             img_bytes = fetch_image_bytes(img_url)
             g_hrs, g_no_out = parse_image_with_gemini(img_bytes, post_text=e_text, now_dt=now_dt)
@@ -810,8 +687,7 @@ def process_tg_source(src, votes, no_outage_votes, latest_updates, source_report
                   e_hours[q].update(hrs)
                 for q, w in ocr_no.items():
                   e_no_out[q] += w
-          except Exception as img_err:
-            log_msg("WARN", f"{name} image error: {type(img_err).__name__}")
+          except Exception:
             continue
 
       is_backup = str(tag).upper() == "BACKUP"
@@ -823,94 +699,111 @@ def process_tg_source(src, votes, no_outage_votes, latest_updates, source_report
         if hrs:
           parsed_hours[q].update(hrs)
           if is_urgent and e_dt is not None:
-            prev_upd = latest_updates.get(q)
+            prev_upd = local_updates.get(q)
             if prev_upd is None or e_dt.timestamp() >= prev_upd["ts"]:
-              latest_updates[q] = {"ts": e_dt.timestamp(), "hours": set(hrs), "source": name}
+              local_updates[q] = {"ts": e_dt.timestamp(), "hours": set(hrs), "source": name}
 
       for q, w in e_no_out.items():
         no_outage_q[q] = max(no_outage_q[q], w)
 
-    target_text = "\n".join(text_snippets)
-    if name in ("tg_Sila_GO", "tg_xydessa") and target_text:
-      samples[name] = target_text[:500]
-
     matched_q_count = sum(1 for v in parsed_hours.values() if v) + len(no_outage_q)
-    source_reports[name] = (
-        f"ok (queues_found: {matched_q_count}, no_outage: {len(no_outage_q)}, weight: {max_weight})"
-    )
-    log_msg(
-        "INFO",
-        f"[{tag}] {name}: ok, queues_found={matched_q_count}, weight={max_weight}, no_outage={dict(no_outage_q)}",
-    )
-
-    if matched_q_count == 0:
-      msg = f"{name}: источник ответил, но очереди/интервалы не распознаны"
-      warnings.append(msg)
-      log_msg("WARN", msg)
-
-    for q, hrs in parsed_hours.items():
-      for h in hrs:
-        votes[q][h] += max_weight
-    for q, weight in no_outage_q.items():
-      no_outage_votes[q] += weight
-
-    return matched_q_count
+    return {
+        "ok": True,
+        "name": name,
+        "tag": tag,
+        "parsed_hours": parsed_hours,
+        "no_outage_q": no_outage_q,
+        "local_updates": local_updates,
+        "max_weight": max_weight,
+        "matched_q_count": matched_q_count,
+        "sample": "\n".join(text_snippets)[:500] if name in ("tg_Sila_GO", "tg_xydessa") and text_snippets else "",
+        "notices": local_notices,
+        "emergency": local_emergency,
+    }
   except Exception as e:
-    err_detail = f"err: {type(e).__name__}"
-    source_reports[name] = err_detail
-    msg = f"{name}: {err_detail} ({e})"
-    warnings.append(msg)
-    log_msg("ERROR", f"[{tag}] {msg}")
-    return 0
+    return {
+        "ok": False,
+        "name": name,
+        "tag": tag,
+        "err": f"{type(e).__name__}: {e}",
+        "err_short": f"err: {type(e).__name__}",
+        "notices": local_notices,
+        "emergency": local_emergency,
+    }
 
 
-def collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warnings):
+def fetch_water_worker(src, now_dt):
+  name = src["name"]
+  url = src["url"]
+  bucket = []
+  try:
+    raw_html = fetch_url_text(url, referer="https://t.me/", timeout=9, retries=2, retry_delay=0.4)
+    entries = extract_tg_entries(raw_html)
+    for e in entries[-15:]:
+      collect_notice_from_entry(e, "Інфоксводоканал", bucket, now_dt, default_category="water")
+    return {"ok": True, "name": name, "notices": bucket}
+  except Exception as e:
+    return {"ok": False, "name": name, "err": f"{type(e).__name__}: {e}", "err_short": f"err: {type(e).__name__}", "notices": []}
+
+
+def fetch_alerts_single_queue(q, check_tomorrow=False):
+  q_url = f"{ALERTS_BASE}/{q}"
+  try:
+    raw_html = fetch_url_text(q_url, referer=ALERTS_BASE, timeout=8, retries=1)
+    ok, hrs = parse_alerts_queue_page(raw_html)
+    z_hrs = []
+    if ok and check_tomorrow:
+      try:
+        z_html = fetch_url_text(f"{q_url}/zavtra", referer=q_url, timeout=7, retries=1)
+        z_ok, z_parsed = parse_alerts_queue_page(z_html)
+        if z_ok and z_parsed:
+          z_hrs = z_parsed
+      except Exception:
+        pass
+    return {"ok": ok, "q": q, "hrs": hrs, "z_hrs": z_hrs}
+  except Exception as e:
+    return {"ok": False, "q": q, "err": type(e).__name__}
+
+
+def collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings, now_dt):
+  """Быстрый параллельный опрос alerts.energy без лишнего /zavtra в дневное время."""
+  check_tomorrow = now_dt.hour >= 17
   today_ok_count = 0
   tomorrow_queues = {q: [] for q in ALL_QUEUES}
   tomorrow_any = False
-  consecutive_errors = 0
 
-  for q in ALL_QUEUES:
-    if consecutive_errors >= 2:
-      warnings.append("alerts_energy: остановлен после повторных разрывов соединения")
-      break
+  # Сначала пробный запрос по 1.1: если сайт режет соединения (RemoteDisconnected), не тратим время на остальные 11
+  probe = fetch_alerts_single_queue("1.1", check_tomorrow=check_tomorrow)
+  if not probe["ok"]:
+    source_reports["alerts_energy_queues"] = f"skip ({probe.get('err', 'err')})"
+    warnings.append(f"alerts_energy: пропущен ({probe.get('err', 'err')})")
+    return {}
 
-    q_url = f"{ALERTS_BASE}/{q}"
-    try:
-      raw_html = fetch_url_text(q_url, referer=ALERTS_BASE, timeout=12, retries=2, retry_delay=1.5)
-      ok, hrs = parse_alerts_queue_page(raw_html)
-      consecutive_errors = 0
-      if ok:
-        today_ok_count += 1
-        if len(hrs) == 0:
-          no_outage_votes[q] += 2
-        else:
-          for h in hrs:
-            votes[q][h] += 2
-      time.sleep(0.9)
+  results = [probe]
+  with ThreadPoolExecutor(max_workers=4) as pool:
+    futs = [pool.submit(fetch_alerts_single_queue, q, check_tomorrow) for q in ALL_QUEUES[1:]]
+    for f in as_completed(futs):
+      results.append(f.result())
 
-      zavtra_url = f"{ALERTS_BASE}/{q}/zavtra"
-      try:
-        z_html = fetch_url_text(zavtra_url, referer=q_url, timeout=10, retries=1)
-        z_ok, z_hrs = parse_alerts_queue_page(z_html)
-        if z_ok and len(z_hrs) > 0:
-          tomorrow_any = True
-          tomorrow_queues[q] = z_hrs
-      except Exception:
-        pass
-      time.sleep(0.6)
-    except Exception as e:
-      consecutive_errors += 1
-      warnings.append(f"alerts_{q}: err {type(e).__name__}")
-      time.sleep(1.2)
+  for res in results:
+    q = res["q"]
+    if res["ok"]:
+      today_ok_count += 1
+      hrs = res["hrs"]
+      if len(hrs) == 0:
+        no_outage_votes[q] += 2
+      else:
+        for h in hrs:
+          votes[q][h] += 2
+      if res["z_hrs"]:
+        tomorrow_any = True
+        tomorrow_queues[q] = res["z_hrs"]
 
   source_reports["alerts_energy_queues"] = f"ok ({today_ok_count}/{len(ALL_QUEUES)} queues)"
-  log_msg("INFO", f"[ALERTS] parsed {today_ok_count}/{len(ALL_QUEUES)} queues, tomorrow={tomorrow_any}")
   return tomorrow_queues if tomorrow_any else {}
 
 
 def load_existing_schedule(path="schedule.json"):
-  """Читает существующий schedule.json для защиты от пустой перезаписи при сбое источников."""
   if not os.path.exists(path):
     return {}
   try:
@@ -922,13 +815,11 @@ def load_existing_schedule(path="schedule.json"):
 
 
 def load_previous_same_day_queues(today_prefix, existing_data=None):
-  """Читает часы отключения из старого schedule.json, если он за сегодняшнюю дату."""
   prev = existing_data if isinstance(existing_data, dict) else load_existing_schedule()
   if not prev:
     return {}
   try:
-    prev_updated = str(prev.get("updated_at", ""))
-    if not prev_updated.startswith(today_prefix):
+    if not str(prev.get("updated_at", "")).startswith(today_prefix):
       return {}
     prev_queues = prev.get("queues")
     return prev_queues if isinstance(prev_queues, dict) else {}
@@ -936,7 +827,48 @@ def load_previous_same_day_queues(today_prefix, existing_data=None):
     return {}
 
 
+def apply_tg_worker_result(res, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state):
+  name = res["name"]
+  tag = res["tag"]
+  notices_bucket.extend(res.get("notices") or [])
+
+  em = res.get("emergency") or {}
+  if em.get("ts", 0.0) > emergency_state.get("ts", 0.0):
+    emergency_state.clear()
+    emergency_state.update(em)
+
+  if not res["ok"]:
+    source_reports[name] = res["err_short"]
+    warnings.append(f"{name}: {res['err_short']} ({res['err']})")
+    return 0
+
+  matched_q_count = res["matched_q_count"]
+  max_weight = res["max_weight"]
+  no_outage_q = res["no_outage_q"]
+  parsed_hours = res["parsed_hours"]
+
+  if res["sample"]:
+    samples[name] = res["sample"]
+
+  source_reports[name] = f"ok (queues_found: {matched_q_count}, no_outage: {len(no_outage_q)}, weight: {max_weight})"
+  if matched_q_count == 0:
+    warnings.append(f"{name}: источник ответил, но очереди/интервалы не распознаны")
+
+  for q, hrs in parsed_hours.items():
+    for h in hrs:
+      votes[q][h] += max_weight
+  for q, w in no_outage_q.items():
+    no_outage_votes[q] += w
+  for q, upd in res["local_updates"].items():
+    prev_upd = latest_updates.get(q)
+    if prev_upd is None or upd["ts"] >= prev_upd["ts"]:
+      latest_updates[q] = upd
+
+  return matched_q_count
+
+
 def run_consensus_parser():
+  t0 = time.monotonic()
   now_dt = get_kyiv_now()
   now_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
   today_prefix = now_dt.strftime("%Y-%m-%d")
@@ -955,49 +887,39 @@ def run_consensus_parser():
   emergency_state = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
   total_matched = 0
 
-  tomorrow_queues = collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warnings)
+  # Параллельный опрос всех основных Telegram-каналов и водоканала одновременно
+  with ThreadPoolExecutor(max_workers=5) as pool:
+    tg_futs = [pool.submit(fetch_tg_source_worker, src, "PRIMARY", now_dt) for src in TG_SOURCES]
+    water_futs = [pool.submit(fetch_water_worker, wsrc, now_dt) for wsrc in WATER_TG_SOURCES]
 
-  for src in TG_SOURCES:
-    total_matched += process_tg_source(
-        src,
-        votes,
-        no_outage_votes,
-        latest_updates,
-        source_reports,
-        samples,
-        warnings,
-        tag="PRIMARY",
-        notices_bucket=notices_bucket,
-        emergency_state=emergency_state,
-        now_dt=now_dt,
-    )
+    for f in as_completed(tg_futs):
+      total_matched += apply_tg_worker_result(
+          f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state
+      )
 
-  for wsrc in WATER_TG_SOURCES:
-    process_water_tg_source(wsrc, notices_bucket, source_reports, warnings, now_dt=now_dt)
+    for f in as_completed(water_futs):
+      wres = f.result()
+      notices_bucket.extend(wres.get("notices") or [])
+      if wres["ok"]:
+        source_reports[wres["name"]] = f"ok (water_notices: {len(wres['notices'])})"
+      else:
+        source_reports[wres["name"]] = wres["err_short"]
+        warnings.append(f"{wres['name']}: {wres['err_short']} ({wres['err']})")
+
+  # Быстрая сверка с alerts.energy
+  tomorrow_queues = collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings, now_dt)
 
   recognized_queues_count = sum(
       1 for q in ALL_QUEUES if len(votes[q]) > 0 or no_outage_votes[q] > 0
   )
 
   if total_matched == 0 or recognized_queues_count < 6:
-    log_msg(
-        "WARN",
-        f"Основные источники покрыли только {recognized_queues_count}/12 очередей — подключаем резервные Telegram-каналы",
-    )
-    for bsrc in BACKUP_TG_SOURCES:
-      total_matched += process_tg_source(
-          bsrc,
-          votes,
-          no_outage_votes,
-          latest_updates,
-          source_reports,
-          samples,
-          warnings,
-          tag="BACKUP",
-          notices_bucket=notices_bucket,
-          emergency_state=emergency_state,
-          now_dt=now_dt,
-      )
+    with ThreadPoolExecutor(max_workers=4) as pool:
+      b_futs = [pool.submit(fetch_tg_source_worker, bsrc, "BACKUP", now_dt) for bsrc in BACKUP_TG_SOURCES]
+      for f in as_completed(b_futs):
+        total_matched += apply_tg_worker_result(
+            f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state
+        )
 
   confirmed_queues = {}
   single_queues = {}
@@ -1048,9 +970,7 @@ def run_consensus_parser():
     for q in ALL_QUEUES:
       ex_hrs = existing_queues.get(q, [])
       if isinstance(ex_hrs, list):
-        confirmed_queues[q] = sorted(
-            {h for h in ex_hrs if isinstance(h, int) and 0 <= h < 24}
-        )
+        confirmed_queues[q] = sorted({h for h in ex_hrs if isinstance(h, int) and 0 <= h < 24})
     if isinstance(existing_data.get("no_outage_queues"), list):
       no_outage_confirmed = existing_data["no_outage_queues"]
 
@@ -1094,7 +1014,8 @@ def run_consensus_parser():
 
   with open("schedule.json", "w", encoding="utf-8") as f:
     json.dump(result, f, ensure_ascii=False, indent=2)
-  log_msg("INFO", f"Saved schedule.json at {now_str}, active_sources={active_sources}, notices={len(final_notices)}, emergency={result['emergency']['active']}")
+  elapsed = time.monotonic() - t0
+  log_msg("INFO", f"Saved schedule.json at {now_str} in {elapsed:.2f}s, active_sources={active_sources}, notices={len(final_notices)}")
 
 
 if __name__ == "__main__":
