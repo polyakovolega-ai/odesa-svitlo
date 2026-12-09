@@ -169,11 +169,14 @@ UA_DATE_SPAN_RE = re.compile(
 
 
 def normalize_hashtags_for_matching(text):
+  """Убирает # и _ для поиска слов, но СОХРАНЯЕТ переносы строк."""
   if not text:
     return ""
   s = re.sub(r"#", " ", text)
   s = re.sub(r"_+", " ", s)
-  return re.sub(r"\s+", " ", s).strip()
+  s = re.sub(r"[ \t]+", " ", s)
+  s = re.sub(r" *\n *", "\n", s)
+  return s.strip()
 
 
 def log_msg(level, message):
