@@ -53,6 +53,16 @@ UPDATE_HEADER_RE = re.compile(
     re.I,
 )
 
+EMERGENCY_ON_RE = re.compile(
+    r"(?:екстрені\s+відключення|экстренные\s+отключения|аварійні\s+відключення|аварийные\s+отключения|графіки\s+не\s+діють|графики\s+не\s+действуют|введено\s+екстрені|введены\s+экстренные)",
+    re.I,
+)
+
+EMERGENCY_OFF_RE = re.compile(
+    r"(?:екстрені\s+відключення\s+скасовано|экстренные\s+отключения\s+отменены|повертаємося\s+до\s+графік|возвращаемся\s+к\s+график|скасовано\s+екстрені|отменены\s+экстренные)",
+    re.I,
+)
+
 NO_OUTAGE_RE = re.compile(
     r"(без\s+відключ\w*|без\s+отключ\w*|відключ\w*\s+немає|отключ\w*\s+нет|світло\s+є\s+весь\s+день)",
     re.I,
@@ -81,7 +91,7 @@ DATE_IN_POST_RE = re.compile(r"\b(\d{1,2})[\./](\d{1,2})(?:[\./](20\d{2}))?\b")
 
 # Городские объявления: Свет (районные ремонты/аварии), Вода, Газ
 POWER_NOTICE_RE = re.compile(
-    r"(?:приморськ\w*|київськ\w*|пересипськ\w*|хаджибейськ\w*|одеськ\w*\s+район\w*|ремонт\w*\s+роб\w*|планов\w*\s+ремонт\w*|аварійн\w*\s+відключ\w*|укренерго)",
+    r"(?:приморськ\w*|київськ\w*|пересипськ\w*|хаджибейськ\w*|одеськ\w*\s+район\w*|ремонт\w*\s+роб\w*|планов\w*\s+ремонт\w*|аварійн\w*\s+відключ\w*|укренерго|екстрені\s+відключ\w*|экстренные\s+отключ\w*)",
     re.I,
 )
 WATER_NOTICE_RE = re.compile(
@@ -323,6 +333,45 @@ def deduplicate_notices(notices_list, limit=10):
     if len(unique) >= limit:
       break
   return unique
+
+
+def evaluate_emergency_status(entries, now_dt, current_best):
+  """Отслеживает самые свежие сообщения об экстренных отключениях (ГАВ/СГАВ) по Одессе за последние 5 часов."""
+  best = dict(current_best) if isinstance(current_best, dict) else {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
+  for e in entries[-25:]:
+    post_dt = e.get("dt")
+    txt = e.get("text") or ""
+    if not txt or post_dt is None:
+      continue
+    age_hours = (now_dt - post_dt).total_seconds() / 3600.0
+    if age_hours > 5.5 or age_hours < -1:
+      continue
+    if not re.search(r"(?:одес|област|дтек|укренерго|світл|свет)", txt, re.I):
+      continue
+    ts_val = post_dt.timestamp()
+    if ts_val < best.get("ts", 0.0):
+      continue
+    if EMERGENCY_OFF_RE.search(txt):
+      best = {
+          "active": False,
+          "ts": ts_val,
+          "text": "",
+          "time": post_dt.strftime("%H:%M"),
+          "source": "",
+      }
+    elif EMERGENCY_ON_RE.search(txt):
+      cleaned = clean_notice_text(txt)
+      first_line = (cleaned.splitlines()[0] if cleaned.splitlines() else "В Одеській області діють екстрені відключення").strip()
+      if len(first_line) > 130:
+        first_line = first_line[:127].rsplit(" ", 1)[0] + "..."
+      best = {
+          "active": True,
+          "ts": ts_val,
+          "text": first_line,
+          "time": post_dt.strftime("%H:%M"),
+          "source": "Telegram",
+      }
+  return best
 
 
 def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
@@ -698,7 +747,7 @@ def process_water_tg_source(src, notices_bucket, source_reports, warnings, now_d
     log_msg("WARN", f"[WATER] {msg}")
 
 
-def process_tg_source(src, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, tag, notices_bucket=None, now_dt=None):
+def process_tg_source(src, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, tag, notices_bucket=None, emergency_state=None, now_dt=None):
   if now_dt is None:
     now_dt = get_kyiv_now()
   name = src["name"]
@@ -711,6 +760,11 @@ def process_tg_source(src, votes, no_outage_votes, latest_updates, source_report
       pretty_src = name.replace("backup_tg_", "").replace("tg_", "")
       for e in entries[-25:]:
         collect_notice_from_entry(e, pretty_src, notices_bucket, now_dt)
+
+    if isinstance(emergency_state, dict):
+      updated_em = evaluate_emergency_status(entries, now_dt, emergency_state)
+      emergency_state.clear()
+      emergency_state.update(updated_em)
 
     today_entries = [e for e in entries if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))]
     light_entries = [e for e in today_entries if LIGHT_RE.search(e["text"])]
@@ -898,6 +952,7 @@ def run_consensus_parser():
   samples = {}
   warnings = []
   notices_bucket = []
+  emergency_state = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
   total_matched = 0
 
   tomorrow_queues = collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warnings)
@@ -913,6 +968,7 @@ def run_consensus_parser():
         warnings,
         tag="PRIMARY",
         notices_bucket=notices_bucket,
+        emergency_state=emergency_state,
         now_dt=now_dt,
     )
 
@@ -939,6 +995,7 @@ def run_consensus_parser():
           warnings,
           tag="BACKUP",
           notices_bucket=notices_bucket,
+          emergency_state=emergency_state,
           now_dt=now_dt,
       )
 
@@ -1018,6 +1075,11 @@ def run_consensus_parser():
       "updated_hour": cur_hour,
       "region": "Odesa",
       "status": f"consensus_{active_sources}_of_{len(source_reports)}_sources",
+      "emergency": {
+          "active": bool(emergency_state.get("active")),
+          "text": emergency_state.get("text", ""),
+          "time": emergency_state.get("time", ""),
+      },
       "no_outage_queues": no_outage_confirmed,
       "failed_sources": failed_sources,
       "warnings": warnings,
@@ -1032,7 +1094,7 @@ def run_consensus_parser():
 
   with open("schedule.json", "w", encoding="utf-8") as f:
     json.dump(result, f, ensure_ascii=False, indent=2)
-  log_msg("INFO", f"Saved schedule.json at {now_str}, active_sources={active_sources}, notices={len(final_notices)}")
+  log_msg("INFO", f"Saved schedule.json at {now_str}, active_sources={active_sources}, notices={len(final_notices)}, emergency={result['emergency']['active']}")
 
 
 if __name__ == "__main__":
