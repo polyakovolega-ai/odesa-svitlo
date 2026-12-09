@@ -419,6 +419,23 @@ def parse_tg_datetime(block):
     return None
 
 
+def extract_tg_message_text_html(block):
+  """Извлекает внутренний HTML блока tgme_widget_message_text с учётом вложенных <div>."""
+  start_m = re.search(r'<div class="tgme_widget_message_text[^"]*"[^>]*>', block, flags=re.I)
+  if not start_m:
+    return ""
+  pos = start_m.end()
+  depth = 1
+  for tag_m in re.finditer(r'<(/?)div\b[^>]*>', block[pos:], flags=re.I):
+    if tag_m.group(1) == "/":
+      depth -= 1
+      if depth == 0:
+        return block[pos : pos + tag_m.start()]
+    else:
+      depth += 1
+  return block[pos:]
+
+
 def extract_tg_entries(raw_html):
   """Извлекает последние посты с текстом, временем публикации и ссылками на картинки из t.me/s/."""
   msg_blocks = re.findall(
@@ -429,14 +446,10 @@ def extract_tg_entries(raw_html):
   entries = []
   for block in msg_blocks[-25:]:
     post_dt = parse_tg_datetime(block)
-    text_m = re.search(
-        r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>',
-        block,
-        flags=re.S | re.I,
-    )
+    raw_msg_html = extract_tg_message_text_html(block)
     txt = ""
-    if text_m:
-      txt = re.sub(r"<br\s*/?>", "\n", text_m.group(1), flags=re.I)
+    if raw_msg_html:
+      txt = re.sub(r"<br\s*/?>", "\n", raw_msg_html, flags=re.I)
       txt = re.sub(r"<[^>]+>", " ", txt)
       txt = html_lib.unescape(txt)
       txt = re.sub(r"[ \t]+", " ", txt).strip()
