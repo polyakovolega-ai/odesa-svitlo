@@ -35,7 +35,28 @@
       display: flex; justify-content: center; min-height: 100vh;
     }
     [hidden] { display: none !important; }
-    .app { width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 14px; }
+    .app {
+      width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 14px;
+      transition: max-width 0.2s ease;
+    }
+
+    /* Wide screen / desktop & landscape tablet layout */
+    @media (min-width: 780px) {
+      body { padding: 20px 18px 44px; }
+      .app { max-width: 900px; }
+      .grid-wide {
+        display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; align-items: start;
+      }
+      .col-stack { display: flex; flex-direction: column; gap: 14px; }
+    }
+
+    /* Compact / widget mode */
+    body.compact .app { max-width: 400px; gap: 10px; }
+    body.compact .card { padding: 11px 12px; border-radius: 16px; }
+    body.compact .hero { padding: 13px; border-radius: 18px; }
+    body.compact .hero-title { font-size: 1.25rem; }
+    body.compact .timer-val { font-size: 1.65rem; }
+    body.compact .compact-hide { display: none !important; }
 
     /* Top bar */
     .topbar {
@@ -49,19 +70,46 @@
       border: 1px solid rgba(245, 158, 11, 0.45);
       display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fbbf24;
     }
-    .brand-name { font-size: 1rem; font-weight: 800; line-height: 1.15; }
+    .brand-name { font-size: 1rem; font-weight: 800; line-height: 1.15; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .brand-date { font-size: 0.72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .offline-pill {
+      font-size: 0.65rem; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+    body.light .offline-pill { color: #b45309; }
 
-    .top-right { display: flex; align-items: center; gap: 6px; }
+    .top-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .icon-btn {
       width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.95rem;
+      background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.92rem;
       display: flex; align-items: center; justify-content: center;
     }
+    .icon-btn.active-mode { border-color: #f59e0b; color: #fbbf24; background: rgba(245, 158, 11, 0.14); }
     .queue-pill {
       background: #f59e0b; color: #111827; border: none; border-radius: 11px;
       padding: 8px 10px; font-weight: 800; font-size: 0.85rem; cursor: pointer;
     }
+
+    /* Favorites bar */
+    .fav-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 8px 11px;
+    }
+    .fav-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .fav-chip {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+      border-radius: 10px; padding: 5px 9px; font-size: 0.76rem; font-weight: 700; cursor: pointer;
+    }
+    .fav-chip.active {
+      background: rgba(245, 158, 11, 0.18); color: #fbbf24; border-color: rgba(245, 158, 11, 0.45);
+    }
+    body.light .fav-chip.active { color: #b45309; }
+    .fav-star-btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+      border-radius: 10px; padding: 5px 9px; font-size: 0.75rem; font-weight: 700; cursor: pointer;
+    }
+    .fav-star-btn.starred { color: #fbbf24; border-color: rgba(245, 158, 11, 0.45); }
+    body.light .fav-star-btn.starred { color: #b45309; }
 
     /* Schedule changed alert banner */
     .change-banner {
@@ -123,8 +171,16 @@
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 15px;
     }
-    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
     .card-title { font-size: 0.98rem; font-weight: 800; }
+
+    .mini-action-btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      border-radius: 10px; padding: 5px 10px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
+    }
+    .mini-action-btn.copied {
+      border-color: rgba(16, 185, 129, 0.5); color: #34d399; background: rgba(16, 185, 129, 0.12);
+    }
 
     /* Spoiler for Live crowd radar */
     .live-spoiler-btn {
@@ -225,6 +281,10 @@
     }
     .updated-line.stale { color: #fbbf24; font-weight: 700; }
     body.light .updated-line.stale { color: #b45309; }
+    .sources-meta {
+      margin-top: 6px; font-size: 0.71rem; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
 
     .notice-box {
       background: var(--panel-2); border: 1px dashed var(--border); border-radius: 14px;
@@ -251,6 +311,18 @@
     .b-nodata { background: var(--nodata); color: var(--muted); }
     .tag-zapas {
       background: #1d4ed8; color: #dbeafe; font-size: 0.65rem; padding: 2px 6px; border-radius: 6px; margin-left: 6px; font-weight: 800;
+    }
+
+    /* History list */
+    .history-list { display: flex; flex-direction: column; gap: 7px; }
+    .history-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 11px; font-size: 0.76rem; line-height: 1.35;
+      display: flex; justify-content: space-between; gap: 8px; align-items: flex-start;
+    }
+    .history-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--blue); font-weight: 700; white-space: nowrap; font-size: 0.73rem;
     }
 
     /* Reminder card */
@@ -289,14 +361,23 @@
       <div class="brand">
         <div class="logo">⚡</div>
         <div>
-          <div class="brand-name">ДТЕК Одеса</div>
+          <div class="brand-name">
+            <span>ДТЕК Одеса</span>
+            <span class="offline-pill" id="offlineBadge" hidden>ОФЛАЙН • КЕШ</span>
+          </div>
           <div class="brand-date" id="clockSub">завантаження...</div>
         </div>
       </div>
       <div class="top-right">
+        <button class="icon-btn" id="compactBtn" title="Компактний режим">▣</button>
         <button class="icon-btn" id="themeBtn" title="Тема">☀</button>
         <select id="queueSelect" class="queue-pill" aria-label="Черга"></select>
       </div>
+    </div>
+
+    <div class="fav-bar compact-hide" id="favBar">
+      <div class="fav-chips" id="favChips"></div>
+      <button type="button" class="fav-star-btn" id="toggleFavBtn" title="Закріпити чергу">☆ В обране</button>
     </div>
 
     <div class="change-banner" id="changeBanner">
@@ -307,130 +388,148 @@
       <button class="change-close" id="changeCloseBtn">Ок</button>
     </div>
 
-    <div id="heroCard" class="hero">
-      <div class="hero-tags">
-        <span class="tag-red" id="heroBadge">● ВІДКЛЮЧЕННЯ</span>
-        <span class="tag-sub">Одеські електромережі</span>
-      </div>
-      <div class="hero-main">
-        <div class="status-icon" id="heroIcon">⊘</div>
-        <div>
-          <div class="hero-title" id="heroTitle">Світла немає</div>
-          <div class="hero-desc" id="heroDesc">Планове відключення • Черга 2.1</div>
+    <div class="grid-wide">
+      <div class="col-stack">
+        <div id="heroCard" class="hero">
+          <div class="hero-tags">
+            <span class="tag-red" id="heroBadge">● ВІДКЛЮЧЕННЯ</span>
+            <span class="tag-sub">Одеські електромережі</span>
+          </div>
+          <div class="hero-main">
+            <div class="status-icon" id="heroIcon">⊘</div>
+            <div>
+              <div class="hero-title" id="heroTitle">Світла немає</div>
+              <div class="hero-desc" id="heroDesc">Планове відключення • Черга 2.1</div>
+            </div>
+          </div>
+          <div class="timer-box">
+            <div class="timer-head">
+              <span id="timerLabel">До зміни статусу залишилось:</span>
+              <span id="targetHourText">--:--</span>
+            </div>
+            <div class="timer-val" id="countdown">--:--:--</div>
+          </div>
+        </div>
+
+        <div class="card compact-hide">
+          <button type="button" class="live-spoiler-btn" id="liveSpoilerBtn" aria-expanded="false">
+            <span class="live-spoiler-left">
+              <span class="card-title" id="liveCardTitle">Ситуація по факту • Черга 2.1</span>
+            </span>
+            <span class="live-spoiler-right">
+              <span class="live-badge">LIVE</span>
+              <span class="spoiler-chevron" id="liveSpoilerChevron">▾</span>
+            </span>
+          </button>
+
+          <div class="live-spoiler-body" id="liveSpoilerBody" hidden>
+            <div class="live-status-box" id="liveStatusBox">
+              <div class="live-main-text" id="liveMainText">Поки немає свіжих відміток від людей</div>
+              <div class="live-sub-text" id="liveSubText">Натисніть кнопку нижче, якщо у вас зараз увімкнули або вимкнули світло</div>
+            </div>
+            <div class="live-actions">
+              <button class="vote-btn vote-on" id="btnVoteOn">⚡ Світло є зараз</button>
+              <button class="vote-btn vote-off" id="btnVoteOff">⊘ Вимкнули зараз</button>
+            </div>
+            <div class="vote-hint" id="voteHint"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-top">
+            <div class="card-title">Графік на добу</div>
+            <div class="seg-switch">
+              <button class="seg-btn active" id="btnToday">Сьогодні</button>
+              <button class="seg-btn" id="btnTomorrow">Завтра</button>
+            </div>
+          </div>
+
+          <div class="legend-row compact-hide">
+            <span class="legend-item"><i class="sq" style="background:var(--green)"></i>Світло є</span>
+            <span class="legend-item"><i class="sq" style="background:var(--red)"></i>Відключення</span>
+            <span class="legend-item"><i class="sq" style="background:var(--amber)"></i>Можливе</span>
+            <span class="legend-item"><i class="sq" style="background:var(--nodata)"></i>Немає даних</span>
+          </div>
+
+          <div class="bar-wrap">
+            <div class="now-needle" id="nowNeedle" style="left:0%;"></div>
+            <div class="bar-24" id="bar24"></div>
+            <div class="bar-ticks">
+              <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+            </div>
+          </div>
+
+          <div class="summary-line">
+            <span>Всього без світла:</span>
+            <strong id="summaryText">0 год (+0 год сіра зона)</strong>
+          </div>
+          <div class="updated-line" id="updatedRow">
+            <span>Графік оновлено:</span>
+            <span id="scheduleUpdatedText">перевірка...</span>
+          </div>
+          <div class="sources-meta compact-hide" id="sourcesMeta">
+            <span id="sourcesSummaryText">Джерела: перевірка...</span>
+          </div>
         </div>
       </div>
-      <div class="timer-box">
-        <div class="timer-head">
-          <span id="timerLabel">До зміни статусу залишилось:</span>
-          <span id="targetHourText">--:--</span>
+
+      <div class="col-stack">
+        <div class="card">
+          <div class="card-top">
+            <div class="card-title">Інтервали за графіком</div>
+            <button type="button" class="mini-action-btn compact-hide" id="copyScheduleBtn">📋 Копіювати графік</button>
+          </div>
+          <div class="intervals" id="intervalsList"></div>
         </div>
-        <div class="timer-val" id="countdown">--:--:--</div>
-      </div>
-    </div>
 
-    <div class="card">
-      <button type="button" class="live-spoiler-btn" id="liveSpoilerBtn" aria-expanded="false">
-        <span class="live-spoiler-left">
-          <span class="card-title" id="liveCardTitle">Ситуація по факту • Черга 2.1</span>
-        </span>
-        <span class="live-spoiler-right">
-          <span class="live-badge">LIVE</span>
-          <span class="spoiler-chevron" id="liveSpoilerChevron">▾</span>
-        </span>
-      </button>
-
-      <div class="live-spoiler-body" id="liveSpoilerBody" hidden>
-        <div class="live-status-box" id="liveStatusBox">
-          <div class="live-main-text" id="liveMainText">Поки немає свіжих відміток від людей</div>
-          <div class="live-sub-text" id="liveSubText">Натисніть кнопку нижче, якщо у вас зараз увімкнули або вимкнули світло</div>
+        <div class="card compact-hide" id="historyCard">
+          <div class="card-top">
+            <div class="card-title">Історія змін за день</div>
+          </div>
+          <div class="history-list" id="historyList"></div>
         </div>
-        <div class="live-actions">
-          <button class="vote-btn vote-on" id="btnVoteOn">⚡ Світло є зараз</button>
-          <button class="vote-btn vote-off" id="btnVoteOff">⊘ Вимкнули зараз</button>
-        </div>
-        <div class="vote-hint" id="voteHint"></div>
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="card-top">
-        <div class="card-title">Графік на добу</div>
-        <div class="seg-switch">
-          <button class="seg-btn active" id="btnToday">Сьогодні</button>
-          <button class="seg-btn" id="btnTomorrow">Завтра</button>
-        </div>
-      </div>
-
-      <div class="legend-row">
-        <span class="legend-item"><i class="sq" style="background:var(--green)"></i>Світло є</span>
-        <span class="legend-item"><i class="sq" style="background:var(--red)"></i>Відключення</span>
-        <span class="legend-item"><i class="sq" style="background:var(--amber)"></i>Можливе</span>
-        <span class="legend-item"><i class="sq" style="background:var(--nodata)"></i>Немає даних</span>
-      </div>
-
-      <div class="bar-wrap">
-        <div class="now-needle" id="nowNeedle" style="left:0%;"></div>
-        <div class="bar-24" id="bar24"></div>
-        <div class="bar-ticks">
-          <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+        <div class="card compact-hide">
+          <div class="rem-row">
+            <div>
+              <div class="card-title" style="font-size:0.9rem;" id="remTitle">Нагадування за 15 хв</div>
+              <div style="font-size:0.75rem;color:var(--muted);">Попереджати перед відключенням і подачею світла</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="remToggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="rem-select-row">
+            <span>За скільки хвилин попереджати:</span>
+            <select id="remMinutesSelect" class="rem-select" aria-label="Інтервал нагадування">
+              <option value="5">за 5 хв</option>
+              <option value="10">за 10 хв</option>
+              <option value="15" selected>за 15 хв</option>
+              <option value="20">за 20 хв</option>
+              <option value="30">за 30 хв</option>
+              <option value="45">за 45 хв</option>
+              <option value="60">за 60 хв</option>
+            </select>
+          </div>
+          <button class="test-btn" id="testNotifBtn">Перевірити як прийде сповіщення</button>
         </div>
       </div>
-
-      <div class="summary-line">
-        <span>Всього без світла:</span>
-        <strong id="summaryText">0 год (+0 год сіра зона)</strong>
-      </div>
-      <div class="updated-line" id="updatedRow">
-        <span>Графік оновлено:</span>
-        <span id="scheduleUpdatedText">перевірка...</span>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-top">
-        <div class="card-title">Інтервали за графіком</div>
-      </div>
-      <div class="intervals" id="intervalsList"></div>
-    </div>
-
-    <div class="card">
-      <div class="rem-row">
-        <div>
-          <div class="card-title" style="font-size:0.9rem;" id="remTitle">Нагадування за 15 хв</div>
-          <div style="font-size:0.75rem;color:var(--muted);">Попереджати перед зміною статусу</div>
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="remToggle" />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div class="rem-select-row">
-        <span>За скільки хвилин попереджати:</span>
-        <select id="remMinutesSelect" class="rem-select" aria-label="Інтервал нагадування">
-          <option value="5">за 5 хв</option>
-          <option value="10">за 10 хв</option>
-          <option value="15" selected>за 15 хв</option>
-          <option value="20">за 20 хв</option>
-          <option value="30">за 30 хв</option>
-          <option value="45">за 45 хв</option>
-          <option value="60">за 60 хв</option>
-        </select>
-      </div>
-      <button class="test-btn" id="testNotifBtn">Перевірити як прийде сповіщення</button>
     </div>
   </div>
 
   <script>
     const FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app";
     const QUEUES = ["1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"];
+    const DEFAULT_FAVS = ["2.1", "1.1", "3.1"];
     const VOTE_WINDOW_MS = 45 * 60 * 1000;
     const VOTE_COOLDOWN_MS = 15 * 60 * 1000;
     const STALE_HOURS_THRESHOLD = 12;
 
-    // Статусы часа:
-    // 0 = Світло є (зелёный), 1 = Відключення (красный), 2 = Можливе (жёлтый), 3 = Немає даних до оновлення (серый)
     let currentQueue = "2.1";
+    let favorites = [...DEFAULT_FAVS];
     let dayMode = "today";
+    let compactMode = false;
     let scheduleJson = null;
     let scheduleLastModified = null;
     let rawVotesMap = null;
@@ -438,6 +537,7 @@
     let remEnabled = false;
     let notifiedEventKey = "";
     let lastIntervalsSig = "";
+    let lastHistorySig = "";
 
     function getDeviceVoterId() {
       try {
@@ -459,6 +559,7 @@
     const liveSpoilerBtn = document.getElementById("liveSpoilerBtn");
     const liveSpoilerBody = document.getElementById("liveSpoilerBody");
     const liveSpoilerChevron = document.getElementById("liveSpoilerChevron");
+    const compactBtn = document.getElementById("compactBtn");
 
     try {
       currentQueue = localStorage.getItem("dtek_q") || "2.1";
@@ -467,11 +568,71 @@
         remMinutes = savedMins;
       }
       remEnabled = localStorage.getItem("dtek_rem_on") === "1";
+      compactMode = localStorage.getItem("dtek_compact") === "1";
+      const savedFavs = JSON.parse(localStorage.getItem("dtek_favs") || "null");
+      if (Array.isArray(savedFavs) && savedFavs.length > 0) {
+        favorites = savedFavs.filter(q => QUEUES.includes(q)).slice(0, 4);
+      }
     } catch (_) {}
+
+    if (compactMode) {
+      document.body.classList.add("compact");
+      compactBtn.classList.add("active-mode");
+    }
 
     remSelect.value = String(remMinutes);
     remToggle.checked = remEnabled;
     remTitle.textContent = `Нагадування за ${remMinutes} хв`;
+
+    function updateOfflineBadge() {
+      const badge = document.getElementById("offlineBadge");
+      badge.hidden = navigator.onLine !== false;
+    }
+    window.addEventListener("online", () => { updateOfflineBadge(); loadData(); loadLiveStatus(); });
+    window.addEventListener("offline", updateOfflineBadge);
+    updateOfflineBadge();
+
+    compactBtn.onclick = () => {
+      compactMode = !compactMode;
+      document.body.classList.toggle("compact", compactMode);
+      compactBtn.classList.toggle("active-mode", compactMode);
+      try { localStorage.setItem("dtek_compact", compactMode ? "1" : "0"); } catch (_) {}
+    };
+
+    function saveFavorites() {
+      try { localStorage.setItem("dtek_favs", JSON.stringify(favorites)); } catch (_) {}
+    }
+
+    function renderFavoritesBar() {
+      const chipsEl = document.getElementById("favChips");
+      const starBtn = document.getElementById("toggleFavBtn");
+      chipsEl.innerHTML = "";
+
+      favorites.forEach(q => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "fav-chip" + (q === currentQueue ? " active" : "");
+        btn.textContent = "Черга " + q;
+        btn.onclick = () => setActiveQueue(q);
+        chipsEl.appendChild(btn);
+      });
+
+      const isStarred = favorites.includes(currentQueue);
+      starBtn.classList.toggle("starred", isStarred);
+      starBtn.textContent = isStarred ? "★ В обраному" : "☆ В обране";
+    }
+
+    document.getElementById("toggleFavBtn").onclick = () => {
+      if (favorites.includes(currentQueue)) {
+        if (favorites.length > 1) {
+          favorites = favorites.filter(q => q !== currentQueue);
+        }
+      } else {
+        favorites = [currentQueue, ...favorites.filter(q => q !== currentQueue)].slice(0, 4);
+      }
+      saveFavorites();
+      renderFavoritesBar();
+    };
 
     liveSpoilerBtn.onclick = () => {
       const isOpen = liveSpoilerBtn.getAttribute("aria-expanded") === "true";
@@ -484,23 +645,17 @@
       remMinutes = parseInt(remSelect.value, 10) || 15;
       remTitle.textContent = `Нагадування за ${remMinutes} хв`;
       notifiedEventKey = "";
-      try {
-        localStorage.setItem("dtek_rem_mins", String(remMinutes));
-      } catch (_) {}
+      try { localStorage.setItem("dtek_rem_mins", String(remMinutes)); } catch (_) {}
       checkReminder();
     };
 
     remToggle.onchange = async () => {
       if (remToggle.checked && "Notification" in window && Notification.permission === "default") {
         const perm = await Notification.requestPermission();
-        if (perm !== "granted") {
-          remToggle.checked = false;
-        }
+        if (perm !== "granted") remToggle.checked = false;
       }
       remEnabled = remToggle.checked;
-      try {
-        localStorage.setItem("dtek_rem_on", remEnabled ? "1" : "0");
-      } catch (_) {}
+      try { localStorage.setItem("dtek_rem_on", remEnabled ? "1" : "0"); } catch (_) {}
       if (remEnabled) checkReminder();
     };
 
@@ -516,22 +671,26 @@
       if (q === currentQueue) opt.selected = true;
       qSelect.appendChild(opt);
     });
-    qSelect.onchange = () => {
-      currentQueue = qSelect.value;
+
+    function setActiveQueue(q) {
+      currentQueue = q;
+      qSelect.value = q;
       notifiedEventKey = "";
       rawVotesMap = null;
       lastIntervalsSig = "";
+      lastHistorySig = "";
       const hintEl = document.getElementById("voteHint");
       hintEl.textContent = "";
       hintEl.classList.remove("warn");
       document.getElementById("changeBanner").classList.remove("show");
-      try {
-        localStorage.setItem("dtek_q", currentQueue);
-      } catch (_) {}
+      try { localStorage.setItem("dtek_q", currentQueue); } catch (_) {}
+      renderFavoritesBar();
       checkScheduleChanges(false);
       render();
       loadLiveStatus();
-    };
+    }
+
+    qSelect.onchange = () => setActiveQueue(qSelect.value);
 
     document.getElementById("themeBtn").onclick = () => {
       document.body.classList.toggle("light");
@@ -552,25 +711,18 @@
       render();
     };
 
-    function queueKey(q) {
-      return q.replace(".", "_");
-    }
-
+    function queueKey(q) { return q.replace(".", "_"); }
     function pad(n) { return String(n).padStart(2, "0"); }
-
     function getYellowLabel(prevState) {
       return prevState === 1 ? "Можливе включення" : "Можливе відключення";
     }
-
     function formatAgo(msDiff) {
       const mins = Math.max(0, Math.floor(msDiff / 60000));
       if (mins < 1) return "щойно";
       return `${mins} хв тому`;
     }
-
     function formatVotesText(count) {
-      if (count === 1) return "1 користувачем";
-      return `${count} користувачами`;
+      return count === 1 ? "1 користувачем" : `${count} користувачами`;
     }
 
     function parseUpdatedDate(rawVal) {
@@ -612,9 +764,7 @@
       const dt = parseUpdatedDate(rawField) || parseUpdatedDate(scheduleLastModified);
       const label = formatUpdatedDate(rawField) || formatUpdatedDate(scheduleLastModified) || "невідомо";
 
-      if (!dt) {
-        return { label, isStale: true, ageHours: null, dt: null };
-      }
+      if (!dt) return { label, isStale: true, ageHours: null, dt: null };
       const ageHours = (Date.now() - dt.getTime()) / (1000 * 60 * 60);
       return {
         label,
@@ -622,6 +772,93 @@
         ageHours: Math.floor(ageHours),
         dt
       };
+    }
+
+    function getQueueIntervalsSummaryText(q, mode = "today") {
+      if (!scheduleJson) return "немає даних";
+      const list = mode === "tomorrow"
+        ? (scheduleJson.tomorrow_queues && scheduleJson.tomorrow_queues[q])
+        : (scheduleJson.queues && scheduleJson.queues[q]);
+      if (!Array.isArray(list) || list.length === 0) {
+        const noOut = Array.isArray(scheduleJson.no_outage_queues) && scheduleJson.no_outage_queues.includes(q);
+        return noOut ? "без відключень" : (mode === "tomorrow" ? "ще не опубліковано" : "відключень немає");
+      }
+      const arr = new Array(24).fill(0);
+      list.forEach(h => { if (typeof h === "number" && h >= 0 && h < 24) arr[h] = 1; });
+      const ranges = [];
+      let s = null;
+      for (let h = 0; h <= 24; h++) {
+        if (h < 24 && arr[h] === 1 && s === null) s = h;
+        else if ((h === 24 || arr[h] !== 1) && s !== null) {
+          ranges.push(`${pad(s)}:00–${pad(h)}:00`);
+          s = null;
+        }
+      }
+      return ranges.length ? ranges.join(", ") : "відключень немає";
+    }
+
+    function recordLocalHistorySnapshot() {
+      if (!scheduleJson) return;
+      const dt = parseUpdatedDate(scheduleJson.updated_at) || new Date();
+      const dayKey = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+      const timeLabel = `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+      const summary = getQueueIntervalsSummaryText(currentQueue, "today");
+      const storageKey = `dtek_hist_${dayKey}_${queueKey(currentQueue)}`;
+
+      try {
+        let items = JSON.parse(localStorage.getItem(storageKey) || "[]");
+        if (!Array.isArray(items)) items = [];
+        const lastItem = items[items.length - 1];
+        if (!lastItem || lastItem.summary !== summary) {
+          items.push({ time: timeLabel, summary });
+          items = items.slice(-10);
+          localStorage.setItem(storageKey, JSON.stringify(items));
+        }
+      } catch (_) {}
+    }
+
+    function renderHistoryCard() {
+      const listEl = document.getElementById("historyList");
+      const now = new Date();
+      const dayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const storageKey = `dtek_hist_${dayKey}_${queueKey(currentQueue)}`;
+
+      let items = [];
+      try {
+        const parsed = JSON.parse(localStorage.getItem(storageKey) || "[]");
+        if (Array.isArray(parsed)) items = parsed;
+      } catch (_) {}
+
+      const sig = `${currentQueue}|` + items.map(i => `${i.time}:${i.summary}`).join(";");
+      if (sig === lastHistorySig) return;
+      lastHistorySig = sig;
+
+      if (!items.length) {
+        listEl.innerHTML = `<div class="notice-box" style="padding:10px;">Поки зафіксовано поточний стан для черги ${currentQueue}. Зміни за день з'являться автоматично.</div>`;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      [...items].reverse().forEach(item => {
+        const row = document.createElement("div");
+        row.className = "history-item";
+        row.innerHTML = `<span>${item.summary}</span><span class="history-time">${item.time}</span>`;
+        frag.appendChild(row);
+      });
+      listEl.innerHTML = "";
+      listEl.appendChild(frag);
+    }
+
+    function renderSourcesMeta() {
+      const el = document.getElementById("sourcesSummaryText");
+      if (!scheduleJson || !scheduleJson.sources || typeof scheduleJson.sources !== "object") {
+        el.textContent = "Джерела: стандартний оновлений графік";
+        return;
+      }
+      const entries = Object.entries(scheduleJson.sources);
+      const okCount = entries.filter(([, v]) => typeof v === "string" && v.startsWith("ok")).length;
+      const statusLabel = scheduleJson.status ? ` • ${scheduleJson.status}` : "";
+      el.textContent = `Джерел активних: ${okCount}/${entries.length}${statusLabel}`;
     }
 
     function getQueueSignature(q) {
@@ -751,17 +988,12 @@
       hintEl.textContent = "Зберігаємо ваш голос...";
 
       try {
-        const payload = {
-          status: newStatus,
-          ts: Date.now()
-        };
-
+        const payload = { status: newStatus, ts: Date.now() };
         const putRes = await fetch(`${FIREBASE_DB_URL}/votes/${queueKey(currentQueue)}/${VOTER_ID}.json`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
-
         if (!putRes.ok) throw new Error("Write failed");
 
         if (!rawVotesMap || typeof rawVotesMap !== "object") rawVotesMap = {};
@@ -819,23 +1051,17 @@
         if (typeof h === "number" && h >= 0 && h < 24) arr[h] = 1;
       });
 
-      // Точні години з графіка не розширюємо автоматичною «сірою зоною» (state = 2),
-      // якщо такі години явно не передані у schedule.json (maybe_queues)
       const maybeList = (scheduleJson && scheduleJson.maybe_queues && scheduleJson.maybe_queues[currentQueue]) || [];
       maybeList.forEach(h => {
         if (typeof h === "number" && h >= 0 && h < 24 && arr[h] === 0) arr[h] = 2;
       });
 
-      // Если график обновился вечером (например, после 17:00) и по очереди нет подтверждённых отключений/апдейтов
-      // за ранние часы, помечаем часы до обновления нейтральным статусом 3 ("Немає даних")
       const updHour = getScheduleUpdateHourToday();
       if (!isNoOutageQueue && typeof updHour === "number" && updHour >= 17 && offList.length > 0) {
         const firstOffHour = Math.min(...offList);
         const cutoff = Math.min(updHour, firstOffHour);
         for (let h = 0; h < cutoff; h++) {
-          if (arr[h] === 0) {
-            arr[h] = 3;
-          }
+          if (arr[h] === 0) arr[h] = 3;
         }
       }
 
@@ -921,7 +1147,7 @@
             ? `О ${targetStr} починається «${getYellowLabel(prevState).toLowerCase()}» (черга ${currentQueue}).`
             : nextState === 3
               ? `О ${targetStr} починається розклад за оновленим графіком (черга ${currentQueue}).`
-              : `О ${targetStr} очікується поява світла (черга ${currentQueue}).`;
+              : `О ${targetStr} скоро дадуть світло! (черга ${currentQueue})`;
 
         sendBrowserNotification(`ДТЕК Одеса • За ${remMinutes} хв`, actionText);
       }
@@ -985,6 +1211,35 @@
       listEl.appendChild(frag);
     }
 
+    document.getElementById("copyScheduleBtn").onclick = async () => {
+      const btn = document.getElementById("copyScheduleBtn");
+      const freshInfo = getScheduleFreshnessInfo();
+      const dayLabel = dayMode === "tomorrow" ? "завтра" : "сьогодні";
+      const summary = getQueueIntervalsSummaryText(currentQueue, dayMode);
+      const textToCopy = `ДТЕК Одеса • Черга ${currentQueue} (${dayLabel})\nВідключення: ${summary}\nОновлено: ${freshInfo.label}`;
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(textToCopy);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = textToCopy;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+        btn.classList.add("copied");
+        btn.textContent = "✓ Скопійовано";
+        setTimeout(() => {
+          btn.classList.remove("copied");
+          btn.textContent = "📋 Копіювати графік";
+        }, 1800);
+      } catch (_) {
+        btn.textContent = "Помилка копіювання";
+      }
+    };
+
     function render() {
       try {
         const now = new Date();
@@ -994,6 +1249,8 @@
           `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} • ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
         renderLiveBox();
+        renderSourcesMeta();
+        renderHistoryCard();
 
         const freshInfo = getScheduleFreshnessInfo();
         const updatedRow = document.getElementById("updatedRow");
@@ -1113,9 +1370,12 @@
           scheduleLastModified = res.headers.get("Last-Modified");
           scheduleJson = await res.json();
           lastIntervalsSig = "";
+          lastHistorySig = "";
+          recordLocalHistorySnapshot();
           checkScheduleChanges(true);
         }
       } catch (_) {}
+      updateOfflineBadge();
       render();
       checkReminder();
     }
@@ -1126,6 +1386,7 @@
       });
     }
 
+    renderFavoritesBar();
     render();
     loadData();
     loadLiveStatus();
