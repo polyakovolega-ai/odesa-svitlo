@@ -81,6 +81,14 @@
       width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border);
       background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.92rem;
       display: flex; align-items: center; justify-content: center;
+      transition: transform 0.25s ease;
+    }
+    .icon-btn.spinning {
+      animation: spin360 0.6s linear infinite;
+    }
+    @keyframes spin360 {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
     }
     .queue-pill {
       background: #f59e0b; color: #111827; border: none; border-radius: 11px;
@@ -110,7 +118,6 @@
     body.light .fav-star-btn.starred { color: #b45309; }
     .fav-star-btn.cmp-active { color: var(--blue); border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.12); }
 
-    /* Emergency banner (Idea 4) */
     .emergency-banner {
       display: none; align-items: flex-start; gap: 10px;
       background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.55);
@@ -185,7 +192,6 @@
     }
     body.light .timer-val.is-text { color: #047857; }
 
-    /* Next guaranteed light window (Idea 2) */
     .next-window-box {
       margin-top: 10px;
       padding-top: 9px;
@@ -291,7 +297,6 @@
     .bar-seg.maybe { background: var(--amber); }
     .bar-seg.nodata, .bar-seg.empty-day { background: var(--nodata); }
 
-    /* Compare second queue bar (Idea 3) */
     .compare-wrap {
       margin-top: 10px;
       padding-top: 10px;
@@ -373,7 +378,6 @@
       background: #1d4ed8; color: #dbeafe; font-size: 0.65rem; padding: 2px 6px; border-radius: 6px; margin-left: 6px; font-weight: 800;
     }
 
-    /* Street filter & saved address matching (Idea 1) */
     .street-search-row {
       display: flex;
       gap: 6px;
@@ -532,6 +536,7 @@
         </div>
       </div>
       <div class="top-right">
+        <button class="icon-btn" id="refreshNowBtn" title="Оновити дані зараз">↻</button>
         <button class="icon-btn" id="themeBtn" title="Тема">☀</button>
         <select id="queueSelect" class="queue-pill" aria-label="Черга"></select>
       </div>
@@ -784,6 +789,7 @@
     const streetInput = document.getElementById("streetFilterInput");
     const compareWrap = document.getElementById("compareWrap");
     const toggleCompareBtn = document.getElementById("toggleCompareBtn");
+    const refreshNowBtn = document.getElementById("refreshNowBtn");
 
     try {
       currentQueue = localStorage.getItem("dtek_q") || "2.1";
@@ -837,6 +843,26 @@
     window.addEventListener("online", () => { updateOfflineBadge(); loadData(); loadLiveStatus(); });
     window.addEventListener("offline", updateOfflineBadge);
     updateOfflineBadge();
+
+    refreshNowBtn.onclick = async () => {
+      refreshNowBtn.classList.add("spinning");
+      try {
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) await reg.update().catch(() => {});
+        }
+        await Promise.all([loadData(true), loadLiveStatus()]);
+      } finally {
+        setTimeout(() => refreshNowBtn.classList.remove("spinning"), 400);
+      }
+    };
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        loadData();
+        loadLiveStatus();
+      }
+    });
 
     compactToggle.onchange = () => applyCompactMode(compactToggle.checked);
     document.getElementById("restoreFullViewBtn").onclick = () => applyCompactMode(false);
@@ -1419,7 +1445,9 @@
 
     async function loadLiveStatus() {
       try {
-        const res = await fetch(`${FIREBASE_DB_URL}/votes/${queueKey(currentQueue)}.json?t=${Date.now()}`);
+        const res = await fetch(`${FIREBASE_DB_URL}/votes/${queueKey(currentQueue)}.json?t=${Date.now()}`, {
+          cache: "no-store"
+        });
         if (res.ok) {
           rawVotesMap = await res.json();
           renderLiveBox();
@@ -1741,7 +1769,6 @@
       ];
 
       if (hasTomorrowScheduleFor(currentQueue)) {
-        const tomOffHrs = buildDayStatesFor(currentQueue);
         const rawTom = (scheduleJson.tomorrow_queues && scheduleJson.tomorrow_queues[currentQueue]) || [];
         const tomCnt = new Set(rawTom.filter(h => typeof h === "number" && h >= 0 && h < 24)).size;
         const tomSummary = getQueueIntervalsSummaryText(currentQueue, "tomorrow");
@@ -1912,9 +1939,13 @@
       alert(`Тестове сповіщення: за ${remMinutes} хв до зміни статусу по черзі ${currentQueue}`);
     };
 
-    async function loadData() {
+    async function loadData(forceFresh = false) {
       try {
-        const res = await fetch("./schedule.json?t=" + Date.now());
+        const bust = Date.now() + (forceFresh ? "-" + Math.random().toString(36).slice(2, 6) : "");
+        const res = await fetch("./schedule.json?t=" + bust, {
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache" }
+        });
         if (res.ok) {
           scheduleLastModified = res.headers.get("Last-Modified");
           scheduleJson = await res.json();
@@ -1932,7 +1963,9 @@
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./sw.js").then(reg => {
+          reg.update().catch(() => {});
+        }).catch(() => {});
       });
     }
 
@@ -1943,7 +1976,7 @@
     setInterval(render, 1000);
     setInterval(checkReminder, 20000);
     setInterval(loadLiveStatus, 30000);
-    setInterval(loadData, 5 * 60 * 1000);
+    setInterval(loadData, 60 * 1000);
   </script>
 </body>
 </html>
