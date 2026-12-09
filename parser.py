@@ -150,7 +150,7 @@ def clean_notice_text(raw_text):
     kept_lines.append(s)
 
   cleaned = "\n".join(kept_lines).strip()
-  return cleaned[:1200]
+  return cleaned[:4000]
 
 
 def classify_notice(text, default_category=None):
@@ -195,9 +195,15 @@ def collect_notice_from_entry(entry, source_label, notices_bucket, now_dt, defau
   if not lines:
     return
 
-  title = lines[0]
-  if len(title) > 110:
-    title = title[:107].rstrip() + "..."
+  first_line = lines[0]
+  sentence_m = re.match(r"^(.{12,115}?[.!?])(?:\s|$)", first_line)
+  if sentence_m:
+    title = sentence_m.group(1).strip()
+  elif len(first_line) > 115:
+    cut = first_line[:115].rsplit(" ", 1)[0].strip()
+    title = (cut or first_line[:115].strip()) + "..."
+  else:
+    title = first_line
 
   time_str = post_dt.strftime("%H:%M") if post_dt is not None else now_dt.strftime("%H:%M")
   ts_val = post_dt.timestamp() if post_dt is not None else now_dt.timestamp()
