@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-09 20:55:08",
-  "updated_hour": 20,
+  "updated_at": "2026-12-09 21:01:19",
+  "updated_hour": 21,
   "region": "Odesa",
   "status": "consensus_4_of_5_sources",
   "emergency": {
@@ -17,9 +17,9 @@
     "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
-    "tg_svet_odesaa": "ok (queues_found: 12, no_outage: 0, weight: 3)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_Sila_GO": "ok (queues_found: 12, no_outage: 0, weight: 3)",
+    "tg_svet_odesaa": "ok (queues_found: 12, no_outage: 0, weight: 3)",
     "tg_infoxvodokanal": "ok (water_notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
