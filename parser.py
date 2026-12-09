@@ -15,7 +15,6 @@ TG_SOURCES = [
     {"name": "tg_Sila_GO", "url": "https://t.me/s/Sila_GO"},
     {"name": "tg_xydessa", "url": "https://t.me/s/xydessa"},
     {"name": "tg_svet_odesaa", "url": "https://t.me/s/svet_odesaa"},
-    {"name": "tg_svet_odessaa", "url": "https://t.me/s/svet_odessaa"},
 ]
 
 BACKUP_TG_SOURCES = [
@@ -46,12 +45,12 @@ LIGHT_RE = re.compile(
 )
 
 UPDATE_HEADER_RE = re.compile(
-    r"(оновлен\w*\s+графік|зміни\s+для\s+черг|актуал\w*\s+графік|обновлен\w*\s+график)",
+    r"(оновлен\w*\s+графік|зміни\s+для\s+черг|актуал\w*\s+графік|обновлен\w*\s+график|новий\s+графік|экстрен|екстре)",
     re.I,
 )
 
 NO_OUTAGE_RE = re.compile(
-    r"(без\s+відключ\w*|без\s+отключ\w*|відключ\w*\s+немає|отключ\w*\s+нет|світло\s+є\s+весь\s+день|без\s+света)",
+    r"(без\s+відключ\w*|без\s+отключ\w*|відключ\w*\s+немає|отключ\w*\s+нет|світло\s+є\s+весь\s+день)",
     re.I,
 )
 
@@ -77,11 +76,25 @@ TOMORROW_HEADER_RE = re.compile(
 DATE_IN_POST_RE = re.compile(r"\b(\d{1,2})[\./](\d{1,2})(?:[\./]20\d{2})?\b")
 
 
-def is_post_for_today(text, now_dt):
-  """Отсекает посты про завтрашний день и посты с явной чужой датой (вчера/завтра)."""
+def log_msg(level, message):
+  print(f"[{level}] {message}")
+
+
+def get_kyiv_now():
+  return datetime.now(timezone(timedelta(hours=2)))
+
+
+def is_post_for_today(text, now_dt, post_dt=None):
+  """Отсекает посты про завтрашний день, посты с явной чужой датой и слишком старые публикации."""
+  if post_dt is not None:
+    age_hours = (now_dt - post_dt).total_seconds() / 3600.0
+    if age_hours > 20 or post_dt.date() < now_dt.date():
+      return False
+
   if not text:
-    return False
-  head = "\n".join(text.splitlines()[:5])
+    return post_dt is not None and post_dt.date() == now_dt.date()
+
+  head = "\n".join(text.splitlines()[:8])
   if TOMORROW_HEADER_RE.search(head):
     return False
 
@@ -194,14 +207,6 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
     return None, None
 
 
-def log_msg(level, message):
-  print(f"[{level}] {message}")
-
-
-def get_kyiv_now():
-  return datetime.now(timezone(timedelta(hours=2)))
-
-
 def fetch_url_text(url, referer=None, timeout=15, retries=2, retry_delay=1.5):
   headers = {
       "User-Agent": (
@@ -268,8 +273,25 @@ def fetch_image_bytes(img_url):
     return resp.read()
 
 
+def parse_tg_datetime(block):
+  """Извлекает datetime публикации из <time datetime="..."> в посте Telegram."""
+  dt_m = re.search(r'<time[^>]+datetime="([^"]+)"', block, flags=re.I)
+  if not dt_m:
+    return None
+  raw_dt = dt_m.group(1).strip()
+  try:
+    if raw_dt.endswith("Z"):
+      raw_dt = raw_dt[:-1] + "+00:00"
+    dt = datetime.fromisoformat(raw_dt)
+    if dt.tzinfo is None:
+      dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone(timedelta(hours=2)))
+  except Exception:
+    return None
+
+
 def extract_tg_entries(raw_html):
-  """Извлекает последние посты с текстом и ссылками на картинки из t.me/s/."""
+  """Извлекает последние посты с текстом, временем публикации и ссылками на картинки из t.me/s/."""
   msg_blocks = re.findall(
       r'<div class="tgme_widget_message_bubble".*?(?=<div class="tgme_widget_message_bubble"|$)',
       raw_html,
@@ -277,6 +299,7 @@ def extract_tg_entries(raw_html):
   )
   entries = []
   for block in msg_blocks[-25:]:
+    post_dt = parse_tg_datetime(block)
     text_m = re.search(
         r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>',
         block,
@@ -291,20 +314,20 @@ def extract_tg_entries(raw_html):
 
     img_urls = []
     for style_m in re.finditer(
-        r'class="tgme_widget_message_photo_wrap"[^>]*style="[^"]*background-image:\s*url\([\'"]([^\'"]+)[\'"]\)',
+        r'class="tgme_widget_message_photo_wrap"[^>]*style="[^"]*background-image:\s*url\([\'\"]([^\'\"]+)[\'\"]\)',
         block,
         flags=re.I,
     ):
       img_urls.append(html_lib.unescape(style_m.group(1)))
 
     if txt or img_urls:
-      entries.append({"text": txt, "images": img_urls})
+      entries.append({"text": txt, "images": img_urls, "dt": post_dt})
   return entries
 
 
 def html_to_clean_text(raw_html):
   text = re.sub(r"<script.*?</script>", " ", raw_html, flags=re.S | re.I)
-  text = re.sub(r"<style.*?</style>", " ", raw_html, flags=re.S | re.I)
+  text = re.sub(r"<style.*?</style>", " ", text, flags=re.S | re.I)
   text = re.sub(r"</?(?:tr|li|p|div|br|h[1-6])[^>]*>", "\n", text, flags=re.I)
   text = re.sub(r"<[^>]+>", " ", text)
   text = html_lib.unescape(text)
@@ -424,7 +447,7 @@ def extract_intervals_and_no_outage(clean_text):
   return found_hours, explicit_no_outage
 
 
-def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warnings, tag, now_dt=None):
+def process_tg_source(src, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, tag, now_dt=None):
   if now_dt is None:
     now_dt = get_kyiv_now()
   name = src["name"]
@@ -432,67 +455,82 @@ def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warn
   try:
     raw_html = fetch_url_text(url, referer="https://t.me/", timeout=15, retries=2)
     entries = extract_tg_entries(raw_html)
-    light_entries = [
-        e for e in entries
-        if LIGHT_RE.search(e["text"]) and is_post_for_today(e["text"], now_dt)
-    ]
-    if not light_entries:
-      light_entries = [e for e in entries if e["images"]][-1:]
-    else:
-      light_entries = light_entries[-1:]
 
-    parts = []
-    gemini_hours = defaultdict(set)
-    gemini_no_outage = defaultdict(int)
-    used_gemini = False
+    today_entries = [e for e in entries if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))]
+    light_entries = [e for e in today_entries if LIGHT_RE.search(e["text"])]
+    if not light_entries:
+      light_entries = [e for e in today_entries if e["images"]][-2:]
+    else:
+      light_entries = light_entries[-3:]
+
+    parsed_hours = defaultdict(set)
+    no_outage_q = defaultdict(int)
+    text_snippets = []
+    max_weight = 1
+    newest_ts = 0.0
 
     for e in light_entries:
-      if e["text"]:
-        parts.append(e["text"])
-      has_text_schedule = bool(
-          TIME_RANGE_RE.search(e["text"]) or NO_OUTAGE_RE.search(e["text"])
-      )
+      e_dt = e.get("dt")
+      if e_dt is not None:
+        newest_ts = max(newest_ts, e_dt.timestamp())
+
+      e_text = e["text"]
+      if e_text:
+        text_snippets.append(e_text)
+
+      e_hours, e_no_out = extract_intervals_and_no_outage(e_text)
+      has_text_schedule = bool(e_hours or e_no_out)
+
       if not has_text_schedule and e["images"]:
         for img_url in e["images"][:2]:
           try:
             img_bytes = fetch_image_bytes(img_url)
-            g_hrs, g_no_out = parse_image_with_gemini(img_bytes, post_text=e["text"], now_dt=now_dt)
+            g_hrs, g_no_out = parse_image_with_gemini(img_bytes, post_text=e_text, now_dt=now_dt)
             if g_hrs is not None:
-              used_gemini = True
               for q, hrs in g_hrs.items():
-                gemini_hours[q].update(hrs)
+                e_hours[q].update(hrs)
               for q, w in (g_no_out or {}).items():
-                gemini_no_outage[q] += w
+                e_no_out[q] += w
             else:
               ocr_txt = run_tesseract(img_bytes)
               if ocr_txt:
-                parts.append(ocr_txt)
+                text_snippets.append(ocr_txt)
+                ocr_h, ocr_no = extract_intervals_and_no_outage(ocr_txt)
+                for q, hrs in ocr_h.items():
+                  e_hours[q].update(hrs)
+                for q, w in ocr_no.items():
+                  e_no_out[q] += w
           except Exception as img_err:
             log_msg("WARN", f"{name} image error: {type(img_err).__name__}")
             continue
 
-    target_text = "\n".join(parts)
+      is_backup = str(tag).upper() == "BACKUP"
+      is_urgent = bool(UPDATE_HEADER_RE.search(e_text)) and not is_backup
+      if is_urgent:
+        max_weight = max(max_weight, 3)
+
+      for q, hrs in e_hours.items():
+        if hrs:
+          parsed_hours[q].update(hrs)
+          if is_urgent and e_dt is not None:
+            prev_upd = latest_updates.get(q)
+            if prev_upd is None or e_dt.timestamp() >= prev_upd["ts"]:
+              latest_updates[q] = {"ts": e_dt.timestamp(), "hours": set(hrs), "source": name}
+
+      for q, w in e_no_out.items():
+        no_outage_q[q] = max(no_outage_q[q], w)
+
+    target_text = "\n".join(text_snippets)
     if name in ("tg_Sila_GO", "tg_xydessa") and target_text:
       samples[name] = target_text[:500]
 
-    parsed_hours, no_outage_q = extract_intervals_and_no_outage(target_text)
-
-    if not parsed_hours and not no_outage_q and used_gemini:
-      parsed_hours = gemini_hours
-      no_outage_q = gemini_no_outage
-      vote_weight = 1
-    else:
-      is_backup = str(tag).upper() == "BACKUP"
-      is_urgent_update = bool(UPDATE_HEADER_RE.search(target_text)) and not is_backup
-      vote_weight = 3 if is_urgent_update else 1
-
     matched_q_count = sum(1 for v in parsed_hours.values() if v) + len(no_outage_q)
     source_reports[name] = (
-        f"ok (queues_found: {matched_q_count}, no_outage: {len(no_outage_q)}, weight: {vote_weight})"
+        f"ok (queues_found: {matched_q_count}, no_outage: {len(no_outage_q)}, weight: {max_weight})"
     )
     log_msg(
         "INFO",
-        f"[{tag}] {name}: ok, queues_found={matched_q_count}, weight={vote_weight}, no_outage={dict(no_outage_q)}",
+        f"[{tag}] {name}: ok, queues_found={matched_q_count}, weight={max_weight}, no_outage={dict(no_outage_q)}",
     )
 
     if matched_q_count == 0:
@@ -502,7 +540,7 @@ def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warn
 
     for q, hrs in parsed_hours.items():
       for h in hrs:
-        votes[q][h] += vote_weight
+        votes[q][h] += max_weight
     for q, weight in no_outage_q.items():
       no_outage_votes[q] += weight
 
@@ -538,8 +576,8 @@ def collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warning
           no_outage_votes[q] += 2
         else:
           for h in hrs:
-            votes[q][h] += 1
-      time.sleep(1.1)
+            votes[q][h] += 2
+      time.sleep(0.9)
 
       zavtra_url = f"{ALERTS_BASE}/{q}/zavtra"
       try:
@@ -550,11 +588,11 @@ def collect_alerts_energy_queues(votes, no_outage_votes, source_reports, warning
           tomorrow_queues[q] = z_hrs
       except Exception:
         pass
-      time.sleep(0.8)
+      time.sleep(0.6)
     except Exception as e:
       consecutive_errors += 1
       warnings.append(f"alerts_{q}: err {type(e).__name__}")
-      time.sleep(1.5)
+      time.sleep(1.2)
 
   source_reports["alerts_energy_queues"] = f"ok ({today_ok_count}/{len(ALL_QUEUES)} queues)"
   log_msg("INFO", f"[ALERTS] parsed {today_ok_count}/{len(ALL_QUEUES)} queues, tomorrow={tomorrow_any}")
@@ -599,6 +637,7 @@ def run_consensus_parser():
 
   votes = {q: defaultdict(int) for q in ALL_QUEUES}
   no_outage_votes = defaultdict(int)
+  latest_updates = {}
   source_reports = {}
   samples = {}
   warnings = []
@@ -608,14 +647,21 @@ def run_consensus_parser():
 
   for src in TG_SOURCES:
     total_matched += process_tg_source(
-        src, votes, no_outage_votes, source_reports, samples, warnings, tag="PRIMARY", now_dt=now_dt
+        src, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, tag="PRIMARY", now_dt=now_dt
     )
 
-  if total_matched == 0:
-    log_msg("WARN", "Основные источники не дали интервалов — подключаем резервные Telegram-каналы")
+  recognized_queues_count = sum(
+      1 for q in ALL_QUEUES if len(votes[q]) > 0 or no_outage_votes[q] > 0
+  )
+
+  if total_matched == 0 or recognized_queues_count < 6:
+    log_msg(
+        "WARN",
+        f"Основные источники покрыли только {recognized_queues_count}/12 очередей — подключаем резервные Telegram-каналы",
+    )
     for bsrc in BACKUP_TG_SOURCES:
       total_matched += process_tg_source(
-          bsrc, votes, no_outage_votes, source_reports, samples, warnings, tag="BACKUP", now_dt=now_dt
+          bsrc, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, tag="BACKUP", now_dt=now_dt
       )
 
   confirmed_queues = {}
@@ -632,6 +678,14 @@ def run_consensus_parser():
     elif no_outage_votes[q] >= 2 and not confirmed:
       confirmed_queues[q] = []
       no_outage_confirmed.append(q)
+    elif q in latest_updates and latest_updates[q]["hours"]:
+      merged = set(latest_updates[q]["hours"])
+      prev_hrs = prev_queues.get(q)
+      if isinstance(prev_hrs, list):
+        for ph in prev_hrs:
+          if isinstance(ph, int) and 0 <= ph < cur_hour:
+            merged.add(ph)
+      confirmed_queues[q] = sorted(merged)
     else:
       merged = set(confirmed if confirmed else single)
       prev_hrs = prev_queues.get(q)
@@ -639,6 +693,8 @@ def run_consensus_parser():
         for ph in prev_hrs:
           if isinstance(ph, int) and 0 <= ph < cur_hour:
             merged.add(ph)
+      if not merged and isinstance(prev_hrs, list):
+        merged.update(h for h in prev_hrs if isinstance(h, int) and 0 <= h < 24)
       confirmed_queues[q] = sorted(merged)
 
     single_queues[q] = single
