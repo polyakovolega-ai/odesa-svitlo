@@ -68,6 +68,36 @@ HOUR_SLOT_RE = re.compile(
 )
 
 
+
+TOMORROW_HEADER_RE = re.compile(
+    r"(графік\w*\s+на\s+завтра|на\s+завтра\s*,?\s*\d{1,2}[\./]\d{1,2}|відключ\w*\s+на\s+завтра)",
+    re.I,
+)
+
+DATE_IN_POST_RE = re.compile(r"\b(\d{1,2})[\./](\d{1,2})(?:[\./]20\d{2})?\b")
+
+
+def is_post_for_today(text, now_dt):
+  """Отсекает посты про завтрашний день и посты с явной чужой датой (вчера/завтра)."""
+  if not text:
+    return False
+  head = "\n".join(text.splitlines()[:5])
+  if TOMORROW_HEADER_RE.search(head):
+    return False
+
+  today_d, today_m = now_dt.day, now_dt.month
+  dates_found = DATE_IN_POST_RE.findall(head)
+  if dates_found:
+    valid_dates = []
+    for d_str, m_str in dates_found:
+      d_i, m_i = int(d_str), int(m_str)
+      if 1 <= d_i <= 31 and 1 <= m_i <= 12:
+        valid_dates.append((d_i, m_i))
+    if valid_dates and (today_d, today_m) not in valid_dates:
+      return False
+  return True
+
+
 def log_msg(level, message):
   print(f"[{level}] {message}")
 
@@ -258,7 +288,7 @@ def extract_intervals_and_no_outage(clean_text):
     q_list = re.findall(r"[1-6]\.[12]", q_match.group(1))
     if not q_list:
       continue
-    tail = line_s[q_match.end() :]
+    tail = re.sub(r"\(\s*\d+(?:[\.,]\d+)?\s*год\w*\s*\)", " ", line_s[q_match.end() :], flags=re.I)
     times_in_line = list(TIME_RANGE_RE.finditer(tail))
     if times_in_line:
       for tm in times_in_line:
@@ -298,17 +328,23 @@ def extract_intervals_and_no_outage(clean_text):
   return found_hours, explicit_no_outage
 
 
-def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warnings, tag):
+def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warnings, tag, now_dt=None):
+  if now_dt is None:
+    now_dt = get_kyiv_now()
   name = src["name"]
   url = src["url"]
   try:
     raw_html = fetch_url_text(url, referer="https://t.me/", timeout=15, retries=2)
     entries = extract_tg_entries(raw_html)
-    light_entries = [e for e in entries if LIGHT_RE.search(e["text"])]
+    light_entries = [
+        e for e in entries
+        if LIGHT_RE.search(e["text"]) and is_post_for_today(e["text"], now_dt)
+    ]
     if not light_entries:
-      light_entries = [e for e in entries if e["images"]][-2:]
+      light_entries = [e for e in entries if e["images"]][-1:]
     else:
-      light_entries = light_entries[-2:]
+      # Берём ТОЛЬКО самый последний актуальный пост за сегодня, чтобы не смешивать со старыми версиями графика
+      light_entries = light_entries[-1:]
 
     parts = []
     for e in light_entries:
@@ -329,10 +365,18 @@ def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warn
     if name in ("tg_Sila_GO", "tg_xydessa") and target_text:
       samples[name] = target_text[:500]
 
+    is_urgent_update = bool(UPDATE_HEADER_RE.search(target_text))
+    vote_weight = 3 if is_urgent_update else 1
+
     parsed_hours, no_outage_q = extract_intervals_and_no_outage(target_text)
     matched_q_count = sum(1 for v in parsed_hours.values() if v) + len(no_outage_q)
-    source_reports[name] = f"ok (queues_found: {matched_q_count}, no_outage: {len(no_outage_q)})"
-    log_msg("INFO", f"[{tag}] {name}: ok, queues_found={matched_q_count}, no_outage={dict(no_outage_q)}")
+    source_reports[name] = (
+        f"ok (queues_found: {matched_q_count}, no_outage: {len(no_outage_q)}, weight: {vote_weight})"
+    )
+    log_msg(
+        "INFO",
+        f"[{tag}] {name}: ok, queues_found={matched_q_count}, weight={vote_weight}, no_outage={dict(no_outage_q)}",
+    )
 
     if matched_q_count == 0:
       msg = f"{name}: источник ответил, но очереди/интервалы не распознаны"
@@ -341,7 +385,7 @@ def process_tg_source(src, votes, no_outage_votes, source_reports, samples, warn
 
     for q, hrs in parsed_hours.items():
       for h in hrs:
-        votes[q][h] += 1
+        votes[q][h] += vote_weight
     for q, weight in no_outage_q.items():
       no_outage_votes[q] += weight
 
@@ -435,14 +479,14 @@ def run_consensus_parser():
 
   for src in TG_SOURCES:
     total_matched += process_tg_source(
-        src, votes, no_outage_votes, source_reports, samples, warnings, tag="PRIMARY"
+        src, votes, no_outage_votes, source_reports, samples, warnings, tag="PRIMARY", now_dt=now_dt
     )
 
   if total_matched == 0:
     log_msg("WARN", "Основные источники не дали интервалов — подключаем резервные Telegram-каналы")
     for bsrc in BACKUP_TG_SOURCES:
       total_matched += process_tg_source(
-          bsrc, votes, no_outage_votes, source_reports, samples, warnings, tag="BACKUP"
+          bsrc, votes, no_outage_votes, source_reports, samples, warnings, tag="BACKUP", now_dt=now_dt
       )
 
   confirmed_queues = {}
