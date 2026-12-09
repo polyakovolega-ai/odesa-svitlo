@@ -56,6 +56,7 @@
     body.compact .hero { padding: 13px; border-radius: 18px; }
     body.compact .hero-title { font-size: 1.25rem; }
     body.compact .timer-val { font-size: 1.65rem; }
+    body.compact .timer-val.is-text { font-size: 1.05rem; }
     body.compact .compact-hide { display: none !important; }
 
     /* Top bar */
@@ -161,11 +162,20 @@
       border-radius: 16px; padding: 12px 14px;
     }
     body.light .timer-box { background: rgba(241, 245, 249, 0.85); }
-    .timer-head { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
+    .timer-head { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; gap: 8px; }
     .timer-val {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 1.95rem; font-weight: 800; letter-spacing: 0.06em;
     }
+    .timer-val.is-text {
+      font-family: inherit;
+      font-size: 1.12rem;
+      letter-spacing: 0;
+      line-height: 1.3;
+      color: var(--green);
+      margin-top: 2px;
+    }
+    body.light .timer-val.is-text { color: #047857; }
 
     /* Section card */
     .card {
@@ -355,6 +365,7 @@
     .notice-item-body {
       margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
       font-size: 0.78rem; color: var(--muted); line-height: 1.45; white-space: pre-line;
+      max-height: 260px; overflow-y: auto; padding-right: 4px;
     }
     .notice-expand-hint {
       font-size: 0.69rem; color: var(--blue); margin-top: 4px; font-weight: 600;
@@ -457,9 +468,9 @@
           <div class="timer-box">
             <div class="timer-head">
               <span id="timerLabel">До зміни статусу залишилось:</span>
-              <span id="targetHourText">--:--</span>
+              <span id="targetHourText"></span>
             </div>
-            <div class="timer-val" id="countdown">--:--:--</div>
+            <div class="timer-val is-text" id="countdown">Наразі відключень не заплановано</div>
           </div>
         </div>
 
@@ -1496,17 +1507,22 @@
             break;
           }
         }
-        document.getElementById("timerLabel").textContent =
-          curState === 2 ? `До завершення («${yellowCurLabel.toLowerCase()}»):` : "До зміни статусу залишилось:";
-        document.getElementById("targetHourText").textContent = targetHourLabel;
 
+        const countdownEl = document.getElementById("countdown");
         if (targetSec !== null && targetSec > 0) {
+          document.getElementById("timerLabel").textContent =
+            curState === 2 ? `До завершення («${yellowCurLabel.toLowerCase()}»):` : "До зміни статусу залишилось:";
+          document.getElementById("targetHourText").textContent = targetHourLabel;
           const hh = Math.floor(targetSec / 3600);
           const mm = Math.floor((targetSec % 3600) / 60);
           const ss = targetSec % 60;
-          document.getElementById("countdown").textContent = `${pad(hh)}:${pad(mm)}:${pad(ss)}`;
+          countdownEl.classList.remove("is-text");
+          countdownEl.textContent = `${pad(hh)}:${pad(mm)}:${pad(ss)}`;
         } else {
-          document.getElementById("countdown").textContent = "00:00:00";
+          document.getElementById("timerLabel").textContent = "До кінця доби без змін";
+          document.getElementById("targetHourText").textContent = "";
+          countdownEl.classList.add("is-text");
+          countdownEl.textContent = "Наразі відключень не заплановано";
         }
 
         renderIntervalsList(states, curH, isTomorrowUnpublished);
