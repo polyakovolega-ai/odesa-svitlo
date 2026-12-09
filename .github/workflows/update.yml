@@ -21,6 +21,8 @@ jobs:
           python-version: '3.11'
 
       - name: Run parser
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python parser.py
 
       - name: Commit and push updated schedule
