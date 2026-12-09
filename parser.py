@@ -19,6 +19,7 @@ TG_SOURCES = [
 ]
 
 BACKUP_TG_SOURCES = [
+    {"name": "backup_tg_xydessa_live", "url": "https://t.me/s/xydessa_live"},
     {"name": "backup_tg_svet_odessaa", "url": "https://t.me/s/svet_odessaa"},
     {"name": "backup_tg_odesa_svitlo_svet1", "url": "https://t.me/s/odesa_svitlo_svet1"},
     {"name": "backup_tg_dtek_odessa_info", "url": "https://t.me/s/dtek_odesa_info"},
@@ -101,7 +102,12 @@ HOUR_SLOT_RE = re.compile(
 )
 
 TOMORROW_HEADER_RE = re.compile(
-    r"(графік\w*\s+на\s+завтра|на\s+завтра\s*,?\s*\d{1,2}[\./]\d{1,2}|відключ\w*\s+на\s+завтра)",
+    r"(?:на\s+завтра|на\s+завтро|завтра\s*,|\bзавтра\b)",
+    re.I,
+)
+
+SCHEDULE_POST_FILTER_RE = re.compile(
+    r"(?:графік\w*\s+(?:відключ\w*|стабілізаційн\w*|погодинн\w*|світл\w*)|график\w*\s+(?:отключен\w*|стабилизационн\w*|почасов\w*|свет\w*)|оприлюднен\w*\s+графік\w*|опубликован\w*\s+график\w*|обновлени\w*\s+графиков|оновленн\w*\s+графіків|черги\s+з\s+відключеннями|очереди\s+с\s+отключениями|gpv)",
     re.I,
 )
 
@@ -118,12 +124,12 @@ STREET_OR_DISTRICT_RE = re.compile(
 )
 
 POWER_NOTICE_RE = re.compile(
-    r"(?:світл\w*|свет\w*|електроенерг\w*|электроэнерг\w*|електропостачан\w*|электроснабжен\w*|дтек|дтэк|укренерго|укрэнерго|обленерго|облэнерго|графік\w*|график\w*|черг\w*|очеред\w*|екстрені\s+відключ\w*|экстренные\s+отключ\w*)",
+    r"(?:ремонт\w*\s+роб\w*|ремонтн\w*\s+работ\w*|планов\w*\s+ремонт\w*|аварійн\w*\s+відключ\w*|аварийн\w*\s+отключ\w*|екстрені\s+відключ\w*|экстренные\s+отключ\w*|без\s+(?:світла|света|електроенергії|электроэнергии)\s+(?:залишаться|останутся|будуть|будут))",
     re.I,
 )
 
 WATER_NOTICE_RE = re.compile(
-    r"(?:інфоксводоканал|инфоксводоканал|водоканал\w*|водопостачан\w*|водоснабжен\w*|водопровод\w*|відключ\w*\s+вод\w*|отключ\w*\s+вод\w*|без\s+вод\w*|подач\w*\s+вод\w*)",
+    r"(?:інфоксводоканал|инфоксводоканал|водоканал\w*|водопостачан\w*|водоснабжен\w*|водопровод\w*|відключ\w*\s+вод\w*|отключ\w*\s+вод\w*|без\s+вод\w*|подач\w*\s+вод\w*|віднов\w*\s+вод\w*|відновил\w*\s+водопостачан\w*|з'?явил\w*\s+вод\w*|появил\w*\s+вод\w*|дали\s+вод\w*|вод\w*\s+(?:є|есть|пішла|пошла)|водічк\w*|водичк\w*)",
     re.I,
 )
 
@@ -133,12 +139,48 @@ GAS_NOTICE_RE = re.compile(
 )
 
 PROMO_LINE_RE = re.compile(
-    r"(?:підписатис\w*|подписаться|присоединиться|дивитись\s+графіки|смотреть\s+графики|t\.me/|https?://|@[\w_]{4,}|надіслати\s+новину|прислать\s+новость|реклама)",
+    r"(?:підписатис\w*|подписаться|присоединиться|дивитись\s+графіки|смотреть\s+графики|t\.me/|https?://|@[\w_]{4,}|надіслати\s+новину|прислать\s+новость|реклама|зарядн\w*\s+станц\w*|зарядн\w*\s+станци\w*|переплачуват\w*|переплачиват\w*|промокод|знижк\w*|скидк\w*)",
     re.I,
 )
 
 NOISE_HASHTAGS_RE = re.compile(
     r"(?:#(?:реклама|важливо|важно|одеса|одесса|новини|новости|терміново|срочно|актуально|інфо|инфо))\b",
+    re.I,
+)
+
+RU_MONTHS_MAP = {
+    "янв": 1, "января": 1, "январь": 1,
+    "фев": 2, "февраля": 2, "февраль": 2,
+    "мар": 3, "марта": 3, "март": 3,
+    "апр": 4, "апреля": 4, "апрель": 4,
+    "май": 5, "мая": 5, "май": 5,
+    "июн": 6, "июня": 6, "июнь": 6,
+    "июл": 7, "июля": 7, "июль": 7,
+    "авг": 8, "августа": 8, "август": 8,
+    "сен": 9, "сентября": 9, "сентябрь": 9,
+    "окт": 10, "октября": 10, "октябрь": 10,
+    "ноя": 11, "ноября": 11, "ноябрь": 11,
+    "дек": 12, "декабря": 12, "декабрь": 12,
+}
+
+UA_MONTHS_MAP = {
+    "січ": 1, "січня": 1, "січень": 1,
+    "лют": 2, "лютого": 2, "лютий": 2,
+    "бер": 3, "березня": 3, "березень": 3,
+    "квіт": 4, "квітня": 4, "квітень": 4,
+    "трав": 5, "травня": 5, "травень": 5,
+    "черв": 6, "червня": 6, "червень": 6,
+    "лип": 7, "липня": 7, "липень": 7,
+    "серп": 8, "серпня": 8, "серпень": 8,
+    "вер": 9, "вересня": 9, "вересень": 9,
+    "жовт": 10, "жовтня": 10, "жовтень": 10,
+    "лист": 11, "листопада": 11, "листопад": 11,
+    "груд": 12, "грудня": 12, "грудень": 12,
+    **RU_MONTHS_MAP,
+}
+
+UA_DATE_SPAN_RE = re.compile(
+    r"\b(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?\s+(січ\w*|лют\w*|бер\w*|квіт\w*|трав\w*|черв\w*|лип\w*|серп\w*|вер\w*|жовт\w*|лист\w*|груд\w*|янв\w*|фев\w*|мар\w*|апр\w*|май\w*|мая\w*|июн\w*|июл\w*|авг\w*|сен\w*|окт\w*|ноя\w*|дек\w*)(?:\s+(20\d{2}))?",
     re.I,
 )
 
@@ -161,6 +203,7 @@ def get_kyiv_now():
 
 
 def is_post_for_today(text, now_dt, post_dt=None):
+  """Проверяет, относится ли пост именно к сегодняшнему дню (а не к завтрашнему)."""
   if post_dt is not None:
     age_hours = (now_dt - post_dt).total_seconds() / 3600.0
     if age_hours > 20 or post_dt.date() < now_dt.date():
@@ -170,7 +213,8 @@ def is_post_for_today(text, now_dt, post_dt=None):
     return post_dt is not None and post_dt.date() == now_dt.date()
 
   head = "\n".join(text.splitlines()[:8])
-  if TOMORROW_HEADER_RE.search(normalize_hashtags_for_matching(head)):
+  norm_head = normalize_hashtags_for_matching(head)
+  if TOMORROW_HEADER_RE.search(norm_head):
     return False
 
   today_d, today_m = now_dt.day, now_dt.month
@@ -183,28 +227,61 @@ def is_post_for_today(text, now_dt, post_dt=None):
         valid_dates.append((d_i, m_i))
     if valid_dates and (today_d, today_m) not in valid_dates:
       return False
+
+  for m in UA_DATE_SPAN_RE.finditer(norm_head):
+    d1 = int(m.group(1))
+    d2 = int(m.group(2)) if m.group(2) else d1
+    mon_raw = (m.group(3) or "").lower()
+    month_num = None
+    for prefix, m_idx in UA_MONTHS_MAP.items():
+      if mon_raw.startswith(prefix):
+        month_num = m_idx
+        break
+    if month_num:
+      days_set = set(range(min(d1, d2), max(d1, d2) + 1))
+      if month_num == today_m and today_d not in days_set:
+        return False
+
   return True
 
 
-UA_MONTHS_MAP = {
-    "січ": 1, "січня": 1, "січень": 1,
-    "лют": 2, "лютого": 2, "лютий": 2,
-    "бер": 3, "березня": 3, "березень": 3,
-    "квіт": 4, "квітня": 4, "квітень": 4,
-    "трав": 5, "травня": 5, "травень": 5,
-    "черв": 6, "червня": 6, "червень": 6,
-    "лип": 7, "липня": 7, "липень": 7,
-    "серп": 8, "серпня": 8, "серпень": 8,
-    "вер": 9, "вересня": 9, "вересень": 9,
-    "жовт": 10, "жовтня": 10, "жовтень": 10,
-    "лист": 11, "листопада": 11, "листопад": 11,
-    "груд": 12, "грудня": 12, "грудень": 12,
-}
+def extract_tomorrow_queues_from_entries(entries, now_dt):
+  """Извлекает расписание на завтра из свежих постов, явно помеченных на завтра."""
+  tomorrow_dt = now_dt.date() + timedelta(days=1)
+  tom_d, tom_m = tomorrow_dt.day, tomorrow_dt.month
+  tom_hours = defaultdict(set)
 
-UA_DATE_SPAN_RE = re.compile(
-    r"\b(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?\s+(січ\w*|лют\w*|бер\w*|квіт\w*|трав\w*|черв\w*|лип\w*|серп\w*|вер\w*|жовт\w*|лист\w*|груд\w*)(?:\s+(20\d{2}))?",
-    re.I,
-)
+  for e in entries[-15:]:
+    post_dt = e.get("dt")
+    txt = e.get("text") or ""
+    if not txt or post_dt is None:
+      continue
+    if (now_dt - post_dt).total_seconds() / 3600.0 > 24:
+      continue
+    norm_txt = normalize_hashtags_for_matching(txt)
+    head_norm = "\n".join(norm_txt.splitlines()[:6])
+    has_tom_word = bool(TOMORROW_HEADER_RE.search(head_norm))
+    has_tom_date = False
+    for d_str, m_str, _ in DATE_IN_POST_RE.findall(head_norm):
+      if int(d_str) == tom_d and int(m_str) == tom_m:
+        has_tom_date = True
+    for m in UA_DATE_SPAN_RE.finditer(head_norm):
+      d1 = int(m.group(1))
+      d2 = int(m.group(2)) if m.group(2) else d1
+      mon_raw = (m.group(3) or "").lower()
+      for prefix, m_idx in UA_MONTHS_MAP.items():
+        if mon_raw.startswith(prefix) and m_idx == tom_m:
+          if tom_d in range(min(d1, d2), max(d1, d2) + 1):
+            has_tom_date = True
+    if not (has_tom_word or has_tom_date):
+      continue
+
+    hrs_map, _ = extract_intervals_and_no_outage(norm_txt)
+    for q, hrs in hrs_map.items():
+      if hrs:
+        tom_hours[q].update(hrs)
+
+  return {q: sorted(tom_hours[q]) for q in ALL_QUEUES if tom_hours.get(q)}
 
 
 def is_notice_text_outdated(text, now_dt):
@@ -272,16 +349,18 @@ def clean_notice_text(raw_text):
 
 
 def classify_notice(text, default_category=None):
-  """Классифицирует любые городские новости, ремонты, воду, газ и свет. Никак не влияет на графики."""
+  """Отбирает адресные ремонты/аварии/наличие воды, газа и света, отсекая общие сводки графиков и рекламу."""
   if not text or len(text) < 20:
     return None
   norm_txt = normalize_hashtags_for_matching(text)
+  if PROMO_LINE_RE.search(norm_txt):
+    return None
 
   if default_category == "water":
     return (
         "water"
         if re.search(
-            r"(?:вод|водоканал|водопостач|водоснабж|адрес|вул|ул|пров|пер|відключ|отключ|ремонт|робіт|работ)",
+            r"(?:вод|водічк|водичк|водоканал|водопостач|водоснабж|адрес|вул|ул|пров|пер|відключ|отключ|ремонт|робіт|работ|є|есть|дали|з'?явил|появил)",
             norm_txt,
             re.I,
         )
@@ -290,7 +369,7 @@ def classify_notice(text, default_category=None):
 
   if WATER_NOTICE_RE.search(norm_txt) or (
       REPAIR_WORK_RE.search(norm_txt)
-      and re.search(r"(?:вод|водоканал|водопостач|водоснабж|водопровод)", norm_txt, re.I)
+      and re.search(r"(?:вод|водічк|водичк|водоканал|водопостач|водоснабж|водопровод)", norm_txt, re.I)
   ):
     return "water"
 
@@ -300,15 +379,22 @@ def classify_notice(text, default_category=None):
   ):
     return "gas"
 
-  if POWER_NOTICE_RE.search(norm_txt) or (
-      REPAIR_WORK_RE.search(norm_txt) and STREET_OR_DISTRICT_RE.search(norm_txt)
-  ):
-    if re.search(
-        r"(?:світл|свет|електро|электро|відключ|отключ|ремонт|робіт|работ|дтек|дтэк|укренерго|укрэнерго|графік|график|черг|очеред|перекри|завтра)",
-        norm_txt,
-        re.I,
-    ):
-      return "power"
+  if SCHEDULE_POST_FILTER_RE.search(norm_txt) or TOMORROW_HEADER_RE.search(norm_txt):
+    return None
+
+  queues_mentioned = len(set(re.findall(r"\b[1-6]\.[12]\b", norm_txt)))
+  if queues_mentioned >= 2:
+    return None
+
+  has_repair_or_emergency = bool(POWER_NOTICE_RE.search(norm_txt) or REPAIR_WORK_RE.search(norm_txt))
+  has_light_context = bool(re.search(r"(?:світл|свет|електро|электро|дтек|дтэк|укренерго|укрэнерго)", norm_txt, re.I))
+  has_address_or_emergency = bool(
+      STREET_OR_DISTRICT_RE.search(norm_txt)
+      or re.search(r"(?:екстрені|экстренные|аварійн|аварийн|ремонт)", norm_txt, re.I)
+  )
+
+  if has_repair_or_emergency and has_light_context and has_address_or_emergency:
+    return "power"
 
   return None
 
@@ -369,6 +455,8 @@ def deduplicate_notices(notices_list, limit=15):
   seen_keys = set()
   unique = []
   for item in sorted_items:
+    if classify_notice(item.get("text", ""), default_category="water" if item.get("category") == "water" else None) is None:
+      continue
     norm_key = re.sub(r"\W+", "", normalize_hashtags_for_matching(item["text"]).lower())[:90]
     if not norm_key or norm_key in seen_keys:
       continue
@@ -671,7 +759,6 @@ def time_range_to_hours(sh, sm, eh, em):
 
 
 def parse_alerts_queue_page(raw_html):
-  """Строго выделяет только гарантированные отключения, отбрасывая возможные/серые и светлые слоты."""
   clean = normalize_hashtags_for_matching(html_to_clean_text(raw_html))
   off_hours = set()
   has_explicit_schedule = False
@@ -782,6 +869,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
       collect_notice_from_entry(e, pretty_src, local_notices, now_dt)
 
     local_emergency = evaluate_emergency_status(entries, now_dt, local_emergency)
+    local_tomorrow = extract_tomorrow_queues_from_entries(entries, now_dt)
 
     today_entries = [e for e in entries if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))]
     light_entries = [e for e in today_entries if LIGHT_RE.search(normalize_hashtags_for_matching(e["text"]))]
@@ -856,6 +944,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
         "sample": "\n".join(text_snippets)[:500] if name in ("tg_Sila_GO", "tg_xydessa") and text_snippets else "",
         "notices": local_notices,
         "emergency": local_emergency,
+        "tomorrow": local_tomorrow,
     }
   except Exception as e:
     return {
@@ -866,6 +955,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
         "err_short": f"err: {type(e).__name__}",
         "notices": local_notices,
         "emergency": local_emergency,
+        "tomorrow": {},
     }
 
 
@@ -926,13 +1016,17 @@ def fetch_alerts_single_queue(q, check_tomorrow=False):
 
 
 def collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings, now_dt):
-  """Опрос alerts.energy как дополнительного (весом 1) источника без перебивания консенсуса."""
+  """Опрос alerts.energy только для расписания на завтра (не вмешивается в сегодняшний график)."""
   check_tomorrow = now_dt.hour >= 17
+  if not check_tomorrow:
+    source_reports["alerts_energy_queues"] = "skip (tomorrow_only_after_17)"
+    return {}
+
   today_ok_count = 0
   tomorrow_queues = {q: [] for q in ALL_QUEUES}
   tomorrow_any = False
 
-  probe = fetch_alerts_single_queue("1.1", check_tomorrow=check_tomorrow)
+  probe = fetch_alerts_single_queue("1.1", check_tomorrow=True)
   if not probe["ok"]:
     source_reports["alerts_energy_queues"] = f"skip ({probe.get('err', 'err')})"
     warnings.append(f"alerts_energy: пропущен ({probe.get('err', 'err')})")
@@ -940,7 +1034,7 @@ def collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings,
 
   results = [probe]
   with ThreadPoolExecutor(max_workers=3) as pool:
-    futs = [pool.submit(fetch_alerts_single_queue, q, check_tomorrow) for q in ALL_QUEUES[1:]]
+    futs = [pool.submit(fetch_alerts_single_queue, q, True) for q in ALL_QUEUES[1:]]
     for f in as_completed(futs):
       results.append(f.result())
 
@@ -948,12 +1042,6 @@ def collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings,
     q = res["q"]
     if res["ok"]:
       today_ok_count += 1
-      hrs = res["hrs"]
-      if len(hrs) == 0:
-        no_outage_votes[q] += 1
-      else:
-        for h in hrs:
-          votes[q][h] += 1
       if res["z_hrs"]:
         tomorrow_any = True
         tomorrow_queues[q] = res["z_hrs"]
@@ -986,9 +1074,14 @@ def load_previous_same_day_queues(today_prefix, existing_data=None):
     return {}
 
 
-def apply_tg_worker_result(res, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state):
+def apply_tg_worker_result(res, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket):
   name = res["name"]
   notices_bucket.extend(res.get("notices") or [])
+
+  tom_map = res.get("tomorrow") or {}
+  for q, hrs in tom_map.items():
+    if q in ALL_QUEUES and hrs:
+      tomorrow_bucket[q].update(hrs)
 
   em = res.get("emergency") or {}
   if em.get("ts", 0.0) > emergency_state.get("ts", 0.0):
@@ -1042,6 +1135,7 @@ def run_consensus_parser():
   samples = {}
   warnings = []
   notices_bucket = []
+  tomorrow_bucket = defaultdict(set)
   emergency_state = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
   total_matched = 0
 
@@ -1051,7 +1145,7 @@ def run_consensus_parser():
 
     for f in as_completed(tg_futs):
       total_matched += apply_tg_worker_result(
-          f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state
+          f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket
       )
 
     for f in as_completed(water_futs):
@@ -1063,7 +1157,10 @@ def run_consensus_parser():
         source_reports[wres["name"]] = wres["err_short"]
         warnings.append(f"{wres['name']}: {wres['err_short']} ({wres['err']})")
 
-  tomorrow_queues = collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings, now_dt)
+  alerts_tomorrow = collect_alerts_energy_fast(votes, no_outage_votes, source_reports, warnings, now_dt)
+  for q, hrs in alerts_tomorrow.items():
+    if hrs:
+      tomorrow_bucket[q].update(hrs)
 
   recognized_queues_count = sum(
       1 for q in ALL_QUEUES if len(votes[q]) > 0 or no_outage_votes[q] > 0
@@ -1074,7 +1171,7 @@ def run_consensus_parser():
       b_futs = [pool.submit(fetch_tg_source_worker, bsrc, "BACKUP", now_dt) for bsrc in BACKUP_TG_SOURCES]
       for f in as_completed(b_futs):
         total_matched += apply_tg_worker_result(
-            f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state
+            f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket
         )
 
   confirmed_queues = {}
@@ -1085,20 +1182,21 @@ def run_consensus_parser():
     confirmed = sorted([h for h, cnt in votes[q].items() if cnt >= 2])
     single = sorted([h for h, cnt in votes[q].items() if cnt == 1])
     prev_hrs = prev_queues.get(q)
-    past_hrs = {h for h in (prev_hrs or []) if isinstance(h, int) and 0 <= h < cur_hour}
 
     if no_outage_votes[q] >= 3 or (no_outage_votes[q] >= 2 and not confirmed):
-      confirmed_queues[q] = sorted(past_hrs)
+      confirmed_queues[q] = []
       if not confirmed:
         no_outage_confirmed.append(q)
     elif q in latest_updates and latest_updates[q]["hours"]:
-      merged = set(latest_updates[q]["hours"]) | past_hrs
-      confirmed_queues[q] = sorted(merged)
+      confirmed_queues[q] = sorted(latest_updates[q]["hours"])
+    elif confirmed:
+      confirmed_queues[q] = confirmed
+    elif single:
+      confirmed_queues[q] = single
+    elif isinstance(prev_hrs, list):
+      confirmed_queues[q] = sorted({h for h in prev_hrs if isinstance(h, int) and 0 <= h < 24})
     else:
-      merged = set(confirmed if confirmed else single) | past_hrs
-      if not merged and isinstance(prev_hrs, list):
-        merged.update(h for h in prev_hrs if isinstance(h, int) and 0 <= h < 24)
-      confirmed_queues[q] = sorted(merged)
+      confirmed_queues[q] = []
 
     single_queues[q] = single
 
@@ -1120,6 +1218,7 @@ def run_consensus_parser():
     if isinstance(existing_data.get("no_outage_queues"), list):
       no_outage_confirmed = existing_data["no_outage_queues"]
 
+  tomorrow_queues = {q: sorted(tomorrow_bucket[q]) for q in ALL_QUEUES if tomorrow_bucket.get(q)}
   if not tomorrow_queues and isinstance(existing_data.get("tomorrow_queues"), dict):
     tomorrow_queues = existing_data["tomorrow_queues"]
 
@@ -1129,7 +1228,9 @@ def run_consensus_parser():
     if prev_upd.startswith(today_prefix):
       filtered_prev = [
           n for n in existing_data["notices"]
-          if isinstance(n, dict) and not is_notice_text_outdated(f"{n.get('title', '')}\n{n.get('text', '')}", now_dt)
+          if isinstance(n, dict)
+          and not is_notice_text_outdated(f"{n.get('title', '')}\n{n.get('text', '')}", now_dt)
+          and classify_notice(n.get("text", ""), default_category="water" if n.get("category") == "water" else None) is not None
       ]
       final_notices = filtered_prev[:15]
 
