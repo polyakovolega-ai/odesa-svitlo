@@ -19,15 +19,15 @@ TG_SOURCES = [
 ]
 
 BACKUP_TG_SOURCES = [
-    {"name": "backup_tg_xydessa_live", "url": "https://t.me/s/xydessa_live"},
     {"name": "backup_tg_svet_odessaa", "url": "https://t.me/s/svet_odessaa"},
     {"name": "backup_tg_odesa_svitlo_svet1", "url": "https://t.me/s/odesa_svitlo_svet1"},
     {"name": "backup_tg_dtek_odessa_info", "url": "https://t.me/s/dtek_odesa_info"},
     {"name": "backup_tg_odessa_svitlo", "url": "https://t.me/s/odessa_svitlo"},
 ]
 
-WATER_TG_SOURCES = [
-    {"name": "tg_infoxvodokanal", "url": "https://t.me/s/infoxvodokanal"},
+NOTICES_TG_SOURCES = [
+    {"name": "tg_infoxvodokanal", "url": "https://t.me/s/infoxvodokanal", "label": "Інфоксводоканал", "default_category": "water"},
+    {"name": "tg_xydessa_live", "url": "https://t.me/s/xydessa_live", "label": "XYDESSA LIVE", "default_category": None},
 ]
 
 ALL_QUEUES = [
@@ -97,17 +97,17 @@ SCHEDULE_POST_FILTER_RE = re.compile(
 DATE_IN_POST_RE = re.compile(r"\b(\d{1,2})[\./](\d{1,2})(?:[\./](20\d{2}))?\b")
 
 REPAIR_WORK_RE = re.compile(
-    r"(?:ремонт\w*\s+роб\w*|ремонтн\w*\s+работ\w*|ремонт\w*\s+(?:мереж|ліні\w*|лини\w*|водопровод\w*|газопровод\w*|труб\w*|обладнанн\w*|оборудован\w*|підстанц\w*|подстанц\w*|тепломереж\w*|теплосет\w*)|планов\w*\s+роб\w*|планов\w*\s+відключ\w*|планов\w*\s+отключ\w*|аварійн\w*\s+роб\w*|аварийн\w*\s+работ\w*|аварійн\w*\s+відключ\w*|аварийн\w*\s+отключ\w*|перекри\w*|призупинен\w*\s+(?:водопостачан\w*|газопостачан\w*|електропостачан\w*)|приостанов\w*\s+(?:водоснабжен\w*|газоснабжен\w*|электроснабжен\w*))",
+    r"(?:ремонт\w*\s+роб\w*|ремонтн\w*\s+работ\w*|ремонт\w*\s+(?:мереж|сетей|ліні\w*|лини\w*|водопровод\w*|газопровод\w*|труб\w*|обладнанн\w*|оборудован\w*|підстанц\w*|подстанц\w*|тепломереж\w*|теплосет\w*)|планов\w*\s+роб\w*|планов\w*\s+відключ\w*|планов\w*\s+отключ\w*|аварійн\w*\s+роб\w*|аварийн\w*\s+работ\w*|аварійн\w*\s+відключ\w*|аварийн\w*\s+отключ\w*|перекри\w*|призупинен\w*\s+(?:водопостачан\w*|газопостачан\w*|електропостачан\w*)|приостанов\w*\s+(?:водоснабжен\w*|газоснабжен\w*|электроснабжен\w*))",
     re.I,
 )
 
 STREET_OR_DISTRICT_RE = re.compile(
-    r"(?:приморськ\w*|київськ\w*|киевск\w*|пересипськ\w*|пересыпск\w*|хаджибейськ\w*|хаджибейск\w*|одеськ\w*\s+район\w*|одесс\w*\s+район\w*|вул\.?|вулиц\w*|ул\.?|улиц\w*|пров\.?|провулок|пер\.?|переул\w*|просп\.?|проспект\w*|бул\.?|бульвар\w*|мікрорайон\w*|микрорайон\w*|ж/м|жилмассив\w*)",
+    r"(?:приморськ\w*|приморск\w*|київськ\w*|киевск\w*|пересипськ\w*|пересыпск\w*|хаджибейськ\w*|хаджибейск\w*|одеськ\w*\s+район\w*|одесск\w*\s+район\w*|вул\.?|вулиц\w*|ул\.?|улиц\w*|пров\.?|провулок|пер\.?|переул\w*|просп\.?|проспект\w*|бул\.?|бульвар\w*|мікрорайон\w*|микрорайон\w*|ж/м|жилмассив\w*)",
     re.I,
 )
 
 POWER_NOTICE_RE = re.compile(
-    r"(?:ремонт\w*\s+роб\w*|ремонтн\w*\s+работ\w*|планов\w*\s+ремонт\w*|аварійн\w*\s+відключ\w*|аварийн\w*\s+отключ\w*|екстрені\s+відключ\w*|экстренные\s+отключ\w*|без\s+(?:світла|света|електроенергії|электроэнергии)\s+(?:залишаться|останутся|будуть|будут))",
+    r"(?:ремонт\w*\s+роб\w*|ремонтн\w*\s+работ\w*|ремонт\w*\s+(?:мереж|сетей)|планов\w*\s+ремонт\w*|аварійн\w*\s+відключ\w*|аварийн\w*\s+отключ\w*|екстрені\s+відключ\w*|экстренные\s+отключ\w*|без\s+(?:світла|света|електроенергії|электроэнергии)\s+(?:залишаться|останутся|будуть|будут)|света\s+не\s+будет|світла\s+не\s+буде)",
     re.I,
 )
 
@@ -361,21 +361,22 @@ def classify_notice(text, default_category=None):
   ):
     return "gas"
 
-  if SCHEDULE_POST_FILTER_RE.search(norm_txt) or TOMORROW_HEADER_RE.search(norm_txt):
-    return None
-
   queues_mentioned = len(set(re.findall(r"\b[1-6]\.[12]\b", norm_txt)))
   if queues_mentioned >= 2:
     return None
 
   has_repair_or_emergency = bool(POWER_NOTICE_RE.search(norm_txt) or REPAIR_WORK_RE.search(norm_txt))
-  has_light_context = bool(re.search(r"(?:світл|свет|електро|электро|дтек|дтэк|укренерго|укрэнерго)", norm_txt, re.I))
-  has_address_or_emergency = bool(
-      STREET_OR_DISTRICT_RE.search(norm_txt)
-      or re.search(r"(?:екстрені|экстренные|аварійн|аварийн|ремонт)", norm_txt, re.I)
-  )
+  has_light_context = bool(re.search(r"(?:світл|свет|електро|электро|дтек|дтэк|укренерго|укрэнерго|мереж|сетей)", norm_txt, re.I))
+  has_address_or_district = bool(STREET_OR_DISTRICT_RE.search(norm_txt))
 
-  if has_repair_or_emergency and has_light_context and has_address_or_emergency:
+  # Адресные ремонты сетей по районам/улицам пропускаем даже при упоминании "завтра" или "графики"
+  if has_repair_or_emergency and has_light_context and has_address_or_district:
+    return "power"
+
+  if SCHEDULE_POST_FILTER_RE.search(norm_txt) or TOMORROW_HEADER_RE.search(norm_txt):
+    return None
+
+  if has_repair_or_emergency and has_light_context and re.search(r"(?:екстрені|экстренные|аварійн|аварийн|ремонт)", norm_txt, re.I):
     return "power"
 
   return None
@@ -883,15 +884,18 @@ def fetch_tg_source_worker(src, tag, now_dt):
     }
 
 
-def fetch_water_worker(src, now_dt):
+def fetch_notices_only_worker(src, now_dt):
+  """Забирает только городские оповещения (вода, газ, адресные ремонты), не касаясь графиков."""
   name = src["name"]
   url = src["url"]
+  label = src.get("label") or name.replace("tg_", "")
+  default_cat = src.get("default_category")
   bucket = []
   try:
     raw_html = fetch_url_text(url, referer="https://t.me/", timeout=9, retries=2, retry_delay=0.4)
     entries = extract_tg_entries(raw_html)
-    for e in entries[-15:]:
-      collect_notice_from_entry(e, "Інфоксводоканал", bucket, now_dt, default_category="water")
+    for e in entries[-20:]:
+      collect_notice_from_entry(e, label, bucket, now_dt, default_category=default_cat)
     return {"ok": True, "name": name, "notices": bucket}
   except Exception as e:
     return {"ok": False, "name": name, "err": f"{type(e).__name__}: {e}", "err_short": f"err: {type(e).__name__}", "notices": []}
@@ -1040,23 +1044,23 @@ def run_consensus_parser():
   emergency_state = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
   total_matched = 0
 
-  with ThreadPoolExecutor(max_workers=5) as pool:
+  with ThreadPoolExecutor(max_workers=6) as pool:
     tg_futs = [pool.submit(fetch_tg_source_worker, src, "PRIMARY", now_dt) for src in TG_SOURCES]
-    water_futs = [pool.submit(fetch_water_worker, wsrc, now_dt) for wsrc in WATER_TG_SOURCES]
+    notice_futs = [pool.submit(fetch_notices_only_worker, nsrc, now_dt) for nsrc in NOTICES_TG_SOURCES]
 
     for f in as_completed(tg_futs):
       total_matched += apply_tg_worker_result(
           f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket
       )
 
-    for f in as_completed(water_futs):
-      wres = f.result()
-      notices_bucket.extend(wres.get("notices") or [])
-      if wres["ok"]:
-        source_reports[wres["name"]] = f"ok (water_notices: {len(wres['notices'])})"
+    for f in as_completed(notice_futs):
+      nres = f.result()
+      notices_bucket.extend(nres.get("notices") or [])
+      if nres["ok"]:
+        source_reports[nres["name"]] = f"ok (notices: {len(nres['notices'])})"
       else:
-        source_reports[wres["name"]] = wres["err_short"]
-        warnings.append(f"{wres['name']}: {wres['err_short']} ({wres['err']})")
+        source_reports[nres["name"]] = nres["err_short"]
+        warnings.append(f"{nres['name']}: {nres['err_short']} ({nres['err']})")
 
   alerts_tomorrow = collect_alerts_energy_fast(source_reports, warnings, now_dt)
   for q, hrs in alerts_tomorrow.items():
