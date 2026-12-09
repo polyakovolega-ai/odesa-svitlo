@@ -40,7 +40,6 @@
       transition: max-width 0.2s ease;
     }
 
-    /* Wide screen / desktop & landscape tablet layout */
     @media (min-width: 780px) {
       body { padding: 20px 18px 44px; }
       .app { max-width: 900px; }
@@ -50,7 +49,6 @@
       .col-stack { display: flex; flex-direction: column; gap: 14px; }
     }
 
-    /* Compact / widget mode */
     body.compact .app { max-width: 400px; gap: 10px; }
     body.compact .card { padding: 11px 12px; border-radius: 16px; }
     body.compact .hero { padding: 13px; border-radius: 18px; }
@@ -59,7 +57,6 @@
     body.compact .timer-val.is-text { font-size: 1.05rem; }
     body.compact .compact-hide { display: none !important; }
 
-    /* Top bar */
     .topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 10px 12px;
@@ -90,7 +87,6 @@
       padding: 8px 10px; font-weight: 800; font-size: 0.85rem; cursor: pointer;
     }
 
-    /* Favorites bar */
     .fav-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
       background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 8px 11px;
@@ -112,7 +108,6 @@
     .fav-star-btn.starred { color: #fbbf24; border-color: rgba(245, 158, 11, 0.45); }
     body.light .fav-star-btn.starred { color: #b45309; }
 
-    /* Schedule changed alert banner */
     .change-banner {
       display: none; align-items: center; justify-content: space-between; gap: 10px;
       background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.55);
@@ -126,7 +121,6 @@
       border-radius: 8px; padding: 6px 10px; font-weight: 800; font-size: 0.76rem; cursor: pointer; flex-shrink: 0;
     }
 
-    /* Hero status card */
     .hero {
       border-radius: 22px; padding: 16px; border: 1px solid rgba(239, 68, 68, 0.35);
       background: radial-gradient(circle at 80% 15%, rgba(239, 68, 68, 0.24), var(--panel) 65%);
@@ -177,7 +171,6 @@
     }
     body.light .timer-val.is-text { color: #047857; }
 
-    /* Section card */
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 15px;
     }
@@ -192,7 +185,6 @@
       border-color: rgba(16, 185, 129, 0.5); color: #34d399; background: rgba(16, 185, 129, 0.12);
     }
 
-    /* Spoiler for Live crowd radar */
     .live-spoiler-btn {
       width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
       background: transparent; border: none; padding: 0; color: var(--text); cursor: pointer;
@@ -257,7 +249,6 @@
     .legend-item { display: inline-flex; align-items: center; gap: 6px; }
     .sq { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
-    /* 24h bar */
     .bar-wrap { position: relative; padding-bottom: 20px; }
     .bar-24 {
       display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 28px; position: relative;
@@ -301,7 +292,6 @@
       padding: 14px 12px; text-align: center; font-size: 0.82rem; color: var(--muted); line-height: 1.4;
     }
 
-    /* Intervals list */
     .intervals { display: flex; flex-direction: column; gap: 8px; }
     .iv-row {
       display: flex; justify-content: space-between; align-items: center;
@@ -323,7 +313,6 @@
       background: #1d4ed8; color: #dbeafe; font-size: 0.65rem; padding: 2px 6px; border-radius: 6px; margin-left: 6px; font-weight: 800;
     }
 
-    /* City utility notices block (Light / Water / Gas) */
     .notices-tabs {
       display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px;
     }
@@ -371,7 +360,6 @@
       font-size: 0.69rem; color: var(--blue); margin-top: 4px; font-weight: 600;
     }
 
-    /* History list */
     .history-list { display: flex; flex-direction: column; gap: 7px; }
     .history-item {
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
@@ -383,7 +371,6 @@
       color: var(--blue); font-weight: 700; white-space: nowrap; font-size: 0.73rem;
     }
 
-    /* Reminder & view card */
     .rem-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .rem-select-row {
       margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
@@ -885,10 +872,41 @@
       };
     }
 
+    function isNoticeOutdatedInUi(item) {
+      if (!item) return false;
+      const combined = `${item.title || ""}\n${item.text || ""}`;
+      const now = new Date();
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const uaMonths = {
+        "січ": 0, "лют": 1, "бер": 2, "квіт": 3, "трав": 4, "черв": 5,
+        "лип": 6, "серп": 7, "вер": 8, "жовт": 9, "лист": 10, "груд": 11
+      };
+      const re = /\b(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?\s+(січ\w*|лют\w*|бер\w*|квіт\w*|трав\w*|черв\w*|лип\w*|серп\w*|вер\w*|жовт\w*|лист\w*|груд\w*)(?:\s+(20\d{2}))?/gi;
+      let m;
+      while ((m = re.exec(combined)) !== null) {
+        const d1 = parseInt(m[1], 10);
+        const d2 = m[2] ? parseInt(m[2], 10) : d1;
+        const monPrefix = (m[3] || "").toLowerCase().slice(0, 4);
+        const yr = m[4] ? parseInt(m[4], 10) : now.getFullYear();
+        let mIdx = null;
+        for (const [k, v] of Object.entries(uaMonths)) {
+          if (monPrefix.startsWith(k)) { mIdx = v; break; }
+        }
+        if (mIdx === null) continue;
+        const maxDay = Math.max(d1, d2);
+        const cand = new Date(yr, mIdx, maxDay);
+        if (!isNaN(cand.getTime()) && cand.getTime() < todayMidnight) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     function renderNoticesCard() {
       const listEl = document.getElementById("noticesList");
       const countBadge = document.getElementById("noticesCountBadge");
-      const allNotices = (scheduleJson && Array.isArray(scheduleJson.notices)) ? scheduleJson.notices : [];
+      const rawNotices = (scheduleJson && Array.isArray(scheduleJson.notices)) ? scheduleJson.notices : [];
+      const allNotices = rawNotices.filter(n => !isNoticeOutdatedInUi(n));
       const filtered = noticeFilter === "all"
         ? allNotices
         : allNotices.filter(n => n && n.category === noticeFilter);
