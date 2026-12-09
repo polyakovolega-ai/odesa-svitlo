@@ -77,7 +77,7 @@ TOMORROW_HEADER_RE = re.compile(
     re.I,
 )
 
-DATE_IN_POST_RE = re.compile(r"\b(\d{1,2})[\./](\d{1,2})(?:[\./]20\d{2})?\b")
+DATE_IN_POST_RE = re.compile(r"\b(\d{1,2})[\./](\d{1,2})(?:[\./](20\d{2}))?\b")
 
 # Городские объявления: Свет (районные ремонты/аварии), Вода, Газ
 POWER_NOTICE_RE = re.compile(
@@ -85,11 +85,11 @@ POWER_NOTICE_RE = re.compile(
     re.I,
 )
 WATER_NOTICE_RE = re.compile(
-    r"(?:інфоксводоканал|водопостачан\w*|відключення\s+води|отключени\w*\s+воды|без\s+води|без\s+воды|ремонт\w*\s+водопровод\w*|аварійн\w*\s+відключення\s+води)",
+    r"(?:інфоксводоканал|водопостачан\w*|відключення\s+води|отключени\w*\s+воды|отключение\s+воды|без\s+води|без\s+воды|ремонт\w*\s+водопровод\w*|аварійн\w*\s+відключення\s+води)",
     re.I,
 )
 GAS_NOTICE_RE = re.compile(
-    r"(?:одесагаз|газопостачан\w*|відключення\s+газу|отключени\w*\s+газа|без\s+газу|без\s+газа|газорозподіл\w*)",
+    r"(?:одесагаз|газопостачан\w*|відключення\s+газу|отключени\w*\s+газа|отключение\s+газа|без\s+газу|без\s+газа|газорозподіл\w*)",
     re.I,
 )
 PROMO_LINE_RE = re.compile(
@@ -124,7 +124,7 @@ def is_post_for_today(text, now_dt, post_dt=None):
   dates_found = DATE_IN_POST_RE.findall(head)
   if dates_found:
     valid_dates = []
-    for d_str, m_str in dates_found:
+    for d_str, m_str, _ in dates_found:
       d_i, m_i = int(d_str), int(m_str)
       if 1 <= d_i <= 31 and 1 <= m_i <= 12:
         valid_dates.append((d_i, m_i))
@@ -155,11 +155,15 @@ UA_DATE_SPAN_RE = re.compile(
 
 
 def is_notice_text_outdated(text, now_dt):
-  """Возвращает True, если в объявлении явно указаны даты строго раньше сегодняшнего дня."""
+  """
+  Возвращает True только если в объявлении найдены даты и ВСЕ они строго раньше сегодняшнего дня.
+  Если есть хотя бы одна сегодняшняя или будущая дата (например, ВКЛЮЧЕНИЕ: 09.12.2026) — пост актуален.
+  """
   if not text or now_dt is None:
     return False
   today_date = now_dt.date()
   cur_year = now_dt.year
+  extracted_dates = []
 
   for m in UA_DATE_SPAN_RE.finditer(text):
     d1 = int(m.group(1))
@@ -178,23 +182,29 @@ def is_notice_text_outdated(text, now_dt):
     max_day = max(d1, d2)
     try:
       end_dt = now_dt.replace(year=yr, month=month_num, day=max_day).date()
-      if end_dt < today_date:
-        return True
+      extracted_dates.append(end_dt)
     except ValueError:
       continue
 
-  head = "\n".join(text.splitlines()[:6])
-  for d_str, m_str in DATE_IN_POST_RE.findall(head):
-    d_i, m_i = int(d_str), int(m_str)
+  for m in DATE_IN_POST_RE.finditer(text):
+    d_i = int(m.group(1))
+    m_i = int(m.group(2))
+    yr = int(m.group(3)) if m.group(3) else cur_year
     if 1 <= d_i <= 31 and 1 <= m_i <= 12:
       try:
-        dt_cand = now_dt.replace(year=cur_year, month=m_i, day=d_i).date()
-        if dt_cand < today_date and (today_date - dt_cand).days <= 31:
-          return True
+        dt_cand = now_dt.replace(year=yr, month=m_i, day=d_i).date()
+        if abs((today_date - dt_cand).days) <= 60:
+          extracted_dates.append(dt_cand)
       except ValueError:
         continue
 
-  return False
+  if not extracted_dates:
+    return False
+
+  if any(d >= today_date for d in extracted_dates):
+    return False
+
+  return True
 
 
 def clean_notice_text(raw_text):
@@ -209,7 +219,7 @@ def clean_notice_text(raw_text):
     if PROMO_LINE_RE.search(s):
       continue
     s = re.sub(r"^[➡️👉🔹🔸⚡💧🔥💡📢❗⚠️•\-–—]+\s*", "", s).strip()
-    if len(s) < 4:
+    if len(s) < 3:
       continue
     kept_lines.append(s)
 
@@ -223,7 +233,7 @@ def classify_notice(text, default_category=None):
     return None
 
   if default_category == "water":
-    if re.search(r"(?:вод|водоканал|водопостач|адрес|вул\.|пров\.|відключ|ремонт)", text, re.I):
+    if re.search(r"(?:вод|водоканал|водопостач|адрес|вул\.|пров\.|відключ|отключ|ремонт)", text, re.I):
       return "water"
     return None
 
@@ -263,14 +273,22 @@ def collect_notice_from_entry(entry, source_label, notices_bucket, now_dt, defau
     return
 
   first_line = lines[0]
-  sentence_m = re.match(r"^(.{12,115}?[.!?])(?:\s|$)", first_line)
-  if sentence_m:
-    title = sentence_m.group(1).strip()
-  elif len(first_line) > 115:
-    cut = first_line[:115].rsplit(" ", 1)[0].strip()
-    title = (cut or first_line[:115].strip()) + "..."
+  if first_line.endswith(":") and len(lines) > 1:
+    combined_head = f"{first_line} {lines[1]}"
+    if len(combined_head) <= 115:
+      title = combined_head
+    else:
+      cut = combined_head[:115].rsplit(" ", 1)[0].strip()
+      title = (cut or combined_head[:115].strip()) + "..."
   else:
-    title = first_line
+    sentence_m = re.match(r"^(.{12,115}?[.!?])(?:\s|$)", first_line)
+    if sentence_m:
+      title = sentence_m.group(1).strip()
+    elif len(first_line) > 115:
+      cut = first_line[:115].rsplit(" ", 1)[0].strip()
+      title = (cut or first_line[:115].strip()) + "..."
+    else:
+      title = first_line
 
   time_str = post_dt.strftime("%H:%M") if post_dt is not None else now_dt.strftime("%H:%M")
   ts_val = post_dt.timestamp() if post_dt is not None else now_dt.timestamp()
@@ -517,9 +535,11 @@ def extract_tg_entries(raw_html):
     txt = ""
     if raw_msg_html:
       txt = re.sub(r"<br\s*/?>", "\n", raw_msg_html, flags=re.I)
+      txt = re.sub(r"</?(?:blockquote|p|div)[^>]*>", "\n", txt, flags=re.I)
       txt = re.sub(r"<[^>]+>", " ", txt)
       txt = html_lib.unescape(txt)
-      txt = re.sub(r"[ \t]+", " ", txt).strip()
+      txt = re.sub(r"[ \t]+", " ", txt)
+      txt = re.sub(r"\n\s*\n+", "\n", txt).strip()
 
     img_urls = []
     for style_m in re.finditer(
@@ -665,7 +685,7 @@ def process_water_tg_source(src, notices_bucket, source_reports, warnings, now_d
     raw_html = fetch_url_text(url, referer="https://t.me/", timeout=15, retries=2)
     entries = extract_tg_entries(raw_html)
     before_cnt = len(notices_bucket)
-    for e in entries[-10:]:
+    for e in entries[-15:]:
       collect_notice_from_entry(e, "Інфоксводоканал", notices_bucket, now_dt, default_category="water")
     added = len(notices_bucket) - before_cnt
     source_reports[name] = f"ok (water_notices: {added})"
@@ -689,7 +709,7 @@ def process_tg_source(src, votes, no_outage_votes, latest_updates, source_report
 
     if notices_bucket is not None:
       pretty_src = name.replace("backup_tg_", "").replace("tg_", "")
-      for e in entries[-12:]:
+      for e in entries[-25:]:
         collect_notice_from_entry(e, pretty_src, notices_bucket, now_dt)
 
     today_entries = [e for e in entries if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))]
