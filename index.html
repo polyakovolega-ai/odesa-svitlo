@@ -84,7 +84,6 @@
       background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.92rem;
       display: flex; align-items: center; justify-content: center;
     }
-    .icon-btn.active-mode { border-color: #f59e0b; color: #fbbf24; background: rgba(245, 158, 11, 0.14); }
     .queue-pill {
       background: #f59e0b; color: #111827; border: none; border-radius: 11px;
       padding: 8px 10px; font-weight: 800; font-size: 0.85rem; cursor: pointer;
@@ -96,6 +95,7 @@
       background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 8px 11px;
     }
     .fav-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .fav-empty { font-size: 0.74rem; color: var(--muted); }
     .fav-chip {
       border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
       border-radius: 10px; padding: 5px 9px; font-size: 0.76rem; font-weight: 700; cursor: pointer;
@@ -313,6 +313,53 @@
       background: #1d4ed8; color: #dbeafe; font-size: 0.65rem; padding: 2px 6px; border-radius: 6px; margin-left: 6px; font-weight: 800;
     }
 
+    /* City utility notices block (Light / Water / Gas) */
+    .notices-tabs {
+      display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .ntab-btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+      border-radius: 9px; padding: 5px 9px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
+    }
+    .ntab-btn.active {
+      background: #334155; color: #fff; border-color: rgba(148, 163, 184, 0.35);
+    }
+    body.light .ntab-btn.active { background: #0f172a; color: #fff; }
+
+    .notices-list { display: flex; flex-direction: column; gap: 8px; }
+    .notice-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 13px;
+      padding: 10px 11px; cursor: pointer; transition: border-color 0.15s;
+    }
+    .notice-item:hover { border-color: rgba(148, 163, 184, 0.35); }
+    .notice-item-head {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    }
+    .notice-cat-badge {
+      font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 7px; white-space: nowrap; flex-shrink: 0;
+    }
+    .ncat-power { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .ncat-water { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+    .ncat-gas { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    body.light .ncat-power { color: #b45309; }
+    body.light .ncat-water { color: #0369a1; }
+    body.light .ncat-gas { color: #b91c1c; }
+
+    .notice-item-meta {
+      font-size: 0.7rem; color: var(--muted); white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .notice-item-title {
+      font-size: 0.81rem; font-weight: 700; line-height: 1.35; margin-top: 6px;
+    }
+    .notice-item-body {
+      margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+      font-size: 0.78rem; color: var(--muted); line-height: 1.45; white-space: pre-line;
+    }
+    .notice-expand-hint {
+      font-size: 0.69rem; color: var(--blue); margin-top: 4px; font-weight: 600;
+    }
+
     /* History list */
     .history-list { display: flex; flex-direction: column; gap: 7px; }
     .history-item {
@@ -325,7 +372,7 @@
       color: var(--blue); font-weight: 700; white-space: nowrap; font-size: 0.73rem;
     }
 
-    /* Reminder card */
+    /* Reminder & view card */
     .rem-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .rem-select-row {
       margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
@@ -353,6 +400,12 @@
       border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
       font-size: 0.82rem; font-weight: 700; cursor: pointer;
     }
+    .compact-restore-bar {
+      display: none; justify-content: center;
+    }
+    body.compact .compact-restore-bar {
+      display: flex;
+    }
   </style>
 </head>
 <body>
@@ -369,7 +422,6 @@
         </div>
       </div>
       <div class="top-right">
-        <button class="icon-btn" id="compactBtn" title="Компактний режим">▣</button>
         <button class="icon-btn" id="themeBtn" title="Тема">☀</button>
         <select id="queueSelect" class="queue-pill" aria-label="Черга"></select>
       </div>
@@ -482,6 +534,20 @@
           <div class="intervals" id="intervalsList"></div>
         </div>
 
+        <div class="card compact-hide" id="noticesCard">
+          <div class="card-top">
+            <div class="card-title">Міські сповіщення</div>
+            <span class="live-badge" id="noticesCountBadge">0</span>
+          </div>
+          <div class="notices-tabs" id="noticesTabs">
+            <button type="button" class="ntab-btn active" data-cat="all">Усі</button>
+            <button type="button" class="ntab-btn" data-cat="power">⚡ Світло</button>
+            <button type="button" class="ntab-btn" data-cat="water">💧 Вода</button>
+            <button type="button" class="ntab-btn" data-cat="gas">🔥 Газ</button>
+          </div>
+          <div class="notices-list" id="noticesList"></div>
+        </div>
+
         <div class="card compact-hide" id="historyCard">
           <div class="card-top">
             <div class="card-title">Історія змін за день</div>
@@ -512,7 +578,18 @@
               <option value="60">за 60 хв</option>
             </select>
           </div>
+          <div class="rem-select-row">
+            <span>Компактний режим (тільки графік):</span>
+            <label class="switch">
+              <input type="checkbox" id="compactToggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
           <button class="test-btn" id="testNotifBtn">Перевірити як прийде сповіщення</button>
+        </div>
+
+        <div class="compact-restore-bar">
+          <button type="button" class="mini-action-btn" id="restoreFullViewBtn">Показати повний вигляд</button>
         </div>
       </div>
     </div>
@@ -521,15 +598,16 @@
   <script>
     const FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app";
     const QUEUES = ["1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"];
-    const DEFAULT_FAVS = ["2.1", "1.1", "3.1"];
     const VOTE_WINDOW_MS = 45 * 60 * 1000;
     const VOTE_COOLDOWN_MS = 15 * 60 * 1000;
     const STALE_HOURS_THRESHOLD = 12;
 
     let currentQueue = "2.1";
-    let favorites = [...DEFAULT_FAVS];
+    let favorites = [];
     let dayMode = "today";
     let compactMode = false;
+    let noticeFilter = "all";
+    let expandedNotices = new Set();
     let scheduleJson = null;
     let scheduleLastModified = null;
     let rawVotesMap = null;
@@ -538,6 +616,7 @@
     let notifiedEventKey = "";
     let lastIntervalsSig = "";
     let lastHistorySig = "";
+    let lastNoticesSig = "";
 
     function getDeviceVoterId() {
       try {
@@ -559,7 +638,7 @@
     const liveSpoilerBtn = document.getElementById("liveSpoilerBtn");
     const liveSpoilerBody = document.getElementById("liveSpoilerBody");
     const liveSpoilerChevron = document.getElementById("liveSpoilerChevron");
-    const compactBtn = document.getElementById("compactBtn");
+    const compactToggle = document.getElementById("compactToggle");
 
     try {
       currentQueue = localStorage.getItem("dtek_q") || "2.1";
@@ -570,15 +649,18 @@
       remEnabled = localStorage.getItem("dtek_rem_on") === "1";
       compactMode = localStorage.getItem("dtek_compact") === "1";
       const savedFavs = JSON.parse(localStorage.getItem("dtek_favs") || "null");
-      if (Array.isArray(savedFavs) && savedFavs.length > 0) {
+      if (Array.isArray(savedFavs)) {
         favorites = savedFavs.filter(q => QUEUES.includes(q)).slice(0, 4);
       }
     } catch (_) {}
 
-    if (compactMode) {
-      document.body.classList.add("compact");
-      compactBtn.classList.add("active-mode");
+    function applyCompactMode(enabled) {
+      compactMode = Boolean(enabled);
+      document.body.classList.toggle("compact", compactMode);
+      compactToggle.checked = compactMode;
+      try { localStorage.setItem("dtek_compact", compactMode ? "1" : "0"); } catch (_) {}
     }
+    applyCompactMode(compactMode);
 
     remSelect.value = String(remMinutes);
     remToggle.checked = remEnabled;
@@ -592,12 +674,8 @@
     window.addEventListener("offline", updateOfflineBadge);
     updateOfflineBadge();
 
-    compactBtn.onclick = () => {
-      compactMode = !compactMode;
-      document.body.classList.toggle("compact", compactMode);
-      compactBtn.classList.toggle("active-mode", compactMode);
-      try { localStorage.setItem("dtek_compact", compactMode ? "1" : "0"); } catch (_) {}
-    };
+    compactToggle.onchange = () => applyCompactMode(compactToggle.checked);
+    document.getElementById("restoreFullViewBtn").onclick = () => applyCompactMode(false);
 
     function saveFavorites() {
       try { localStorage.setItem("dtek_favs", JSON.stringify(favorites)); } catch (_) {}
@@ -608,25 +686,30 @@
       const starBtn = document.getElementById("toggleFavBtn");
       chipsEl.innerHTML = "";
 
-      favorites.forEach(q => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "fav-chip" + (q === currentQueue ? " active" : "");
-        btn.textContent = "Черга " + q;
-        btn.onclick = () => setActiveQueue(q);
-        chipsEl.appendChild(btn);
-      });
+      if (favorites.length === 0) {
+        const emptyHint = document.createElement("span");
+        emptyHint.className = "fav-empty";
+        emptyHint.textContent = "Обраних черг немає";
+        chipsEl.appendChild(emptyHint);
+      } else {
+        favorites.forEach(q => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "fav-chip" + (q === currentQueue ? " active" : "");
+          btn.textContent = "Черга " + q;
+          btn.onclick = () => setActiveQueue(q);
+          chipsEl.appendChild(btn);
+        });
+      }
 
       const isStarred = favorites.includes(currentQueue);
       starBtn.classList.toggle("starred", isStarred);
-      starBtn.textContent = isStarred ? "★ В обраному" : "☆ В обране";
+      starBtn.textContent = isStarred ? "★ Прибрати" : "☆ В обране";
     }
 
     document.getElementById("toggleFavBtn").onclick = () => {
       if (favorites.includes(currentQueue)) {
-        if (favorites.length > 1) {
-          favorites = favorites.filter(q => q !== currentQueue);
-        }
+        favorites = favorites.filter(q => q !== currentQueue);
       } else {
         favorites = [currentQueue, ...favorites.filter(q => q !== currentQueue)].slice(0, 4);
       }
@@ -640,6 +723,16 @@
       liveSpoilerBody.hidden = isOpen;
       liveSpoilerChevron.textContent = isOpen ? "▾" : "▴";
     };
+
+    document.querySelectorAll("#noticesTabs .ntab-btn").forEach(btn => {
+      btn.onclick = () => {
+        noticeFilter = btn.getAttribute("data-cat") || "all";
+        document.querySelectorAll("#noticesTabs .ntab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        lastNoticesSig = "";
+        renderNoticesCard();
+      };
+    });
 
     remSelect.onchange = () => {
       remMinutes = parseInt(remSelect.value, 10) || 15;
@@ -724,6 +817,13 @@
     function formatVotesText(count) {
       return count === 1 ? "1 користувачем" : `${count} користувачами`;
     }
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
 
     function parseUpdatedDate(rawVal) {
       if (!rawVal) return null;
@@ -772,6 +872,71 @@
         ageHours: Math.floor(ageHours),
         dt
       };
+    }
+
+    function renderNoticesCard() {
+      const listEl = document.getElementById("noticesList");
+      const countBadge = document.getElementById("noticesCountBadge");
+      const allNotices = (scheduleJson && Array.isArray(scheduleJson.notices)) ? scheduleJson.notices : [];
+      const filtered = noticeFilter === "all"
+        ? allNotices
+        : allNotices.filter(n => n && n.category === noticeFilter);
+
+      countBadge.textContent = String(filtered.length);
+
+      const sig = `${noticeFilter}|${filtered.length}|` +
+        filtered.map(n => `${n.category}:${n.time}:${n.title}`).join(";") +
+        "|" + [...expandedNotices].join(",");
+      if (sig === lastNoticesSig) return;
+      lastNoticesSig = sig;
+
+      if (!filtered.length) {
+        const emptyText = noticeFilter === "all"
+          ? "Свіжих міських оголошень по світлу, воді чи газу поки немає."
+          : "У цій категорії свіжих оголошень поки немає.";
+        listEl.innerHTML = `<div class="notice-box" style="padding:11px;">${emptyText}</div>`;
+        return;
+      }
+
+      const catMeta = {
+        power: { label: "⚡ Світло / Ремонти", cls: "ncat-power" },
+        water: { label: "💧 Вода", cls: "ncat-water" },
+        gas: { label: "🔥 Газ", cls: "ncat-gas" }
+      };
+
+      const frag = document.createDocumentFragment();
+      filtered.forEach((item, idx) => {
+        const key = `${item.category || "power"}-${item.time || ""}-${idx}`;
+        const isOpen = expandedNotices.has(key);
+        const meta = catMeta[item.category] || catMeta.power;
+
+        const card = document.createElement("div");
+        card.className = "notice-item";
+        card.onclick = () => {
+          if (expandedNotices.has(key)) expandedNotices.delete(key);
+          else expandedNotices.add(key);
+          lastNoticesSig = "";
+          renderNoticesCard();
+        };
+
+        const srcText = item.source ? `${escapeHtml(item.source)} • ` : "";
+        const bodyHtml = isOpen
+          ? `<div class="notice-item-body">${escapeHtml(item.text || item.title)}</div>`
+          : `<div class="notice-expand-hint">Натисніть, щоб прочитати повністю ▾</div>`;
+
+        card.innerHTML = `
+          <div class="notice-item-head">
+            <span class="notice-cat-badge ${meta.cls}">${meta.label}</span>
+            <span class="notice-item-meta">${srcText}${escapeHtml(item.time || "")}</span>
+          </div>
+          <div class="notice-item-title">${escapeHtml(item.title || "")}</div>
+          ${bodyHtml}
+        `;
+        frag.appendChild(card);
+      });
+
+      listEl.innerHTML = "";
+      listEl.appendChild(frag);
     }
 
     function getQueueIntervalsSummaryText(q, mode = "today") {
@@ -842,7 +1007,7 @@
       [...items].reverse().forEach(item => {
         const row = document.createElement("div");
         row.className = "history-item";
-        row.innerHTML = `<span>${item.summary}</span><span class="history-time">${item.time}</span>`;
+        row.innerHTML = `<span>${escapeHtml(item.summary)}</span><span class="history-time">${escapeHtml(item.time)}</span>`;
         frag.appendChild(row);
       });
       listEl.innerHTML = "";
@@ -1250,6 +1415,7 @@
 
         renderLiveBox();
         renderSourcesMeta();
+        renderNoticesCard();
         renderHistoryCard();
 
         const freshInfo = getScheduleFreshnessInfo();
@@ -1371,6 +1537,7 @@
           scheduleJson = await res.json();
           lastIntervalsSig = "";
           lastHistorySig = "";
+          lastNoticesSig = "";
           recordLocalHistorySnapshot();
           checkScheduleChanges(true);
         }
