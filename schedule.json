@@ -1,27 +1,27 @@
 {
-  "updated_at": "2026-12-09 16:27:37",
+  "updated_at": "2026-12-09 16:37:47",
   "updated_hour": 16,
   "region": "Odesa",
-  "status": "consensus_5_of_5_sources",
+  "status": "consensus_4_of_5_sources",
   "emergency": {
     "active": false,
     "text": "",
     "time": ""
   },
   "no_outage_queues": [],
-  "failed_sources": [],
+  "failed_sources": [
+    "alerts_energy_queues"
+  ],
   "warnings": [
-    "alerts_1.1: err RemoteDisconnected",
-    "alerts_1.2: err RemoteDisconnected",
-    "alerts_energy: остановлен после повторных разрывов соединения",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны"
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
+    "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
-    "alerts_energy_queues": "ok (0/12 queues)",
-    "tg_Sila_GO": "ok (queues_found: 12, no_outage: 0, weight: 3)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_Sila_GO": "ok (queues_found: 12, no_outage: 0, weight: 3)",
     "tg_svet_odesaa": "ok (queues_found: 12, no_outage: 0, weight: 3)",
-    "tg_infoxvodokanal": "ok (water_notices: 0)"
+    "tg_infoxvodokanal": "ok (water_notices: 0)",
+    "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
     "tg_Sila_GO": "💡 Одеса та область · 🕒 15:06\nОновлено графіки відключень на сьогодні, 09.12\nЧерги з відключеннями: усі 12\nЗміни для черг: 2.1, 2.2, 4.1, 4.2, 5.1, 5.2\n1.1: 14:00–18:00 (4 год)\n1.2: 14:00–18:00 (4 год)\n2.1: 15:00–18:00 (3 год)\n2.2: 15:00–18:00 (3 год)\n3.1: 17:30–21:30 (4 год)\n3.2: 17:30–21:30 (4 год)\n4.1: 17:30–21:30 (4 год)\n4.2: 17:30–21:30 (4 год)\n5.1: 21:00–24:00 (3 год)\n5.2: 21:00–24:00 (3 год)\n6.1: 21:00–24:00 (3 год)\n6.2: 21:00–24:00 (3 год)\n Сила Громади ❤️ Підписатись"
