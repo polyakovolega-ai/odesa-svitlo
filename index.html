@@ -881,9 +881,11 @@
         "січ": 0, "лют": 1, "бер": 2, "квіт": 3, "трав": 4, "черв": 5,
         "лип": 6, "серп": 7, "вер": 8, "жовт": 9, "лист": 10, "груд": 11
       };
-      const re = /\b(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?\s+(січ\w*|лют\w*|бер\w*|квіт\w*|трав\w*|черв\w*|лип\w*|серп\w*|вер\w*|жовт\w*|лист\w*|груд\w*)(?:\s+(20\d{2}))?/gi;
+      const extractedTimes = [];
+
+      const uaRe = /\b(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?\s+(січ\w*|лют\w*|бер\w*|квіт\w*|трав\w*|черв\w*|лип\w*|серп\w*|вер\w*|жовт\w*|лист\w*|груд\w*)(?:\s+(20\d{2}))?/gi;
       let m;
-      while ((m = re.exec(combined)) !== null) {
+      while ((m = uaRe.exec(combined)) !== null) {
         const d1 = parseInt(m[1], 10);
         const d2 = m[2] ? parseInt(m[2], 10) : d1;
         const monPrefix = (m[3] || "").toLowerCase().slice(0, 4);
@@ -895,11 +897,27 @@
         if (mIdx === null) continue;
         const maxDay = Math.max(d1, d2);
         const cand = new Date(yr, mIdx, maxDay);
-        if (!isNaN(cand.getTime()) && cand.getTime() < todayMidnight) {
-          return true;
+        if (!isNaN(cand.getTime())) {
+          extractedTimes.push(cand.getTime());
         }
       }
-      return false;
+
+      const numRe = /\b(\d{1,2})[\.\/](\d{1,2})(?:[\.\/](20\d{2}))?\b/g;
+      while ((m = numRe.exec(combined)) !== null) {
+        const dI = parseInt(m[1], 10);
+        const mI = parseInt(m[2], 10);
+        const yr = m[3] ? parseInt(m[3], 10) : now.getFullYear();
+        if (dI >= 1 && dI <= 31 && mI >= 1 && mI <= 12) {
+          const cand = new Date(yr, mI - 1, dI);
+          if (!isNaN(cand.getTime()) && Math.abs(todayMidnight - cand.getTime()) <= 60 * 86400000) {
+            extractedTimes.push(cand.getTime());
+          }
+        }
+      }
+
+      if (extractedTimes.length === 0) return false;
+      if (extractedTimes.some(t => t >= todayMidnight)) return false;
+      return true;
     }
 
     function renderNoticesCard() {
