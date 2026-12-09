@@ -1,24 +1,27 @@
 {
-  "updated_at": "2026-12-09 21:55:11",
-  "updated_hour": 21,
+  "updated_at": "2026-12-09 22:01:18",
+  "updated_hour": 22,
   "region": "Odesa",
-  "status": "consensus_5_of_5_sources",
+  "status": "consensus_4_of_5_sources",
   "emergency": {
     "active": false,
     "text": "",
     "time": ""
   },
   "no_outage_queues": [],
-  "failed_sources": [],
+  "failed_sources": [
+    "alerts_energy_queues"
+  ],
   "warnings": [
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны"
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
+    "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_Sila_GO": "ok (queues_found: 7, no_outage: 0, weight: 3)",
     "tg_svet_odesaa": "ok (queues_found: 1, no_outage: 0, weight: 3)",
+    "tg_Sila_GO": "ok (queues_found: 7, no_outage: 0, weight: 3)",
     "tg_infoxvodokanal": "ok (water_notices: 0)",
-    "alerts_energy_queues": "ok (12/12 queues)"
+    "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
     "tg_xydessa": "⚡️ ШУКАЄТЕ ЗАРЯДНУ СТАНЦІЮ І НЕ ХОЧЕТЕ ПЕРЕПЛАЧУВАТИ? 🔋 \nВтомилися залежати від графіків відключень? 😱 \n 🔋 У ST_GADGETS великий вибір зарядних станцій та іншої техніки: EcoFlow , Apple, Dyson, FOSSiBOT \nЧому обирають нас?\n ✅ Постійна наявність \n ✅ Європейські версії без перехідників\n ✅ Відправка Новою поштою по всій Україні\n ⚡ ST_GADGETS — допомагаємо залишатися на зв’язку!\n https://t.me/+HJEHEVGmiu03NTky \n #реклама",
