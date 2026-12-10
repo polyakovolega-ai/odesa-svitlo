@@ -52,7 +52,7 @@
     }
     [hidden] { display: none !important; }
     .app {
-      width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 20px;
+      width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 22px;
       transition: max-width 0.2s ease;
     }
 
@@ -62,7 +62,7 @@
       .grid-wide {
         display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 16px; align-items: start;
       }
-      .col-stack { display: flex; flex-direction: column; gap: 20px; }
+      .col-stack { display: flex; flex-direction: column; gap: 22px; }
     }
 
     body.compact .app { max-width: 410px; gap: 10px; }
@@ -264,7 +264,7 @@
     }
     .timer-val {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 1.72rem; font-weight: 800; letter-spacing: 0.02em; line-height: 1.08;
+      font-size: 1.56rem; font-weight: 800; letter-spacing: 0.02em; line-height: 1.1;
     }
     .timer-val.is-text {
       font-family: inherit; font-size: 1.02rem; font-weight: 800;
@@ -645,6 +645,11 @@
     }
     .compact-restore-bar { display: none; justify-content: center; }
     body.compact .compact-restore-bar { display: flex; }
+
+    .app > * + *,
+    .col-stack > * + * {
+      margin-top: 8px;
+    }
   </style>
 </head>
 <body>
