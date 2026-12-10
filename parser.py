@@ -369,7 +369,6 @@ def classify_notice(text, default_category=None):
   has_light_context = bool(re.search(r"(?:світл|свет|електро|электро|дтек|дтэк|укренерго|укрэнерго|мереж|сетей)", norm_txt, re.I))
   has_address_or_district = bool(STREET_OR_DISTRICT_RE.search(norm_txt))
 
-  # Адресные ремонты сетей по районам/улицам пропускаем даже при упоминании "завтра" или "графики"
   if has_repair_or_emergency and has_light_context and has_address_or_district:
     return "power"
 
@@ -1028,6 +1027,7 @@ def run_consensus_parser():
   now_dt = get_kyiv_now()
   now_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
   today_prefix = now_dt.strftime("%Y-%m-%d")
+  tomorrow_prefix = (now_dt.date() + timedelta(days=1)).strftime("%Y-%m-%d")
   cur_hour = now_dt.hour
 
   existing_data = load_existing_schedule()
@@ -1124,7 +1124,11 @@ def run_consensus_parser():
       no_outage_confirmed = existing_data["no_outage_queues"]
 
   tomorrow_queues = {q: sorted(tomorrow_bucket[q]) for q in ALL_QUEUES if tomorrow_bucket.get(q)}
-  if not tomorrow_queues and isinstance(existing_data.get("tomorrow_queues"), dict):
+  if (
+      not tomorrow_queues
+      and isinstance(existing_data.get("tomorrow_queues"), dict)
+      and existing_data.get("tomorrow_date") == tomorrow_prefix
+  ):
     tomorrow_queues = existing_data["tomorrow_queues"]
 
   final_notices = deduplicate_notices(notices_bucket, limit=15)
@@ -1162,6 +1166,7 @@ def run_consensus_parser():
       "notices": final_notices,
   }
   if tomorrow_queues:
+    result["tomorrow_date"] = tomorrow_prefix
     result["tomorrow_queues"] = tomorrow_queues
 
   with open("schedule.json", "w", encoding="utf-8") as f:
