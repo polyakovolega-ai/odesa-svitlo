@@ -321,16 +321,28 @@
         box-shadow: 0 0 15px rgba(245, 158, 11, 0.55), inset 0 0 6px rgba(245, 158, 11, 0.22);
       }
     }
-    .seg-btn.has-data:not(.active) {
+    .seg-btn.tomorrow-unseen:not(.active) {
       border: 1px solid rgba(245, 158, 11, 0.55);
       animation: tomorrowPulseDark 2.4s ease-in-out infinite;
     }
-    body.light .seg-btn.has-data:not(.active) {
+    body.light .seg-btn.tomorrow-unseen:not(.active) {
       border: 1px solid rgba(217, 119, 6, 0.55);
       animation: tomorrowPulseLight 2.4s ease-in-out infinite;
     }
-    .seg-btn.active { background: #334155; color: #fff; }
-    body.light .seg-btn.active { background: #0f172a; color: #fff; }
+    .seg-btn.active {
+      background: #334155;
+      color: #fff;
+      animation: none !important;
+      box-shadow: none !important;
+      border-color: transparent !important;
+    }
+    body.light .seg-btn.active {
+      background: #0f172a;
+      color: #fff;
+      animation: none !important;
+      box-shadow: none !important;
+      border-color: transparent !important;
+    }
 
     .legend-row { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.74rem; color: var(--muted); margin-bottom: 12px; }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; }
@@ -1069,6 +1081,7 @@
       lastIntervalsSig = "";
       document.getElementById("btnTomorrow").classList.add("active");
       document.getElementById("btnToday").classList.remove("active");
+      markTomorrowScheduleSeen(currentQueue);
       render();
     };
 
@@ -1615,6 +1628,33 @@
     document.getElementById("btnVoteOn").onclick = () => submitLiveVote("on");
     document.getElementById("btnVoteOff").onclick = () => submitLiveVote("off");
 
+    function getTomorrowScheduleSignature(q = currentQueue) {
+      const slots = getRawSlotsFor(q, "tomorrow");
+      if (!slots.length) return "";
+      const maybe = getMaybeSlotsFor(q, "tomorrow");
+      return JSON.stringify({ s: slots, m: maybe });
+    }
+
+    function isTomorrowScheduleUnseen(q = currentQueue) {
+      const sig = getTomorrowScheduleSignature(q);
+      if (!sig) return false;
+      try {
+        return localStorage.getItem(`dtek_tom_seen_${queueKey(q)}`) !== sig;
+      } catch (_) {
+        return true;
+      }
+    }
+
+    function markTomorrowScheduleSeen(q = currentQueue) {
+      const sig = getTomorrowScheduleSignature(q);
+      if (!sig) return;
+      try {
+        localStorage.setItem(`dtek_tom_seen_${queueKey(q)}`, sig);
+      } catch (_) {}
+      const btnTomEl = document.getElementById("btnTomorrow");
+      if (btnTomEl) btnTomEl.classList.remove("tomorrow-unseen");
+    }
+
     function hasTomorrowScheduleFor(q = currentQueue) {
       return getRawSlotsFor(q, "tomorrow").length > 0;
     }
@@ -1983,7 +2023,10 @@
 
         const btnTomEl = document.getElementById("btnTomorrow");
         if (btnTomEl) {
-          btnTomEl.classList.toggle("has-data", hasTomorrowScheduleFor(currentQueue));
+          if (dayMode === "tomorrow" && hasTomorrowScheduleFor(currentQueue)) {
+            markTomorrowScheduleSeen(currentQueue);
+          }
+          btnTomEl.classList.toggle("tomorrow-unseen", dayMode !== "tomorrow" && isTomorrowScheduleUnseen(currentQueue));
         }
 
         let targetSec = null;
