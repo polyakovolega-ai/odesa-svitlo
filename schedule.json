@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-11 01:02:04",
+  "updated_at": "2026-12-11 01:10:58",
   "updated_hour": 1,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -19,9 +19,9 @@
   ],
   "sources": {
     "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_Sila_GO": "ok (queues_found: 12, no_outage: 0, weight: 3)",
-    "tg_xydessa_live": "ok (notices: 1)",
+    "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_xydessa_live": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
@@ -415,13 +415,6 @@
       "text": "ДТЭК Одесские электросети:\n11 декабря с 08:00 до 18:00 для проведения плановых ремонтов в части Хаджибейского района Одессы будет отсутствовать свет.\nСроки могут быть продлены из-за тревоги.\nСмотреть график",
       "time": "22:55",
       "source": "svet_odesaa"
-    },
-    {
-      "category": "power",
-      "title": "11 декабря с 08:00 до 18:00 для проведения плановых ремонтов в части Хаджибейского района Одессы будет...",
-      "text": "11 декабря с 08:00 до 18:00 для проведения плановых ремонтов в части Хаджибейского района Одессы будет отсутствовать свет",
-      "time": "22:54",
-      "source": "XYDESSA LIVE"
     }
   ]
 }
