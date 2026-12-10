@@ -304,10 +304,13 @@
     .bar-24 {
       display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 28px; position: relative;
     }
-    .bar-seg { border-radius: 4px; background: var(--green); opacity: 0.9; }
-    .bar-seg.off { background: var(--red); }
-    .bar-seg.maybe { background: var(--amber); }
-    .bar-seg.nodata, .bar-seg.empty-day { background: var(--nodata); }
+    .bar-seg {
+      border-radius: 4px; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr;
+    }
+    .bar-half { background: var(--green); opacity: 0.9; }
+    .bar-half.off { background: var(--red); }
+    .bar-half.maybe { background: var(--amber); }
+    .bar-half.nodata, .bar-half.empty-day { background: var(--nodata); }
 
     .compare-wrap {
       margin-top: 10px;
@@ -665,7 +668,7 @@
 
           <div class="summary-line">
             <span>Всього без світла:</span>
-            <strong id="summaryText">0 год (+0 год сіра зона)</strong>
+            <strong id="summaryText">0 год</strong>
           </div>
           <div class="updated-line" id="updatedRow">
             <span>Графік оновлено:</span>
@@ -1035,6 +1038,17 @@
 
     function queueKey(q) { return q.replace(".", "_"); }
     function pad(n) { return String(n).padStart(2, "0"); }
+    function slotToTime(slot) {
+      const clamped = Math.max(0, Math.min(48, slot));
+      const h = Math.floor(clamped / 2);
+      const m = (clamped % 2) * 30;
+      return `${pad(h)}:${pad(m)}`;
+    }
+    function formatDurationHours(slotsCount) {
+      const hrs = slotsCount / 2;
+      const formatted = Number.isInteger(hrs) ? String(hrs) : hrs.toFixed(1);
+      return `${formatted} год`;
+    }
     function getYellowLabel(prevState) {
       return prevState === 1 ? "Можливе включення" : "Можливе відключення";
     }
@@ -1276,24 +1290,73 @@
       listEl.appendChild(frag);
     }
 
+    function expandHoursToSlots(hoursList) {
+      const set = new Set();
+      (hoursList || []).forEach(h => {
+        if (typeof h === "number" && h >= 0 && h < 24) {
+          set.add(h * 2);
+          set.add(h * 2 + 1);
+        }
+      });
+      return [...set].sort((a, b) => a - b);
+    }
+
+    function getRawSlotsFor(q, mode = "today") {
+      if (!scheduleJson) return [];
+      if (mode === "tomorrow") {
+        if (scheduleJson.tomorrow_queues_30m && Array.isArray(scheduleJson.tomorrow_queues_30m[q])) {
+          return [...new Set(scheduleJson.tomorrow_queues_30m[q].filter(s => typeof s === "number" && s >= 0 && s < 48))].sort((a, b) => a - b);
+        }
+        if (scheduleJson.tomorrow_queues && Array.isArray(scheduleJson.tomorrow_queues[q])) {
+          return expandHoursToSlots(scheduleJson.tomorrow_queues[q]);
+        }
+        return [];
+      }
+      if (scheduleJson.queues_30m && Array.isArray(scheduleJson.queues_30m[q])) {
+        return [...new Set(scheduleJson.queues_30m[q].filter(s => typeof s === "number" && s >= 0 && s < 48))].sort((a, b) => a - b);
+      }
+      if (scheduleJson.queues && Array.isArray(scheduleJson.queues[q])) {
+        return expandHoursToSlots(scheduleJson.queues[q]);
+      }
+      return [];
+    }
+
+    function getMaybeSlotsFor(q, mode = "today") {
+      if (!scheduleJson) return [];
+      if (mode === "tomorrow") {
+        if (scheduleJson.tomorrow_maybe_queues_30m && Array.isArray(scheduleJson.tomorrow_maybe_queues_30m[q])) {
+          return scheduleJson.tomorrow_maybe_queues_30m[q].filter(s => typeof s === "number" && s >= 0 && s < 48);
+        }
+        if (scheduleJson.tomorrow_maybe_queues && Array.isArray(scheduleJson.tomorrow_maybe_queues[q])) {
+          return expandHoursToSlots(scheduleJson.tomorrow_maybe_queues[q]);
+        }
+        return [];
+      }
+      if (scheduleJson.maybe_queues_30m && Array.isArray(scheduleJson.maybe_queues_30m[q])) {
+        return scheduleJson.maybe_queues_30m[q].filter(s => typeof s === "number" && s >= 0 && s < 48);
+      }
+      if (scheduleJson.maybe_queues && Array.isArray(scheduleJson.maybe_queues[q])) {
+        return expandHoursToSlots(scheduleJson.maybe_queues[q]);
+      }
+      return [];
+    }
+
     function getQueueIntervalsSummaryText(q, mode = "today") {
       if (!scheduleJson) return "немає даних";
-      const list = mode === "tomorrow"
-        ? (scheduleJson.tomorrow_queues && scheduleJson.tomorrow_queues[q])
-        : (scheduleJson.queues && scheduleJson.queues[q]);
-      if (!Array.isArray(list) || list.length === 0) {
+      const slots = getRawSlotsFor(q, mode);
+      if (slots.length === 0) {
         const noOut = Array.isArray(scheduleJson.no_outage_queues) && scheduleJson.no_outage_queues.includes(q);
         return noOut ? "без відключень" : (mode === "tomorrow" ? "ще не опубліковано" : "відключень немає");
       }
-      const arr = new Array(24).fill(0);
-      list.forEach(h => { if (typeof h === "number" && h >= 0 && h < 24) arr[h] = 1; });
+      const arr = new Array(48).fill(0);
+      slots.forEach(s => { arr[s] = 1; });
       const ranges = [];
-      let s = null;
-      for (let h = 0; h <= 24; h++) {
-        if (h < 24 && arr[h] === 1 && s === null) s = h;
-        else if ((h === 24 || arr[h] !== 1) && s !== null) {
-          ranges.push(`${pad(s)}:00–${pad(h)}:00`);
-          s = null;
+      let st = null;
+      for (let s = 0; s <= 48; s++) {
+        if (s < 48 && arr[s] === 1 && st === null) st = s;
+        else if ((s === 48 || arr[s] !== 1) && st !== null) {
+          ranges.push(`${slotToTime(st)}–${slotToTime(s)}`);
+          st = null;
         }
       }
       return ranges.length ? ranges.join(", ") : "відключень немає";
@@ -1365,12 +1428,8 @@
 
     function getQueueSignature(q) {
       if (!scheduleJson) return "";
-      const todayArr = (scheduleJson.queues && Array.isArray(scheduleJson.queues[q]))
-        ? [...scheduleJson.queues[q]].sort((a, b) => a - b)
-        : [];
-      const tomArr = (scheduleJson.tomorrow_queues && Array.isArray(scheduleJson.tomorrow_queues[q]))
-        ? [...scheduleJson.tomorrow_queues[q]].sort((a, b) => a - b)
-        : [];
+      const todayArr = getRawSlotsFor(q, "today");
+      const tomArr = getRawSlotsFor(q, "tomorrow");
       return JSON.stringify({ t: todayArr, tm: tomArr });
     }
 
@@ -1521,12 +1580,7 @@
     document.getElementById("btnVoteOff").onclick = () => submitLiveVote("off");
 
     function hasTomorrowScheduleFor(q = currentQueue) {
-      return Boolean(
-        scheduleJson &&
-        scheduleJson.tomorrow_queues &&
-        Array.isArray(scheduleJson.tomorrow_queues[q]) &&
-        scheduleJson.tomorrow_queues[q].length > 0
-      );
+      return getRawSlotsFor(q, "tomorrow").length > 0;
     }
 
     function getScheduleUpdateHourToday() {
@@ -1543,29 +1597,26 @@
     }
 
     function buildTodayStatesFor(q = currentQueue) {
-      const arr = new Array(24).fill(0);
-      const rawOffList = (scheduleJson && scheduleJson.queues && scheduleJson.queues[q]) || [];
-      const offList = [...new Set(rawOffList.filter(h => typeof h === "number" && h >= 0 && h < 24))].sort((a, b) => a - b);
+      const arr = new Array(48).fill(0);
+      const offSlots = getRawSlotsFor(q, "today");
       const noOutageList = (scheduleJson && Array.isArray(scheduleJson.no_outage_queues))
         ? scheduleJson.no_outage_queues
         : [];
       const isNoOutageQueue = noOutageList.includes(q);
 
-      offList.forEach(h => {
-        if (typeof h === "number" && h >= 0 && h < 24) arr[h] = 1;
-      });
+      offSlots.forEach(s => { arr[s] = 1; });
 
-      const maybeList = (scheduleJson && scheduleJson.maybe_queues && scheduleJson.maybe_queues[q]) || [];
-      maybeList.forEach(h => {
-        if (typeof h === "number" && h >= 0 && h < 24 && arr[h] === 0) arr[h] = 2;
+      const maybeSlots = getMaybeSlotsFor(q, "today");
+      maybeSlots.forEach(s => {
+        if (arr[s] === 0) arr[s] = 2;
       });
 
       const updHour = getScheduleUpdateHourToday();
-      if (!isNoOutageQueue && typeof updHour === "number" && updHour >= 17 && offList.length > 0) {
-        const firstOffHour = Math.min(...offList);
-        const cutoff = Math.min(updHour, firstOffHour);
-        for (let h = 0; h < cutoff; h++) {
-          if (arr[h] === 0) arr[h] = 3;
+      if (!isNoOutageQueue && typeof updHour === "number" && updHour >= 17 && offSlots.length > 0) {
+        const firstOffSlot = Math.min(...offSlots);
+        const cutoff = Math.min(updHour * 2, firstOffSlot);
+        for (let s = 0; s < cutoff; s++) {
+          if (arr[s] === 0) arr[s] = 3;
         }
       }
 
@@ -1574,16 +1625,13 @@
 
     function buildDayStatesFor(q = currentQueue) {
       if (dayMode === "tomorrow") {
-        if (!hasTomorrowScheduleFor(q)) return new Array(24).fill(-1);
-        const arr = new Array(24).fill(0);
-        const rawTomList = scheduleJson.tomorrow_queues[q] || [];
-        const tomList = [...new Set(rawTomList.filter(h => typeof h === "number" && h >= 0 && h < 24))].sort((a, b) => a - b);
-        tomList.forEach(h => {
-          if (typeof h === "number" && h >= 0 && h < 24) arr[h] = 1;
-        });
-        const tomMaybeList = (scheduleJson.tomorrow_maybe_queues && scheduleJson.tomorrow_maybe_queues[q]) || [];
-        tomMaybeList.forEach(h => {
-          if (typeof h === "number" && h >= 0 && h < 24 && arr[h] === 0) arr[h] = 2;
+        if (!hasTomorrowScheduleFor(q)) return new Array(48).fill(-1);
+        const arr = new Array(48).fill(0);
+        const tomSlots = getRawSlotsFor(q, "tomorrow");
+        tomSlots.forEach(s => { arr[s] = 1; });
+        const tomMaybeSlots = getMaybeSlotsFor(q, "tomorrow");
+        tomMaybeSlots.forEach(s => {
+          if (arr[s] === 0) arr[s] = 2;
         });
         return arr;
       }
@@ -1596,35 +1644,59 @@
     function groupIntervals(states) {
       const res = [];
       let start = 0;
-      for (let h = 1; h <= 24; h++) {
-        if (h === 24 || states[h] !== states[start]) {
+      const total = states.length;
+      for (let s = 1; s <= total; s++) {
+        if (s === total || states[s] !== states[start]) {
           const prevState = start > 0 ? states[start - 1] : null;
-          res.push({ start, end: h, state: states[start], prevState, len: h - start });
-          start = h;
+          res.push({ start, end: s, state: states[start], prevState, len: s - start });
+          start = s;
         }
       }
       return res;
     }
 
-    function renderNextGuaranteedWindow(todayStates, curH) {
+    function halfClassForState(st) {
+      if (st === 1) return " off";
+      if (st === 2) return " maybe";
+      if (st === 3) return " nodata";
+      if (st === -1) return " empty-day";
+      return "";
+    }
+
+    function renderBarSlots(container, states) {
+      container.innerHTML = "";
+      for (let h = 0; h < 24; h++) {
+        const seg = document.createElement("div");
+        seg.className = "bar-seg";
+        const leftHalf = document.createElement("div");
+        leftHalf.className = "bar-half" + halfClassForState(states[h * 2]);
+        const rightHalf = document.createElement("div");
+        rightHalf.className = "bar-half" + halfClassForState(states[h * 2 + 1]);
+        seg.appendChild(leftHalf);
+        seg.appendChild(rightHalf);
+        container.appendChild(seg);
+      }
+    }
+
+    function renderNextGuaranteedWindow(todayStates, curSlot) {
       const el = document.getElementById("nextWindowText");
       const ivs = groupIntervals(todayStates);
-      const greenIvs = ivs.filter(iv => iv.state === 0 && iv.end > curH);
+      const greenIvs = ivs.filter(iv => iv.state === 0 && iv.end > curSlot);
       if (!greenIvs.length) {
         el.textContent = "до кінця доби не очікується";
         return;
       }
       const first = greenIvs[0];
-      if (curH >= first.start && curH < first.end) {
-        const remHrs = first.end - curH;
+      if (curSlot >= first.start && curSlot < first.end) {
+        const remSlots = first.end - curSlot;
         const nextGreen = greenIvs[1];
         if (nextGreen) {
-          el.textContent = `зараз до ${pad(first.end)}:00 (${remHrs} год), далі ${pad(nextGreen.start)}:00–${pad(nextGreen.end)}:00`;
+          el.textContent = `зараз до ${slotToTime(first.end)} (${formatDurationHours(remSlots)}), далі ${slotToTime(nextGreen.start)}–${slotToTime(nextGreen.end)}`;
         } else {
-          el.textContent = `зараз до ${pad(first.end)}:00 (ще ~${remHrs} год)`;
+          el.textContent = `зараз до ${slotToTime(first.end)} (ще ~${formatDurationHours(remSlots)})`;
         }
       } else {
-        el.textContent = `з ${pad(first.start)}:00 до ${pad(first.end)}:00 (${first.len} год)`;
+        el.textContent = `з ${slotToTime(first.start)} до ${slotToTime(first.end)} (${formatDurationHours(first.len)})`;
       }
     }
 
@@ -1632,29 +1704,18 @@
       if (!compareEnabled) return;
       const bar = document.getElementById("compareBar24");
       const sumEl = document.getElementById("compareSummaryText");
-      bar.innerHTML = "";
 
       if (dayMode === "tomorrow" && !hasTomorrowScheduleFor(compareQueue)) {
-        for (let h = 0; h < 24; h++) {
-          const seg = document.createElement("div");
-          seg.className = "bar-seg empty-day";
-          bar.appendChild(seg);
-        }
+        renderBarSlots(bar, new Array(48).fill(-1));
         sumEl.textContent = `Черга ${compareQueue}: графік на завтра ще не опубліковано`;
         return;
       }
 
       const cmpStates = buildDayStatesFor(compareQueue);
-      let offCnt = 0;
-      cmpStates.forEach(st => {
-        if (st === 1) offCnt++;
-        const seg = document.createElement("div");
-        const cls = st === 1 ? " off" : st === 2 ? " maybe" : st === 3 ? " nodata" : "";
-        seg.className = "bar-seg" + cls;
-        bar.appendChild(seg);
-      });
+      renderBarSlots(bar, cmpStates);
+      const offSlots = cmpStates.filter(st => st === 1).length;
       const ivSummary = getQueueIntervalsSummaryText(compareQueue, dayMode);
-      sumEl.textContent = `Черга ${compareQueue}: без світла ${offCnt} год (${ivSummary})`;
+      sumEl.textContent = `Черга ${compareQueue}: без світла ${formatDurationHours(offSlots)} (${ivSummary})`;
     }
 
     function sendBrowserNotification(title, body) {
@@ -1676,29 +1737,31 @@
 
       const now = new Date();
       const curH = now.getHours();
-      const nowTotalSec = curH * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      const curM = now.getMinutes();
+      const curSlot = curH * 2 + (curM >= 30 ? 1 : 0);
+      const nowTotalSec = curH * 3600 + curM * 60 + now.getSeconds();
       const states = buildTodayStates();
-      const curState = states[curH];
+      const curState = states[curSlot];
 
-      let nextChangeHour = null;
+      let nextChangeSlot = null;
       let nextState = curState;
-      for (let h = curH + 1; h < 24; h++) {
-        if (states[h] !== curState) {
-          nextChangeHour = h;
-          nextState = states[h];
+      for (let s = curSlot + 1; s < 48; s++) {
+        if (states[s] !== curState) {
+          nextChangeSlot = s;
+          nextState = states[s];
           break;
         }
       }
-      if (nextChangeHour === null) return;
+      if (nextChangeSlot === null) return;
 
-      const secLeft = nextChangeHour * 3600 - nowTotalSec;
+      const secLeft = nextChangeSlot * 1800 - nowTotalSec;
       if (secLeft > 0 && secLeft <= remMinutes * 60) {
-        const key = `${now.toISOString().slice(0, 10)}-${nextChangeHour}-${nextState}-${remMinutes}`;
+        const key = `${now.toISOString().slice(0, 10)}-${nextChangeSlot}-${nextState}-${remMinutes}`;
         if (notifiedEventKey === key) return;
         notifiedEventKey = key;
 
-        const targetStr = `${pad(nextChangeHour)}:00`;
-        const prevState = nextChangeHour > 0 ? states[nextChangeHour - 1] : curState;
+        const targetStr = slotToTime(nextChangeSlot);
+        const prevState = nextChangeSlot > 0 ? states[nextChangeSlot - 1] : curState;
         const actionText = nextState === 1
           ? `О ${targetStr} планове відключення світла (черга ${currentQueue}).`
           : nextState === 2
@@ -1711,7 +1774,7 @@
       }
     }
 
-    function renderIntervalsList(states, curH, isTomorrowUnpublished) {
+    function renderIntervalsList(states, curSlot, isTomorrowUnpublished) {
       const listEl = document.getElementById("intervalsList");
       if (isTomorrowUnpublished) {
         const sig = "tomorrow-unpublished";
@@ -1722,13 +1785,13 @@
       }
 
       const ivs = groupIntervals(states);
-      const sig = `${currentQueue}|${dayMode}|${curH}|` + ivs.map(i => `${i.start}-${i.end}:${i.state}:${i.prevState}`).join(",");
+      const sig = `${currentQueue}|${dayMode}|${curSlot}|` + ivs.map(i => `${i.start}-${i.end}:${i.state}:${i.prevState}`).join(",");
       if (sig === lastIntervalsSig) return;
       lastIntervalsSig = sig;
 
       const frag = document.createDocumentFragment();
       ivs.forEach(iv => {
-        const isNow = dayMode === "today" && curH >= iv.start && curH < iv.end;
+        const isNow = dayMode === "today" && curSlot >= iv.start && curSlot < iv.end;
         const row = document.createElement("div");
         row.className = "iv-row" + (isNow ? " active-now" : "");
 
@@ -1756,11 +1819,11 @@
           <div class="iv-left">
             <span class="iv-dot" style="background:${dotColor}"></span>
             <div>
-              <div class="iv-time">${pad(iv.start)}:00 - ${pad(iv.end)}:00${nowTag}</div>
+              <div class="iv-time">${slotToTime(iv.start)} - ${slotToTime(iv.end)}${nowTag}</div>
               <div class="iv-sub">${label}</div>
             </div>
           </div>
-          <span class="iv-badge ${badgeCls}">${iv.len} год</span>
+          <span class="iv-badge ${badgeCls}">${formatDurationHours(iv.len)}</span>
         `;
         frag.appendChild(row);
       });
@@ -1772,19 +1835,18 @@
     document.getElementById("copyScheduleBtn").onclick = async () => {
       const btn = document.getElementById("copyScheduleBtn");
       const freshInfo = getScheduleFreshnessInfo();
-      const todayOffHrs = buildTodayStatesFor(currentQueue).filter(s => s === 1).length;
+      const todayOffSlots = buildTodayStatesFor(currentQueue).filter(s => s === 1).length;
       const todaySummary = getQueueIntervalsSummaryText(currentQueue, "today");
 
       const lines = [
         `⚡ ДТЕК Одеса • Черга ${currentQueue}`,
-        `📅 Сьогодні (${todayOffHrs} год без світла): ${todaySummary}`
+        `📅 Сьогодні (${formatDurationHours(todayOffSlots)} без світла): ${todaySummary}`
       ];
 
       if (hasTomorrowScheduleFor(currentQueue)) {
-        const rawTom = (scheduleJson.tomorrow_queues && scheduleJson.tomorrow_queues[currentQueue]) || [];
-        const tomCnt = new Set(rawTom.filter(h => typeof h === "number" && h >= 0 && h < 24)).size;
+        const tomSlots = getRawSlotsFor(currentQueue, "tomorrow").length;
         const tomSummary = getQueueIntervalsSummaryText(currentQueue, "tomorrow");
-        lines.push(`📆 Завтра (${tomCnt} год без світла): ${tomSummary}`);
+        lines.push(`📆 Завтра (${formatDurationHours(tomSlots)} без світла): ${tomSummary}`);
       } else {
         lines.push(`📆 Завтра: графік ще не опубліковано`);
       }
@@ -1847,49 +1909,39 @@
 
         const states = buildDayStates();
         const curH = now.getHours();
+        const curM = now.getMinutes();
+        const curSlot = curH * 2 + (curM >= 30 ? 1 : 0);
         const isTomorrowUnpublished = dayMode === "tomorrow" && !hasTomorrowScheduleFor(currentQueue);
 
         const bar = document.getElementById("bar24");
         const needle = document.getElementById("nowNeedle");
-        bar.innerHTML = "";
 
         if (isTomorrowUnpublished) {
           needle.style.display = "none";
-          for (let h = 0; h < 24; h++) {
-            const seg = document.createElement("div");
-            seg.className = "bar-seg empty-day";
-            bar.appendChild(seg);
-          }
+          renderBarSlots(bar, new Array(48).fill(-1));
           document.getElementById("summaryText").innerHTML =
             `<strong style="color:var(--muted)">Графік на завтра ще не опубліковано (зазвичай ввечері)</strong>`;
         } else {
           if (dayMode === "today") {
             needle.style.display = "block";
-            const pct = ((curH + now.getMinutes() / 60) / 24) * 100;
+            const pct = ((curH + curM / 60) / 24) * 100;
             needle.style.left = pct + "%";
           } else {
             needle.style.display = "none";
           }
-          let offCount = 0;
-          let maybeCount = 0;
-          states.forEach(st => {
-            if (st === 1) offCount++;
-            if (st === 2) maybeCount++;
-            const seg = document.createElement("div");
-            const cls = st === 1 ? " off" : st === 2 ? " maybe" : st === 3 ? " nodata" : "";
-            seg.className = "bar-seg" + cls;
-            bar.appendChild(seg);
-          });
-          const greySuffix = maybeCount > 0 ? ` (+${maybeCount} год сіра зона)` : "";
+          renderBarSlots(bar, states);
+          const offSlots = states.filter(st => st === 1).length;
+          const maybeSlots = states.filter(st => st === 2).length;
+          const greySuffix = maybeSlots > 0 ? ` (+${formatDurationHours(maybeSlots)} сіра зона)` : "";
           document.getElementById("summaryText").innerHTML =
-            `<strong>${offCount} год${greySuffix}</strong>`;
+            `<strong>${formatDurationHours(offSlots)}${greySuffix}</strong>`;
         }
 
         renderCompareBar();
 
         const todayStates = buildTodayStates();
-        const curState = todayStates[curH];
-        const prevCurState = curH > 0 ? todayStates[curH - 1] : null;
+        const curState = todayStates[curSlot];
+        const prevCurState = curSlot > 0 ? todayStates[curSlot - 1] : null;
         const yellowCurLabel = getYellowLabel(prevCurState);
 
         const hero = document.getElementById("heroCard");
@@ -1908,11 +1960,11 @@
 
         let targetSec = null;
         let targetHourLabel = "--:--";
-        const nowTotalSec = curH * 3600 + now.getMinutes() * 60 + now.getSeconds();
-        for (let h = curH + 1; h < 24; h++) {
-          if (todayStates[h] !== curState) {
-            targetSec = h * 3600 - nowTotalSec;
-            targetHourLabel = `о ${pad(h)}:00`;
+        const nowTotalSec = curH * 3600 + curM * 60 + now.getSeconds();
+        for (let s = curSlot + 1; s < 48; s++) {
+          if (todayStates[s] !== curState) {
+            targetSec = s * 1800 - nowTotalSec;
+            targetHourLabel = `о ${slotToTime(s)}`;
             break;
           }
         }
@@ -1934,8 +1986,8 @@
           countdownEl.textContent = "Наразі відключень не заплановано";
         }
 
-        renderNextGuaranteedWindow(todayStates, curH);
-        renderIntervalsList(states, curH, isTomorrowUnpublished);
+        renderNextGuaranteedWindow(todayStates, curSlot);
+        renderIntervalsList(states, curSlot, isTomorrowUnpublished);
       } catch (e) {
         document.getElementById("clockSub").textContent = "Помилка відображення";
       }
