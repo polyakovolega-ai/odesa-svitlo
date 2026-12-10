@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-10 07:50:45",
-  "updated_hour": 7,
+  "updated_at": "2026-12-10 08:01:17",
+  "updated_hour": 8,
   "region": "Odesa",
   "status": "consensus_5_of_6_sources",
   "emergency": {
@@ -18,8 +18,8 @@
   ],
   "sources": {
     "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_Sila_GO": "ok (queues_found: 12, no_outage: 0, weight: 3)",
+    "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa_live": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
