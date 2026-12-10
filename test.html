@@ -52,7 +52,7 @@
     }
     [hidden] { display: none !important; }
     .app {
-      width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px;
+      width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 20px;
       transition: max-width 0.2s ease;
     }
 
@@ -62,7 +62,7 @@
       .grid-wide {
         display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 16px; align-items: start;
       }
-      .col-stack { display: flex; flex-direction: column; gap: 14px; }
+      .col-stack { display: flex; flex-direction: column; gap: 20px; }
     }
 
     body.compact .app { max-width: 410px; gap: 10px; }
@@ -231,7 +231,7 @@
     .tag-sub { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
 
     .ring-wrap {
-      position: relative; width: 214px; height: 214px;
+      position: relative; width: 224px; height: 224px;
       display: flex; align-items: center; justify-content: center;
       margin: 4px 0 14px;
     }
@@ -240,12 +240,12 @@
       transform: rotate(-90deg);
     }
     .ring-track {
-      fill: none; stroke: var(--ring-track); stroke-width: 11;
+      fill: none; stroke: var(--ring-track); stroke-width: 10;
     }
     .ring-progress {
-      fill: none; stroke: var(--red); stroke-width: 11; stroke-linecap: round;
-      stroke-dasharray: 565.48;
-      stroke-dashoffset: 140;
+      fill: none; stroke: var(--red); stroke-width: 10; stroke-linecap: round;
+      stroke-dasharray: 615.75;
+      stroke-dashoffset: 150;
       filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.55));
       transition: stroke-dashoffset 0.7s ease, stroke 0.3s ease, filter 0.3s ease;
     }
@@ -259,12 +259,12 @@
     }
 
     .ring-center {
-      position: relative; z-index: 2; text-align: center; padding: 0 18px;
+      position: relative; z-index: 2; text-align: center; padding: 0 22px; max-width: 180px;
       display: flex; flex-direction: column; align-items: center;
     }
     .timer-val {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 2.05rem; font-weight: 800; letter-spacing: 0.04em; line-height: 1.05;
+      font-size: 1.72rem; font-weight: 800; letter-spacing: 0.02em; line-height: 1.08;
     }
     .timer-val.is-text {
       font-family: inherit; font-size: 1.02rem; font-weight: 800;
@@ -703,9 +703,9 @@
           </div>
 
           <div class="ring-wrap">
-            <svg class="ring-svg" viewBox="0 0 210 210">
-              <circle class="ring-track" cx="105" cy="105" r="90"></circle>
-              <circle class="ring-progress" id="ringProgressCircle" cx="105" cy="105" r="90"></circle>
+            <svg class="ring-svg" viewBox="0 0 220 220">
+              <circle class="ring-track" cx="110" cy="110" r="98"></circle>
+              <circle class="ring-progress" id="ringProgressCircle" cx="110" cy="110" r="98"></circle>
             </svg>
             <div class="ring-center">
               <div class="timer-val is-text" id="countdown">Наразі відключень не заплановано</div>
@@ -1097,7 +1097,9 @@
         favorites = [currentQueue, ...favorites.filter(q => q !== currentQueue)].slice(0, 4);
       }
       saveFavorites();
-  
+      renderFavoritesBar();
+    };
+
     const scrollToSettingsBtn = document.getElementById("scrollToSettingsBtn");
     if (scrollToSettingsBtn) {
       scrollToSettingsBtn.onclick = () => {
@@ -1109,9 +1111,6 @@
     if (quickCompactBtn) {
       quickCompactBtn.onclick = () => applyCompactMode(true);
     }
-
-    renderFavoritesBar();
-    };
 
     liveSpoilerBtn.onclick = () => {
       const isOpen = liveSpoilerBtn.getAttribute("aria-expanded") === "true";
@@ -2235,7 +2234,7 @@
 
         const ringEl = document.getElementById("ringProgressCircle");
         if (ringEl) {
-          const CIRC = 2 * Math.PI * 90;
+          const CIRC = 2 * Math.PI * 98;
           let frac = 0;
           if (targetSec !== null && targetSec > 0) {
             let ivStartSlot = 0;
