@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-10 21:41:08",
+  "updated_at": "2026-12-10 21:50:52",
   "updated_hour": 21,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -14,29 +14,28 @@
     "alerts_energy_queues"
   ],
   "warnings": [
+    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
-    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
     "alerts_energy: пропущен (RemoteDisconnected)",
-    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны"
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны"
   ],
   "sources": {
+    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa_live": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)",
-    "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)"
+    "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)"
   },
   "samples": {
-    "tg_Sila_GO": "Бере курс Светлое, Красносёлка. Сила Громади ❤️ Підписатись",
     "tg_xydessa": "В Измаиле Одесской области шумахер чуть не отправил на тот свет пешехода 🎳 \n +1 фобия в копилочку \n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость"
   },
   "queues_30m": {
