@@ -293,6 +293,17 @@
       border: none; background: transparent; color: var(--muted); padding: 5px 10px;
       border-radius: 9px; font-size: 0.76rem; font-weight: 700; cursor: pointer;
     }
+        .seg-btn.has-data:not(.active) {
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.14);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.32);
+    }
+    body.light .seg-btn.has-data:not(.active) {
+      color: #b45309;
+      background: rgba(245, 158, 11, 0.16);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
+    }
     .seg-btn.active { background: #334155; color: #fff; }
     body.light .seg-btn.active { background: #0f172a; color: #fff; }
 
@@ -1599,10 +1610,6 @@
     function buildTodayStatesFor(q = currentQueue) {
       const arr = new Array(48).fill(0);
       const offSlots = getRawSlotsFor(q, "today");
-      const noOutageList = (scheduleJson && Array.isArray(scheduleJson.no_outage_queues))
-        ? scheduleJson.no_outage_queues
-        : [];
-      const isNoOutageQueue = noOutageList.includes(q);
 
       offSlots.forEach(s => { arr[s] = 1; });
 
@@ -1610,15 +1617,6 @@
       maybeSlots.forEach(s => {
         if (arr[s] === 0) arr[s] = 2;
       });
-
-      const updHour = getScheduleUpdateHourToday();
-      if (!isNoOutageQueue && typeof updHour === "number" && updHour >= 17 && offSlots.length > 0) {
-        const firstOffSlot = Math.min(...offSlots);
-        const cutoff = Math.min(updHour * 2, firstOffSlot);
-        for (let s = 0; s < cutoff; s++) {
-          if (arr[s] === 0) arr[s] = 3;
-        }
-      }
 
       return arr;
     }
@@ -1958,9 +1956,16 @@
         document.getElementById("heroDesc").textContent =
           (isOff ? "Планове відключення" : (curState === 3 ? "До вечірнього оновлення" : "Стабільно")) + " • Черга " + currentQueue;
 
+        const btnTomEl = document.getElementById("btnTomorrow");
+        if (btnTomEl) {
+          btnTomEl.classList.toggle("has-data", hasTomorrowScheduleFor(currentQueue));
+        }
+
         let targetSec = null;
-        let targetHourLabel = "--:--";
+        let targetHourLabel = "";
+        let continuesTomorrow = false;
         const nowTotalSec = curH * 3600 + curM * 60 + now.getSeconds();
+
         for (let s = curSlot + 1; s < 48; s++) {
           if (todayStates[s] !== curState) {
             targetSec = s * 1800 - nowTotalSec;
@@ -1969,20 +1974,56 @@
           }
         }
 
+        if (targetSec === null) {
+          const endOfDaySec = 48 * 1800 - nowTotalSec;
+          if (curState === 1) {
+            if (hasTomorrowScheduleFor(currentQueue)) {
+              const tomOff = new Set(getRawSlotsFor(currentQueue, "tomorrow"));
+              let extraSlots = 0;
+              while (extraSlots < 48 && tomOff.has(extraSlots)) {
+                extraSlots++;
+              }
+              if (extraSlots > 0) {
+                continuesTomorrow = true;
+                targetSec = endOfDaySec + extraSlots * 1800;
+                targetHourLabel = `завтра о ${slotToTime(extraSlots)}`;
+              } else {
+                targetSec = endOfDaySec;
+                targetHourLabel = "до 24:00";
+              }
+            } else {
+              targetSec = endOfDaySec;
+              targetHourLabel = "до 24:00";
+            }
+          }
+        }
+
         const countdownEl = document.getElementById("countdown");
+        const timerLabelEl = document.getElementById("timerLabel");
+        const targetHourEl = document.getElementById("targetHourText");
+
         if (targetSec !== null && targetSec > 0) {
-          document.getElementById("timerLabel").textContent =
-            curState === 2 ? `До завершення («${yellowCurLabel.toLowerCase()}»):` : "До зміни статусу залишилось:";
-          document.getElementById("targetHourText").textContent = targetHourLabel;
+          if (curState === 1 && targetHourLabel === "до 24:00") {
+            timerLabelEl.textContent = "До кінця доби без світла:";
+          } else if (curState === 1 && continuesTomorrow) {
+            timerLabelEl.textContent = "Відключення триває до:";
+          } else if (curState === 2) {
+            timerLabelEl.textContent = `До завершення («${yellowCurLabel.toLowerCase()}»):`;
+          } else {
+            timerLabelEl.textContent = "До зміни статусу залишилось:";
+          }
+          targetHourEl.textContent = targetHourLabel;
           const hh = Math.floor(targetSec / 3600);
           const mm = Math.floor((targetSec % 3600) / 60);
           const ss = targetSec % 60;
           countdownEl.classList.remove("is-text");
+          countdownEl.style.color = curState === 1 ? "var(--red)" : "";
           countdownEl.textContent = `${pad(hh)}:${pad(mm)}:${pad(ss)}`;
         } else {
-          document.getElementById("timerLabel").textContent = "До кінця доби без змін";
-          document.getElementById("targetHourText").textContent = "";
+          timerLabelEl.textContent = "До кінця доби без змін";
+          targetHourEl.textContent = "";
           countdownEl.classList.add("is-text");
+          countdownEl.style.color = "";
           countdownEl.textContent = "Наразі відключень не заплановано";
         }
 
