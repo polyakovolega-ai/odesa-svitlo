@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-10 18:01:54",
+  "updated_at": "2026-12-10 18:11:04",
   "updated_hour": 18,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -16,19 +16,20 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
+    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
     "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
-    "tg_Sila_GO": "ok (queues_found: 12, no_outage: 1, weight: 3)",
-    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
+    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_Sila_GO": "ok (queues_found: 12, no_outage: 1, weight: 3)",
     "tg_xydessa_live": "ok (notices: 1)",
+    "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
+    "tg_xydessa": "В Измаиле Одесской области шумахер чуть не отправил на тот свет пешехода 🎳 \n +1 фобия в копилочку \n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость",
     "tg_Sila_GO": "💡 Одеса та область · 🕒 17:56\nОновлено графіки відключень на сьогодні, 10.12\nЧерги з відключеннями: 1.1, 2.1, 2.2, 3.1, 3.2, 4.1, 4.2, 5.1, 5.2, 6.1, 6.2\nЗміни для черг: 1.1, 1.2, 3.1, 3.2, 4.1\n1.1: 21:30–24:00 (2,5 год)\n1.2: без відключень\n2.1: 16:00–18:30, 21:30–24:00 (5 год)\n2.2: 21:30–24:00 (2,5 год)\n3.1: 14:30–20:00 (5,5 год)\n3.2: 14:30–18:30 (4 год)\n4.1: 14:30–18:30 (4 год)\n4.2: 14:30–18:30 (4 год)\n5.1: 18:00–22:30 (4,5 год)\n5.2: 18:00–22:00 (4 год)\n6.1: 18:00–22:00 (4 год)\n6.2: 18:00–22:00"
   },
   "queues_30m": {
