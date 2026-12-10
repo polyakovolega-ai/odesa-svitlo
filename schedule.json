@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-10 21:11:17",
+  "updated_at": "2026-12-10 21:21:18",
   "updated_hour": 21,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_5_of_6_sources",
+  "status": "consensus_9_of_10_sources",
   "emergency": {
     "active": false,
     "text": "",
@@ -14,20 +14,28 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
-    "alerts_energy: пропущен (RemoteDisconnected)"
+    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
+    "alerts_energy: пропущен (RemoteDisconnected)",
+    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны"
   ],
   "sources": {
-    "tg_Sila_GO": "ok (queues_found: 8, no_outage: 0, weight: 3)",
-    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa_live": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "alerts_energy_queues": "skip (RemoteDisconnected)"
+    "alerts_energy_queues": "skip (RemoteDisconnected)",
+    "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)"
   },
   "samples": {
-    "tg_Sila_GO": "💡 Одеса та область · 🕒 19:48\nОновлено графіки відключень на сьогодні, 10.12\nЧерги з відключеннями: 1.1, 2.1, 2.2, 3.1, 5.1, 5.2, 6.1, 6.2\nЗміни для черг: 3.1, 5.1, 6.1, 6.2\n1.1: 21:30–24:00 (2,5 год)\n2.1: 21:30–24:00 (2,5 год)\n2.2: 21:30–24:00 (2,5 год)\n3.1: 14:30–22:00 (7,5 год)\n5.1: 18:00–22:00 (4 год)\n5.2: 18:00–22:00 (4 год)\n6.1: 18:00–22:30 (4,5 год)\n6.2: 18:00–22:30 (4,5 год)\n Сила Громади ❤️ Підписатись",
     "tg_xydessa": "В Измаиле Одесской области шумахер чуть не отправил на тот свет пешехода 🎳 \n +1 фобия в копилочку \n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость"
   },
   "queues_30m": {
@@ -259,13 +267,6 @@
       "title": "В Одесі низка вулиць залишилася без водопостачання",
       "text": "В Одесі низка вулиць залишилася без водопостачання\nДо 12:00:\n▪️ вул. Праведників світу;\n▪️ вул. Архітектора Нештурхи;\n▪️ вул. Балківська;\n▪️ Севастопольський провулок;\n▪️ вул. Стельмаха (частково).\nДо 17:00:\n▪️ вул. Володимира Рутківського;\n▪️ бульвар Гетьмана Сагайдачного;\n▪️ вул. Леонтовича;\n▪️ Обсерваторний провулок.\nПричина відключень – ремонтні роботи.",
       "time": "11:14",
-      "source": "svet_odessaa"
-    },
-    {
-      "category": "power",
-      "title": "До 9 годин без світла залишатиметься частина Одеси два дні поспіль",
-      "text": "До 9 годин без світла залишатиметься частина Одеси два дні поспіль\n9 та 10 грудня з 08:00 до 17:00 у частині Приморського району вимикатимуть електроенергію через планові ремонти.\nВ Одеському районі також можливі короткочасні відключення тривалістю до години.\nЧерез повітряні тривоги терміни відключень можуть продовжити.",
-      "time": "09:05",
       "source": "svet_odessaa"
     }
   ]
