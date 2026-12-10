@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-10 22:51:04",
-  "updated_hour": 22,
+  "updated_at": "2026-12-10 23:01:34",
+  "updated_hour": 23,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_9_of_10_sources",
@@ -18,8 +18,8 @@
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
     "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
     "alerts_energy: пропущен (RemoteDisconnected)",
-    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны"
   ],
@@ -27,11 +27,11 @@
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_xydessa_live": "ok (notices: 1)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "tg_xydessa_live": "ok (notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)",
-    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)"
   },
@@ -255,6 +255,27 @@
     "6.2": []
   },
   "notices": [
+    {
+      "category": "power",
+      "title": "ДТЕК: Завтра з 8:00 до 18:00 у частині Хаджибейського району не буде електрики через проведення ремонтних робіт",
+      "text": "ДТЕК: Завтра з 8:00 до 18:00 у частині Хаджибейського району не буде електрики через проведення ремонтних робіт",
+      "time": "22:56",
+      "source": "svet_odessaa"
+    },
+    {
+      "category": "power",
+      "title": "ДТЭК Одесские электросети: 11 декабря с 08:00 до 18:00 для проведения плановых ремонтов в части Хаджибейского...",
+      "text": "ДТЭК Одесские электросети:\n11 декабря с 08:00 до 18:00 для проведения плановых ремонтов в части Хаджибейского района Одессы будет отсутствовать свет.\nСроки могут быть продлены из-за тревоги.\nСмотреть график",
+      "time": "22:55",
+      "source": "svet_odesaa"
+    },
+    {
+      "category": "power",
+      "title": "11 декабря с 08:00 до 18:00 для проведения плановых ремонтов в части Хаджибейского района Одессы будет...",
+      "text": "11 декабря с 08:00 до 18:00 для проведения плановых ремонтов в части Хаджибейского района Одессы будет отсутствовать свет",
+      "time": "22:54",
+      "source": "XYDESSA LIVE"
+    },
     {
       "category": "water",
       "title": "Орієнтовно до 14:00 без води лишаються ж/м Ліски та Крижанівка.",
