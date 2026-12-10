@@ -1,1 +1,41 @@
+name: Test Parser (Manual)
 
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  run-test-parser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Tesseract OCR (Ukrainian & Russian)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ukr tesseract-ocr-rus
+
+      - name: Run test parser
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python parser_test.py
+
+      - name: Commit updated schedule_test.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add schedule_test.json
+          if git diff --staged --quiet; then
+            echo "No changes in schedule_test.json"
+          else
+            git commit -m "chore: update schedule_test.json via manual test workflow"
+            git push
+          fi
