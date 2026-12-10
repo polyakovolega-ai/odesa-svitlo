@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-10 16:13:28",
+  "updated_at": "2026-12-10 16:20:57",
   "updated_hour": 16,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_5_of_6_sources",
+  "status": "consensus_9_of_10_sources",
   "emergency": {
     "active": false,
     "text": "",
@@ -15,19 +15,26 @@
   ],
   "warnings": [
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
-    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны"
+    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны"
   ],
   "sources": {
-    "tg_Sila_GO": "ok (queues_found: 12, no_outage: 0, weight: 3)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
+    "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa_live": "ok (notices: 0)",
-    "alerts_energy_queues": "skip (tomorrow_only_after_17)"
+    "tg_infoxvodokanal": "ok (notices: 0)",
+    "alerts_energy_queues": "skip (tomorrow_only_after_17)",
+    "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)"
   },
-  "samples": {
-    "tg_Sila_GO": "💡 Одеса та область · 🕒 15:40\nОновлено графіки відключень на сьогодні, 10.12\nЧерги з відключеннями: усі 12\nЗміни для черг: 1.2, 2.1, 3.1, 4.1\n1.1: 11:00–18:30, 21:30–24:00 (10 год)\n1.2: 16:00–18:30 (2,5 год)\n2.1: 16:00–18:30, 21:30–24:00 (5 год)\n2.2: 21:30–24:00 (2,5 год)\n3.1: 14:30–19:30 (5 год)\n3.2: 14:30–20:30 (6 год)\n4.1: 14:30–19:30 (5 год)\n4.2: 14:30–18:30 (4 год)\n5.1: 18:00–22:30 (4,5 год)\n5.2: 18:00–22:00 (4 год)\n6.1: 18:00–22:00 (4 год)\n6.2: 18:00–22:00 (4 год)\n Сила Громади ❤️ Підписати"
-  },
+  "samples": {},
   "queues_30m": {
     "1.1": [
       22,
