@@ -116,6 +116,11 @@ WATER_NOTICE_RE = re.compile(
     re.I,
 )
 
+WATER_ACTION_OR_ADDR_RE = re.compile(
+    r"(?:відключ\w*|отключ\w*|включ\w*|без\s+вод\w*|подач\w*\s+вод\w*|віднов\w*|водопостач\w*|водоснабж\w*|водопровод\w*|ремонт\w*|аварі\w*|авари\w*|з'?явил\w*\s+вод\w*|появил\w*\s+вод\w*|дали\s+вод\w*|вул\.?|ул\.?|пров\.?|пер\.?|ж/м|район\w*)",
+    re.I,
+)
+
 GAS_NOTICE_RE = re.compile(
     r"(?:одесагаз|одессагаз|газопостачан\w*|газоснабжен\w*|газопровод\w*|газорозподіл\w*|газораспределен\w*|відключ\w*\s+газ\w*|отключ\w*\s+газ\w*|без\s+газ\w*|подач\w*\s+газ\w*)",
     re.I,
@@ -123,6 +128,21 @@ GAS_NOTICE_RE = re.compile(
 
 PROMO_LINE_RE = re.compile(
     r"(?:підписатис\w*|подписаться|присоединиться|дивитись\s+графіки|смотреть\s+графики|t\.me/|https?://|@[\w_]{4,}|надіслати\s+новину|прислать\s+новость|реклама|зарядн\w*\s+станц\w*|зарядн\w*\s+станци\w*|переплачуват\w*|переплачиват\w*|промокод|знижк\w*|скидк\w*)",
+    re.I,
+)
+
+CHANNEL_SIGNATURE_LINE_RE = re.compile(
+    r"(?:^\s*⚓?\s*(?:ху[её]вая\s+одесса|xydessa)\b.*$)",
+    re.I,
+)
+
+PROFANITY_RE = re.compile(
+    r"(?:\b(?:на\s*ху[йяеёию]\w*|по\s*ху[йяеёию]\w*|ху[йяеёю][а-яіїєґ]*|о?ху[её]л\w*|о?пидор\w*|пидар\w*|підар\w*|пизд\w*|пізд\w*|бля[дт]\w*|блях\w*|ебан\w*|ёбан\w*|ебат\w*|ёбат\w*|ебл\w*|заеб\w*|заёб\w*|поеб\w*|уеб\w*|уёб\w*|вы[её]б\w*|разъ?[её]б\w*|сук[аи]\b|мудак\w*|гандон\w*|долбо[её]б\w*|шлюх\w*|мраз\w*))",
+    re.I,
+)
+
+OFFTOPIC_NOTICE_RE = re.compile(
+    r"(?:відеозвернен\w*|видеообращен\w*|метк\w*\s+должник\w*|наліпк\w*\s+боржник\w*|наклейк\w*\s+должник\w*|записал[аи]?\s+видео|поскандал\w*|бійк\w*|драк\w*)",
     re.I,
 )
 
@@ -187,6 +207,21 @@ def get_kyiv_now():
   return datetime.now(timezone(timedelta(hours=2)))
 
 
+def slots_to_hours(slots):
+  """Преобразует 30-минутные слоты (0..47) в часовые (0..23) для обратной совместимости."""
+  return sorted({s // 2 for s in slots if isinstance(s, int) and 0 <= s < 48})
+
+
+def hours_to_slots(hours):
+  """Преобразует часовые слоты (0..23) в 30-минутные (0..47)."""
+  res = set()
+  for h in hours or []:
+    if isinstance(h, int) and 0 <= h < 24:
+      res.add(h * 2)
+      res.add(h * 2 + 1)
+  return sorted(res)
+
+
 def is_post_for_today(text, now_dt, post_dt=None):
   if post_dt is not None:
     age_hours = (now_dt - post_dt).total_seconds() / 3600.0
@@ -232,7 +267,7 @@ def is_post_for_today(text, now_dt, post_dt=None):
 def extract_tomorrow_queues_from_entries(entries, now_dt):
   tomorrow_dt = now_dt.date() + timedelta(days=1)
   tom_d, tom_m = tomorrow_dt.day, tomorrow_dt.month
-  tom_hours = defaultdict(set)
+  tom_slots = defaultdict(set)
 
   for e in entries[-15:]:
     post_dt = e.get("dt")
@@ -259,12 +294,12 @@ def extract_tomorrow_queues_from_entries(entries, now_dt):
     if not (has_tom_word or has_tom_date):
       continue
 
-    hrs_map, _ = extract_intervals_and_no_outage(norm_txt)
-    for q, hrs in hrs_map.items():
-      if hrs:
-        tom_hours[q].update(hrs)
+    slots_map, _ = extract_intervals_and_no_outage(norm_txt)
+    for q, sls in slots_map.items():
+      if sls:
+        tom_slots[q].update(sls)
 
-  return {q: sorted(tom_hours[q]) for q in ALL_QUEUES if tom_hours.get(q)}
+  return {q: sorted(tom_slots[q]) for q in ALL_QUEUES if tom_slots.get(q)}
 
 
 def is_notice_text_outdated(text, now_dt):
@@ -316,12 +351,17 @@ def is_notice_text_outdated(text, now_dt):
 
 
 def clean_notice_text(raw_text):
+  """Очищает текст оповещения: убирает рекламу, подписи каналов (до фильтра мата) и лишние хэштеги."""
   if not raw_text:
     return ""
   kept_lines = []
   for line in raw_text.splitlines():
     s = line.strip()
-    if not s or PROMO_LINE_RE.search(normalize_hashtags_for_matching(s)):
+    if not s:
+      continue
+    if CHANNEL_SIGNATURE_LINE_RE.search(s):
+      continue
+    if PROMO_LINE_RE.search(normalize_hashtags_for_matching(s)):
       continue
     s = NOISE_HASHTAGS_RE.sub(" ", s)
     s = re.sub(r"^[➡️👉🔹🔸⚡💧🔥💡📢❗⚠️•\-–—]+\s*", "", s).strip()
@@ -332,10 +372,15 @@ def clean_notice_text(raw_text):
 
 
 def classify_notice(text, default_category=None):
+  """Изолированный классификатор городских оповещений с фильтром мата и бытового мусора."""
   if not text or len(text) < 20:
     return None
   norm_txt = normalize_hashtags_for_matching(text)
   if PROMO_LINE_RE.search(norm_txt):
+    return None
+  if PROFANITY_RE.search(norm_txt):
+    return None
+  if OFFTOPIC_NOTICE_RE.search(norm_txt):
     return None
 
   if default_category == "water":
@@ -353,7 +398,9 @@ def classify_notice(text, default_category=None):
       REPAIR_WORK_RE.search(norm_txt)
       and re.search(r"(?:вод|водічк|водичк|водоканал|водопостач|водоснабж|водопровод)", norm_txt, re.I)
   ):
-    return "water"
+    if WATER_ACTION_OR_ADDR_RE.search(norm_txt):
+      return "water"
+    return None
 
   if GAS_NOTICE_RE.search(norm_txt) or (
       REPAIR_WORK_RE.search(norm_txt)
@@ -495,8 +542,8 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
         "Ты парсер графиков отключений света для Одессы (ДТЕК). "
         f"Текущая дата: {now_dt.strftime('%Y-%m-%d')}. "
         "Определи для очередей 1.1, 1.2, 2.1, 2.2, 3.1, 3.2, 4.1, 4.2, 5.1, 5.2, 6.1, 6.2 "
-        "часы гарантированного отключения света (целые числа 0..23). "
-        'Отвечай СТРОГО JSON вида: {"queues": {"1.1": [6, 7]}, "no_outage": ["3.1"]}'
+        "точные интервалы гарантированного отключения света в формате HH:MM-HH:MM (с точностью до 30 минут, например 17:30-21:30). "
+        'Отвечай СТРОГО JSON вида: {"queues": {"1.1": ["06:00-09:30", "17:30-21:00"]}, "no_outage": ["3.1"]}'
     )
     if post_text:
       prompt += f"\nТекст поста: {post_text[:400]}"
@@ -519,21 +566,27 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
     parsed = json.loads(cleaned)
     if not isinstance(parsed, dict):
       return None, None
-    found_hours = defaultdict(set)
+    found_slots = defaultdict(set)
     explicit_no_outage = defaultdict(int)
     q_map = parsed.get("queues")
     if isinstance(q_map, dict):
-      for q, hrs in q_map.items():
-        if q in ALL_QUEUES and isinstance(hrs, list):
-          for h in hrs:
-            if isinstance(h, int) and 0 <= h < 24:
-              found_hours[q].add(h)
+      for q, items in q_map.items():
+        if q in ALL_QUEUES and isinstance(items, list):
+          for item in items:
+            if isinstance(item, str):
+              for tm in TIME_RANGE_RE.finditer(item):
+                sh, sm, eh, em = map(int, tm.groups())
+                for s in time_range_to_slots(sh, sm, eh, em):
+                  found_slots[q].add(s)
+            elif isinstance(item, int) and 0 <= item < 24:
+              found_slots[q].add(item * 2)
+              found_slots[q].add(item * 2 + 1)
     no_out = parsed.get("no_outage")
     if isinstance(no_out, list):
       for q in no_out:
         if q in ALL_QUEUES:
           explicit_no_outage[q] += 1
-    return found_hours, explicit_no_outage
+    return found_slots, explicit_no_outage
   except Exception as e:
     log_msg("WARN", f"Gemini fallback error: {type(e).__name__}: {e}")
     return None, None
@@ -676,22 +729,25 @@ def html_to_clean_text(raw_html):
   return text.strip()
 
 
-def time_range_to_hours(sh, sm, eh, em):
+def time_range_to_slots(sh, sm, eh, em):
+  """Переводит интервал HH:MM - HH:MM в точные 30-минутные слоты (0..47) без округления до часа."""
   if not (0 <= sh <= 24 and 0 <= sm < 60 and 0 <= eh <= 24 and 0 <= em < 60):
     return []
-  start_h = sh + (1 if sm >= 45 else 0)
+  start_min = sh * 60 + sm
   if (eh == 0 and em == 0) or (eh == 24 and em == 0):
-    end_h = 24
+    end_min = 1440
   else:
-    end_h = eh + (1 if em >= 30 else 0)
-  if end_h <= start_h:
+    end_min = eh * 60 + em
+  start_slot = (start_min + 15) // 30
+  end_slot = (end_min + 15) // 30
+  if end_slot <= start_slot:
     return []
-  return list(range(max(0, start_h), min(24, end_h)))
+  return list(range(max(0, start_slot), min(48, end_slot)))
 
 
 def parse_alerts_queue_page(raw_html):
   clean = normalize_hashtags_for_matching(html_to_clean_text(raw_html))
-  off_hours = set()
+  off_slots = set()
   has_explicit_schedule = False
 
   for m in HOUR_SLOT_RE.finditer(clean):
@@ -700,20 +756,20 @@ def parse_alerts_queue_page(raw_html):
     if any(k in ctx for k in ("відключ", "вимкн", "немає", "отключ", "выкл")):
       has_explicit_schedule = True
       if not any(k in ctx for k in ("без відключ", "можлив", "сіра", "может")):
-        for h in time_range_to_hours(sh, sm, eh, em):
-          off_hours.add(h)
+        for s in time_range_to_slots(sh, sm, eh, em):
+          off_slots.add(s)
     elif any(k in ctx for k in ("без відключ", "світло є", "ввімкн", "норма")):
       has_explicit_schedule = True
 
   if has_explicit_schedule:
-    return True, sorted(off_hours)
+    return True, sorted(off_slots)
   if NO_OUTAGE_RE.search(clean):
     return True, []
   return False, []
 
 
 def extract_intervals_and_no_outage(clean_text):
-  found_hours = defaultdict(set)
+  found_slots = defaultdict(set)
   explicit_no_outage = defaultdict(int)
   norm_text = normalize_hashtags_for_matching(clean_text)
   is_fresh_update = bool(UPDATE_HEADER_RE.search(norm_text))
@@ -747,14 +803,14 @@ def extract_intervals_and_no_outage(clean_text):
         ctx = tail[max(0, tm.start() - 25) : min(len(tail), tm.end() + 25)].lower()
         if "без відключ" in ctx:
           continue
-        for h in time_range_to_hours(sh, sm, eh, em):
+        for s in time_range_to_slots(sh, sm, eh, em):
           for q in q_list:
-            found_hours[q].add(h)
+            found_slots[q].add(s)
     elif NO_OUTAGE_RE.search(tail):
       for q in q_list:
         explicit_no_outage[q] += 3 if is_fresh_update else 2
 
-  if not found_hours and not explicit_no_outage:
+  if not found_slots and not explicit_no_outage:
     flat_text = re.sub(r"\s+", " ", norm_text)
     for match in QUEUE_LIST_RE.finditer(flat_text):
       q_list = re.findall(r"[1-6]\.[12]", match.group(1))
@@ -769,14 +825,14 @@ def extract_intervals_and_no_outage(clean_text):
       if t_matches:
         for t_match in t_matches:
           sh, sm, eh, em = map(int, t_match.groups())
-          for h in time_range_to_hours(sh, sm, eh, em):
+          for s in time_range_to_slots(sh, sm, eh, em):
             for q in q_list:
-              found_hours[q].add(h)
+              found_slots[q].add(s)
       elif NO_OUTAGE_RE.search(window):
         for q in q_list:
           explicit_no_outage[q] += 2
 
-  return found_hours, explicit_no_outage
+  return found_slots, explicit_no_outage
 
 
 def fetch_tg_source_worker(src, tag, now_dt):
@@ -802,7 +858,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
     else:
       light_entries = light_entries[-2:]
 
-    parsed_hours = defaultdict(set)
+    parsed_slots = defaultdict(set)
     no_outage_q = defaultdict(int)
     local_updates = {}
     text_snippets = []
@@ -814,26 +870,26 @@ def fetch_tg_source_worker(src, tag, now_dt):
       if e_text:
         text_snippets.append(e_text)
 
-      e_hours, e_no_out = extract_intervals_and_no_outage(e_text)
-      has_text_schedule = bool(e_hours or e_no_out)
+      e_slots, e_no_out = extract_intervals_and_no_outage(e_text)
+      has_text_schedule = bool(e_slots or e_no_out)
 
       if not has_text_schedule and e["images"]:
         for img_url in e["images"][:1]:
           try:
             img_bytes = fetch_image_bytes(img_url)
-            g_hrs, g_no_out = parse_image_with_gemini(img_bytes, post_text=e_text, now_dt=now_dt)
-            if g_hrs is not None:
-              for q, hrs in g_hrs.items():
-                e_hours[q].update(hrs)
+            g_sls, g_no_out = parse_image_with_gemini(img_bytes, post_text=e_text, now_dt=now_dt)
+            if g_sls is not None:
+              for q, sls in g_sls.items():
+                e_slots[q].update(sls)
               for q, w in (g_no_out or {}).items():
                 e_no_out[q] += w
             else:
               ocr_txt = run_tesseract(img_bytes)
               if ocr_txt:
                 text_snippets.append(ocr_txt)
-                ocr_h, ocr_no = extract_intervals_and_no_outage(ocr_txt)
-                for q, hrs in ocr_h.items():
-                  e_hours[q].update(hrs)
+                ocr_s, ocr_no = extract_intervals_and_no_outage(ocr_txt)
+                for q, sls in ocr_s.items():
+                  e_slots[q].update(sls)
                 for q, w in ocr_no.items():
                   e_no_out[q] += w
           except Exception:
@@ -844,23 +900,23 @@ def fetch_tg_source_worker(src, tag, now_dt):
       if is_urgent:
         max_weight = max(max_weight, 3)
 
-      for q, hrs in e_hours.items():
-        if hrs:
-          parsed_hours[q].update(hrs)
+      for q, sls in e_slots.items():
+        if sls:
+          parsed_slots[q].update(sls)
           if is_urgent and e_dt is not None:
             prev_upd = local_updates.get(q)
             if prev_upd is None or e_dt.timestamp() >= prev_upd["ts"]:
-              local_updates[q] = {"ts": e_dt.timestamp(), "hours": set(hrs), "source": name}
+              local_updates[q] = {"ts": e_dt.timestamp(), "slots": set(sls), "source": name}
 
       for q, w in e_no_out.items():
         no_outage_q[q] = max(no_outage_q[q], w)
 
-    matched_q_count = sum(1 for v in parsed_hours.values() if v) + len(no_outage_q)
+    matched_q_count = sum(1 for v in parsed_slots.values() if v) + len(no_outage_q)
     return {
         "ok": True,
         "name": name,
         "tag": tag,
-        "parsed_hours": parsed_hours,
+        "parsed_slots": parsed_slots,
         "no_outage_q": no_outage_q,
         "local_updates": local_updates,
         "max_weight": max_weight,
@@ -904,17 +960,17 @@ def fetch_alerts_single_queue(q, check_tomorrow=False):
   q_url = f"{ALERTS_BASE}/{q}"
   try:
     raw_html = fetch_url_text(q_url, referer=ALERTS_BASE, timeout=8, retries=1)
-    ok, hrs = parse_alerts_queue_page(raw_html)
-    z_hrs = []
+    ok, sls = parse_alerts_queue_page(raw_html)
+    z_sls = []
     if ok and check_tomorrow:
       try:
         z_html = fetch_url_text(f"{q_url}/zavtra", referer=q_url, timeout=7, retries=1)
         z_ok, z_parsed = parse_alerts_queue_page(z_html)
         if z_ok and z_parsed:
-          z_hrs = z_parsed
+          z_sls = z_parsed
       except Exception:
         pass
-    return {"ok": ok, "q": q, "hrs": hrs, "z_hrs": z_hrs}
+    return {"ok": ok, "q": q, "sls": sls, "z_sls": z_sls}
   except Exception as e:
     return {"ok": False, "q": q, "err": type(e).__name__}
 
@@ -946,9 +1002,9 @@ def collect_alerts_energy_fast(source_reports, warnings, now_dt):
     q = res["q"]
     if res["ok"]:
       today_ok_count += 1
-      if res["z_hrs"]:
+      if res["z_sls"]:
         tomorrow_any = True
-        tomorrow_queues[q] = res["z_hrs"]
+        tomorrow_queues[q] = res["z_sls"]
 
   source_reports["alerts_energy_queues"] = f"ok ({today_ok_count}/{len(ALL_QUEUES)} queues)"
   return tomorrow_queues if tomorrow_any else {}
@@ -965,15 +1021,20 @@ def load_existing_schedule(path="schedule.json"):
     return {}
 
 
-def load_previous_same_day_queues(today_prefix, existing_data=None):
+def load_previous_same_day_slots(today_prefix, existing_data=None):
   prev = existing_data if isinstance(existing_data, dict) else load_existing_schedule()
   if not prev:
     return {}
   try:
     if not str(prev.get("updated_at", "")).startswith(today_prefix):
       return {}
+    prev_30m = prev.get("queues_30m")
+    if isinstance(prev_30m, dict):
+      return prev_30m
     prev_queues = prev.get("queues")
-    return prev_queues if isinstance(prev_queues, dict) else {}
+    if isinstance(prev_queues, dict):
+      return {q: hours_to_slots(hrs) for q, hrs in prev_queues.items() if isinstance(hrs, list)}
+    return {}
   except Exception:
     return {}
 
@@ -983,9 +1044,9 @@ def apply_tg_worker_result(res, votes, no_outage_votes, latest_updates, source_r
   notices_bucket.extend(res.get("notices") or [])
 
   tom_map = res.get("tomorrow") or {}
-  for q, hrs in tom_map.items():
-    if q in ALL_QUEUES and hrs:
-      tomorrow_bucket[q].update(hrs)
+  for q, sls in tom_map.items():
+    if q in ALL_QUEUES and sls:
+      tomorrow_bucket[q].update(sls)
 
   em = res.get("emergency") or {}
   if em.get("ts", 0.0) > emergency_state.get("ts", 0.0):
@@ -1000,7 +1061,7 @@ def apply_tg_worker_result(res, votes, no_outage_votes, latest_updates, source_r
   matched_q_count = res["matched_q_count"]
   max_weight = res["max_weight"]
   no_outage_q = res["no_outage_q"]
-  parsed_hours = res["parsed_hours"]
+  parsed_slots = res["parsed_slots"]
 
   if res["sample"]:
     samples[name] = res["sample"]
@@ -1009,9 +1070,9 @@ def apply_tg_worker_result(res, votes, no_outage_votes, latest_updates, source_r
   if matched_q_count == 0:
     warnings.append(f"{name}: источник ответил, но очереди/интервалы не распознаны")
 
-  for q, hrs in parsed_hours.items():
-    for h in hrs:
-      votes[q][h] += max_weight
+  for q, sls in parsed_slots.items():
+    for s in sls:
+      votes[q][s] += max_weight
   for q, w in no_outage_q.items():
     no_outage_votes[q] += w
   for q, upd in res["local_updates"].items():
@@ -1031,7 +1092,7 @@ def run_consensus_parser():
   cur_hour = now_dt.hour
 
   existing_data = load_existing_schedule()
-  prev_queues = load_previous_same_day_queues(today_prefix, existing_data=existing_data)
+  prev_slots_map = load_previous_same_day_slots(today_prefix, existing_data=existing_data)
 
   votes = {q: defaultdict(int) for q in ALL_QUEUES}
   no_outage_votes = defaultdict(int)
@@ -1063,9 +1124,9 @@ def run_consensus_parser():
         warnings.append(f"{nres['name']}: {nres['err_short']} ({nres['err']})")
 
   alerts_tomorrow = collect_alerts_energy_fast(source_reports, warnings, now_dt)
-  for q, hrs in alerts_tomorrow.items():
-    if hrs:
-      tomorrow_bucket[q].update(hrs)
+  for q, sls in alerts_tomorrow.items():
+    if sls:
+      tomorrow_bucket[q].update(sls)
 
   recognized_queues_count = sum(
       1 for q in ALL_QUEUES if len(votes[q]) > 0 or no_outage_votes[q] > 0
@@ -1079,57 +1140,63 @@ def run_consensus_parser():
             f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket
         )
 
-  confirmed_queues = {}
-  single_queues = {}
+  confirmed_slots = {}
+  single_slots = {}
   no_outage_confirmed = []
 
   for q in ALL_QUEUES:
-    confirmed = sorted([h for h, cnt in votes[q].items() if cnt >= 2])
-    single = sorted([h for h, cnt in votes[q].items() if cnt == 1])
-    prev_hrs = prev_queues.get(q)
+    confirmed = sorted([s for s, cnt in votes[q].items() if cnt >= 2])
+    single = sorted([s for s, cnt in votes[q].items() if cnt == 1])
+    prev_sls = prev_slots_map.get(q)
 
     if no_outage_votes[q] >= 3 or (no_outage_votes[q] >= 2 and not confirmed):
-      confirmed_queues[q] = []
+      confirmed_slots[q] = []
       if not confirmed:
         no_outage_confirmed.append(q)
-    elif q in latest_updates and latest_updates[q]["hours"]:
-      confirmed_queues[q] = sorted(latest_updates[q]["hours"])
+    elif q in latest_updates and latest_updates[q]["slots"]:
+      confirmed_slots[q] = sorted(latest_updates[q]["slots"])
     elif confirmed:
-      confirmed_queues[q] = confirmed
+      confirmed_slots[q] = confirmed
     elif single:
-      confirmed_queues[q] = single
-    elif isinstance(prev_hrs, list):
-      confirmed_queues[q] = sorted({h for h in prev_hrs if isinstance(h, int) and 0 <= h < 24})
+      confirmed_slots[q] = single
+    elif isinstance(prev_sls, list):
+      confirmed_slots[q] = sorted({s for s in prev_sls if isinstance(s, int) and 0 <= s < 48})
     else:
-      confirmed_queues[q] = []
+      confirmed_slots[q] = []
 
-    single_queues[q] = single
+    single_slots[q] = single
 
+  existing_30m = existing_data.get("queues_30m") if isinstance(existing_data.get("queues_30m"), dict) else {}
   existing_queues = existing_data.get("queues") if isinstance(existing_data.get("queues"), dict) else {}
   has_existing_non_empty = any(
-      isinstance(existing_queues.get(q), list) and len(existing_queues.get(q)) > 0
+      (isinstance(existing_30m.get(q), list) and len(existing_30m.get(q)) > 0)
+      or (isinstance(existing_queues.get(q), list) and len(existing_queues.get(q)) > 0)
       for q in ALL_QUEUES
   )
-  all_computed_empty = all(len(confirmed_queues.get(q, [])) == 0 for q in ALL_QUEUES)
+  all_computed_empty = all(len(confirmed_slots.get(q, [])) == 0 for q in ALL_QUEUES)
 
   if total_matched == 0 and all_computed_empty and has_existing_non_empty:
     guard_msg = "Предохранитель: источники не вернули расписания, сохранён предыдущий непустой schedule.json"
     warnings.append(guard_msg)
     log_msg("WARN", guard_msg)
     for q in ALL_QUEUES:
-      ex_hrs = existing_queues.get(q, [])
-      if isinstance(ex_hrs, list):
-        confirmed_queues[q] = sorted({h for h in ex_hrs if isinstance(h, int) and 0 <= h < 24})
+      ex_sls = existing_30m.get(q)
+      if isinstance(ex_sls, list):
+        confirmed_slots[q] = sorted({s for s in ex_sls if isinstance(s, int) and 0 <= s < 48})
+      else:
+        confirmed_slots[q] = hours_to_slots(existing_queues.get(q, []))
     if isinstance(existing_data.get("no_outage_queues"), list):
       no_outage_confirmed = existing_data["no_outage_queues"]
 
-  tomorrow_queues = {q: sorted(tomorrow_bucket[q]) for q in ALL_QUEUES if tomorrow_bucket.get(q)}
+  tomorrow_slots = {q: sorted(tomorrow_bucket[q]) for q in ALL_QUEUES if tomorrow_bucket.get(q)}
   if (
-      not tomorrow_queues
-      and isinstance(existing_data.get("tomorrow_queues"), dict)
+      not tomorrow_slots
       and existing_data.get("tomorrow_date") == tomorrow_prefix
   ):
-    tomorrow_queues = existing_data["tomorrow_queues"]
+    if isinstance(existing_data.get("tomorrow_queues_30m"), dict):
+      tomorrow_slots = existing_data["tomorrow_queues_30m"]
+    elif isinstance(existing_data.get("tomorrow_queues"), dict):
+      tomorrow_slots = {q: hours_to_slots(hrs) for q, hrs in existing_data["tomorrow_queues"].items() if isinstance(hrs, list)}
 
   final_notices = deduplicate_notices(notices_bucket, limit=15)
   if not final_notices and isinstance(existing_data.get("notices"), list):
@@ -1146,9 +1213,13 @@ def run_consensus_parser():
   active_sources = sum(1 for v in source_reports.values() if v.startswith("ok"))
   failed_sources = [k for k, v in source_reports.items() if not v.startswith("ok")]
 
+  confirmed_hours_compat = {q: slots_to_hours(confirmed_slots[q]) for q in ALL_QUEUES}
+  single_hours_compat = {q: slots_to_hours(single_slots[q]) for q in ALL_QUEUES}
+
   result = {
       "updated_at": now_str,
       "updated_hour": cur_hour,
+      "slot_minutes": 30,
       "region": "Odesa",
       "status": f"consensus_{active_sources}_of_{len(source_reports)}_sources",
       "emergency": {
@@ -1161,13 +1232,16 @@ def run_consensus_parser():
       "warnings": warnings,
       "sources": source_reports,
       "samples": samples,
-      "queues": confirmed_queues,
-      "single_source_hints": single_queues,
+      "queues_30m": confirmed_slots,
+      "queues": confirmed_hours_compat,
+      "single_source_hints_30m": single_slots,
+      "single_source_hints": single_hours_compat,
       "notices": final_notices,
   }
-  if tomorrow_queues:
+  if tomorrow_slots:
     result["tomorrow_date"] = tomorrow_prefix
-    result["tomorrow_queues"] = tomorrow_queues
+    result["tomorrow_queues_30m"] = tomorrow_slots
+    result["tomorrow_queues"] = {q: slots_to_hours(sls) for q, sls in tomorrow_slots.items()}
 
   with open("schedule.json", "w", encoding="utf-8") as f:
     json.dump(result, f, ensure_ascii=False, indent=2)
