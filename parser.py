@@ -274,23 +274,32 @@ def extract_tomorrow_queues_from_entries(entries, now_dt):
     txt = e.get("text") or ""
     if not txt or post_dt is None:
       continue
-    if (now_dt - post_dt).total_seconds() / 3600.0 > 24:
+    # Пост на "завтра" имеет смысл только если он опубликован СЕГОДНЯ (иначе вчерашнее "завтра" — это сегодня)
+    if post_dt.date() != now_dt.date():
       continue
     norm_txt = normalize_hashtags_for_matching(txt)
     head_norm = "\n".join(norm_txt.splitlines()[:6])
     has_tom_word = bool(TOMORROW_HEADER_RE.search(head_norm))
     has_tom_date = False
+    explicit_dates = []
     for d_str, m_str, _ in DATE_IN_POST_RE.findall(head_norm):
-      if int(d_str) == tom_d and int(m_str) == tom_m:
-        has_tom_date = True
+      d_i, m_i = int(d_str), int(m_str)
+      if 1 <= d_i <= 31 and 1 <= m_i <= 12:
+        explicit_dates.append((d_i, m_i))
+        if d_i == tom_d and m_i == tom_m:
+          has_tom_date = True
     for m in UA_DATE_SPAN_RE.finditer(head_norm):
       d1 = int(m.group(1))
       d2 = int(m.group(2)) if m.group(2) else d1
       mon_raw = (m.group(3) or "").lower()
       for prefix, m_idx in UA_MONTHS_MAP.items():
-        if mon_raw.startswith(prefix) and m_idx == tom_m:
-          if tom_d in range(min(d1, d2), max(d1, d2) + 1):
+        if mon_raw.startswith(prefix):
+          for dd in range(min(d1, d2), max(d1, d2) + 1):
+            explicit_dates.append((dd, m_idx))
+          if m_idx == tom_m and tom_d in range(min(d1, d2), max(d1, d2) + 1):
             has_tom_date = True
+    if explicit_dates and not has_tom_date:
+      continue
     if not (has_tom_word or has_tom_date):
       continue
 
