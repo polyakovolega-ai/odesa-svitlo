@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-10 22:43:10",
+  "updated_at": "2026-12-10 22:51:04",
   "updated_hour": 22,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -14,9 +14,9 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
+    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
     "alerts_energy: пропущен (RemoteDisconnected)",
     "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
@@ -24,9 +24,9 @@
     "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны"
   ],
   "sources": {
-    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "tg_xydessa_live": "ok (notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)",
@@ -36,7 +36,6 @@
     "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)"
   },
   "samples": {
-    "tg_Sila_GO": "Светлое через вас курс Поскотик\n Сила Громади ❤️ Підписатись\nСветлое через вас курс Поскотик Сила Громади ❤️ Підписатись",
     "tg_xydessa": "В Измаиле Одесской области шумахер чуть не отправил на тот свет пешехода 🎳 \n +1 фобия в копилочку \n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость"
   },
   "queues_30m": {
