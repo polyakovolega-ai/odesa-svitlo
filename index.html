@@ -293,16 +293,41 @@
       border: none; background: transparent; color: var(--muted); padding: 5px 10px;
       border-radius: 9px; font-size: 0.76rem; font-weight: 700; cursor: pointer;
     }
-        .seg-btn.has-data:not(.active) {
-      color: #fbbf24;
+    @keyframes tomorrowPulseDark {
+      0%, 100% {
+        color: #fbbf24;
+        background: rgba(245, 158, 11, 0.14);
+        border-color: rgba(245, 158, 11, 0.45);
+        box-shadow: 0 0 6px rgba(245, 158, 11, 0.22);
+      }
+      50% {
+        color: #fef08a;
+        background: rgba(245, 158, 11, 0.34);
+        border-color: rgba(251, 191, 36, 0.92);
+        box-shadow: 0 0 16px rgba(245, 158, 11, 0.65), inset 0 0 8px rgba(251, 191, 36, 0.25);
+      }
+    }
+    @keyframes tomorrowPulseLight {
+      0%, 100% {
+        color: #b45309;
+        background: rgba(245, 158, 11, 0.14);
+        border-color: rgba(217, 119, 6, 0.45);
+        box-shadow: 0 0 5px rgba(245, 158, 11, 0.18);
+      }
+      50% {
+        color: #78350f;
+        background: rgba(245, 158, 11, 0.36);
+        border-color: rgba(217, 119, 6, 0.92);
+        box-shadow: 0 0 15px rgba(245, 158, 11, 0.55), inset 0 0 6px rgba(245, 158, 11, 0.22);
+      }
+    }
+    .seg-btn.has-data:not(.active) {
       border: 1px solid rgba(245, 158, 11, 0.55);
-      background: rgba(245, 158, 11, 0.14);
-      box-shadow: 0 0 12px rgba(245, 158, 11, 0.32);
+      animation: tomorrowPulseDark 2.4s ease-in-out infinite;
     }
     body.light .seg-btn.has-data:not(.active) {
-      color: #b45309;
-      background: rgba(245, 158, 11, 0.16);
-      box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
+      border: 1px solid rgba(217, 119, 6, 0.55);
+      animation: tomorrowPulseLight 2.4s ease-in-out infinite;
     }
     .seg-btn.active { background: #334155; color: #fff; }
     body.light .seg-btn.active { background: #0f172a; color: #fff; }
