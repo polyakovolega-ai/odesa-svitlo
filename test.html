@@ -581,6 +581,21 @@
     @media (max-width: 370px) {
       .weather-metrics { grid-template-columns: 1fr 1fr; }
     }
+
+    .ncat-transport { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; }
+    body.light .ncat-transport { color: #6b21a8; }
+    .street-status-calm {
+      margin-bottom: 8px; padding: 7px 10px; border-radius: 11px;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7; font-size: 0.75rem; font-weight: 700;
+    }
+    body.light .street-status-calm { color: #047857; }
+    .street-status-alert {
+      margin-bottom: 8px; padding: 7px 10px; border-radius: 11px;
+      background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fbbf24; font-size: 0.75rem; font-weight: 800;
+    }
+    body.light .street-status-alert { color: #b45309; }
   </style>
 </head>
 <body>
@@ -775,11 +790,13 @@
             <input type="text" id="streetFilterInput" class="street-input" placeholder="Моя вулиця (напр. Корольова, Архітекторська)..." />
             <button type="button" id="streetClearBtn" class="street-clear-btn" title="Очистити">✕</button>
           </div>
+          <div id="streetStatusBanner" hidden></div>
           <div class="notices-tabs" id="noticesTabs">
             <button type="button" class="ntab-btn active" data-cat="all">Усі</button>
             <button type="button" class="ntab-btn" data-cat="power">⚡ Світло</button>
             <button type="button" class="ntab-btn" data-cat="water">💧 Вода</button>
             <button type="button" class="ntab-btn" data-cat="gas">🔥 Газ</button>
+            <button type="button" class="ntab-btn" data-cat="transport">🚇 Транспорт</button>
           </div>
           <div class="notices-list" id="noticesList"></div>
         </div>
@@ -1326,19 +1343,44 @@
       return out;
     }
 
+    function updateStreetStatusBanner(tokens, allValidWithMatches) {
+      const stEl = document.getElementById("streetStatusBanner");
+      if (!stEl) return;
+      if (!tokens.length) {
+        stEl.hidden = true;
+        stEl.textContent = "";
+        return;
+      }
+      const matchedItems = allValidWithMatches.filter(x => x.matches.length > 0);
+      const label = streetQuery;
+      stEl.hidden = false;
+      if (matchedItems.length > 0) {
+        stEl.className = "street-status-alert";
+        stEl.textContent = `⚠️ Знайдено сповіщень за адресою «${label}»: ${matchedItems.length}`;
+      } else {
+        stEl.className = "street-status-calm";
+        stEl.textContent = `✓ По вашій вулиці («${label}») актуальних обмежень та аварій наразі немає`;
+      }
+    }
+
     function renderNoticesCard() {
       const listEl = document.getElementById("noticesList");
       const countBadge = document.getElementById("noticesCountBadge");
       const rawNotices = (scheduleJson && Array.isArray(scheduleJson.notices)) ? scheduleJson.notices : [];
       const tokens = getStreetTokens();
 
-      let validNotices = rawNotices
+      const allValidWithMatches = rawNotices
         .filter(n => !isNoticeOutdatedInUi(n))
         .map((n, origIdx) => ({
           item: n,
           origIdx,
           matches: findMatchedStreetTerms(n, tokens)
         }));
+
+      updateStreetStatusBanner(tokens, allValidWithMatches);
+
+      let validNotices = [...allValidWithMatches];
+
 
       if (noticeFilter !== "all") {
         validNotices = validNotices.filter(x => x.item && x.item.category === noticeFilter);
@@ -1367,7 +1409,8 @@
       const catMeta = {
         power: { label: "⚡ Світло / Ремонти", cls: "ncat-power" },
         water: { label: "💧 Вода", cls: "ncat-water" },
-        gas: { label: "🔥 Газ", cls: "ncat-gas" }
+        gas: { label: "🔥 Газ", cls: "ncat-gas" },
+        transport: { label: "🚇 Транспорт", cls: "ncat-transport" }
       };
 
       const frag = document.createDocumentFragment();
@@ -2129,11 +2172,19 @@
 
     async function loadData(forceFresh = false) {
       try {
+        const isTestPage = /test/i.test(window.location.pathname || "");
+        const scheduleFile = isTestPage ? "./schedule_test.json" : "./schedule.json";
         const bust = Date.now() + (forceFresh ? "-" + Math.random().toString(36).slice(2, 6) : "");
-        const res = await fetch("./schedule.json?t=" + bust, {
+        let res = await fetch(`${scheduleFile}?t=${bust}`, {
           cache: "no-store",
           headers: { "Cache-Control": "no-cache" }
         });
+        if (!res.ok && /test/i.test(window.location.pathname || "")) {
+          res = await fetch("./schedule.json?t=" + bust, {
+            cache: "no-store",
+            headers: { "Cache-Control": "no-cache" }
+          });
+        }
         if (res.ok) {
           scheduleLastModified = res.headers.get("Last-Modified");
           scheduleJson = await res.json();
