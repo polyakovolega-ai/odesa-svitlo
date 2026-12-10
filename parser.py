@@ -1200,6 +1200,7 @@ def run_consensus_parser():
   tomorrow_slots = {q: sorted(tomorrow_bucket[q]) for q in ALL_QUEUES if tomorrow_bucket.get(q)}
   if (
       not tomorrow_slots
+      and now_dt.hour >= 16
       and existing_data.get("tomorrow_date") == tomorrow_prefix
   ):
     if isinstance(existing_data.get("tomorrow_queues_30m"), dict):
