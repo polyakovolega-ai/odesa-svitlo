@@ -1,2303 +1,1282 @@
-<!DOCTYPE html>
-<html lang="uk">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#090d16" />
-  <link rel="manifest" href="./manifest.json" />
-  <title>ДТЕК Одеса — Графік відключень</title>
-  <style>
-    :root {
-      --bg: #090d16;
-      --panel: #111827;
-      --panel-2: #161f33;
-      --border: rgba(148, 163, 184, 0.14);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --green: #10b981;
-      --red: #ef4444;
-      --amber: #f59e0b;
-      --blue: #38bdf8;
-      --nodata: rgba(148, 163, 184, 0.25);
-    }
-    body.light {
-      --bg: #f1f5f9;
-      --panel: #ffffff;
-      --panel-2: #f8fafc;
-      --border: rgba(15, 23, 42, 0.12);
-      --text: #0f172a;
-      --muted: #475569;
-      --nodata: rgba(100, 116, 139, 0.24);
-    }
-    * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    body {
-      margin: 0; padding: 14px 12px 36px; background: var(--bg); color: var(--text);
-      display: flex; justify-content: center; min-height: 100vh;
-    }
-    [hidden] { display: none !important; }
-    .app {
-      width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 14px;
-      transition: max-width 0.2s ease;
-    }
-
-    @media (min-width: 780px) {
-      body { padding: 20px 18px 44px; }
-      .app { max-width: 900px; }
-      .grid-wide {
-        display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; align-items: start;
-      }
-      .col-stack { display: flex; flex-direction: column; gap: 14px; }
-    }
-
-    body.compact .app { max-width: 400px; gap: 10px; }
-    body.compact .card { padding: 11px 12px; border-radius: 16px; }
-    body.compact .hero { padding: 13px; border-radius: 18px; }
-    body.compact .hero-title { font-size: 1.25rem; }
-    body.compact .timer-val { font-size: 1.65rem; }
-    body.compact .timer-val.is-text { font-size: 1.05rem; }
-    body.compact .compact-hide { display: none !important; }
-
-    .topbar {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 10px 12px;
-    }
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
-    .brand > div { min-width: 0; }
-    .logo {
-      width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
-      background: radial-gradient(circle at 30% 30%, #334155, #0f172a);
-      border: 1px solid rgba(245, 158, 11, 0.45);
-      display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fbbf24;
-    }
-    .brand-name { font-size: 1rem; font-weight: 800; line-height: 1.15; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .brand-date { font-size: 0.72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .offline-pill {
-      font-size: 0.65rem; font-weight: 800; padding: 2px 7px; border-radius: 999px;
-      background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45);
-    }
-    body.light .offline-pill { color: #b45309; }
-
-    .top-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-    .icon-btn {
-      width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.92rem;
-      display: flex; align-items: center; justify-content: center;
-      transition: transform 0.25s ease;
-    }
-    .icon-btn.spinning {
-      animation: spin360 0.6s linear infinite;
-    }
-    @keyframes spin360 {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-    .queue-pill {
-      background: #f59e0b; color: #111827; border: none; border-radius: 11px;
-      padding: 8px 10px; font-weight: 800; font-size: 0.85rem; cursor: pointer;
-    }
-
-    @media (max-width: 420px) {
-      .topbar { padding: 8px 10px; gap: 6px; }
-      .brand { gap: 8px; }
-      .logo { width: 32px; height: 32px; font-size: 0.9rem; }
-      .brand-name { font-size: 0.92rem; }
-      .brand-date { font-size: 0.68rem; }
-      .top-right { gap: 4px; }
-      .icon-btn { width: 30px; height: 30px; font-size: 0.85rem; }
-      .queue-pill { padding: 6px 8px; font-size: 0.8rem; }
-    }
-
-    .fav-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 8px 11px;
-    }
-    .fav-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .fav-empty { font-size: 0.74rem; color: var(--muted); }
-    .fav-chip {
-      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
-      border-radius: 10px; padding: 5px 9px; font-size: 0.76rem; font-weight: 700; cursor: pointer;
-    }
-    .fav-chip.active {
-      background: rgba(245, 158, 11, 0.18); color: #fbbf24; border-color: rgba(245, 158, 11, 0.45);
-    }
-    body.light .fav-chip.active { color: #b45309; }
-    .fav-actions { display: flex; align-items: center; gap: 6px; }
-    .fav-star-btn {
-      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
-      border-radius: 10px; padding: 5px 9px; font-size: 0.75rem; font-weight: 700; cursor: pointer;
-    }
-    .fav-star-btn.starred { color: #fbbf24; border-color: rgba(245, 158, 11, 0.45); }
-    body.light .fav-star-btn.starred { color: #b45309; }
-    .fav-star-btn.cmp-active { color: var(--blue); border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.12); }
-
-    .emergency-banner {
-      display: none; align-items: flex-start; gap: 10px;
-      background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.55);
-      border-radius: 16px; padding: 11px 13px; font-size: 0.82rem; line-height: 1.38;
-    }
-    .emergency-banner.show { display: flex; }
-    .emergency-icon { font-size: 1.2rem; line-height: 1.2; flex-shrink: 0; }
-    .emergency-body strong { display: block; color: #fca5a5; font-size: 0.86rem; margin-bottom: 2px; }
-    body.light .emergency-body strong { color: #b91c1c; }
-    .emergency-meta { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
-
-    .change-banner {
-      display: none; align-items: center; justify-content: space-between; gap: 10px;
-      background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.55);
-      border-radius: 16px; padding: 11px 13px; font-size: 0.82rem; line-height: 1.35;
-    }
-    .change-banner.show { display: flex; }
-    .change-banner-text strong { display: block; color: #fbbf24; font-size: 0.86rem; margin-bottom: 2px; }
-    body.light .change-banner-text strong { color: #b45309; }
-    .change-close {
-      background: rgba(245, 158, 11, 0.25); color: var(--text); border: none;
-      border-radius: 8px; padding: 6px 10px; font-weight: 800; font-size: 0.76rem; cursor: pointer; flex-shrink: 0;
-    }
-
-    .hero {
-      border-radius: 22px; padding: 16px; border: 1px solid rgba(239, 68, 68, 0.35);
-      background: radial-gradient(circle at 80% 15%, rgba(239, 68, 68, 0.24), var(--panel) 65%);
-    }
-    .hero.ok {
-      border-color: rgba(16, 185, 129, 0.35);
-      background: radial-gradient(circle at 80% 15%, rgba(16, 185, 129, 0.22), var(--panel) 65%);
-    }
-    .hero-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-    .tag-red {
-      background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35);
-      padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.03em;
-    }
-    .hero.ok .tag-red {
-      background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35);
-    }
-    .tag-sub { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
-
-    .hero-main { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-    .status-icon {
-      width: 54px; height: 54px; border-radius: 16px; flex-shrink: 0;
-      background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.35);
-      display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: #f87171;
-    }
-    .hero.ok .status-icon {
-      background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.35); color: #34d399;
-    }
-    .hero-title { font-size: 1.45rem; font-weight: 800; line-height: 1.15; }
-    .hero-desc { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
-
-    .timer-box {
-      background: rgba(9, 13, 22, 0.65); border: 1px solid var(--border);
-      border-radius: 16px; padding: 12px 14px;
-    }
-    body.light .timer-box { background: rgba(241, 245, 249, 0.85); }
-    .timer-head { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; gap: 8px; }
-    .timer-val {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 1.95rem; font-weight: 800; letter-spacing: 0.06em;
-    }
-    .timer-val.is-text {
-      font-family: inherit;
-      font-size: 1.12rem;
-      letter-spacing: 0;
-      line-height: 1.3;
-      color: var(--green);
-      margin-top: 2px;
-    }
-    body.light .timer-val.is-text { color: #047857; }
-
-    .next-window-box {
-      margin-top: 10px;
-      padding-top: 9px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 0.76rem;
-      color: var(--muted);
-    }
-    .next-window-box strong {
-      color: var(--green);
-      font-weight: 800;
-      text-align: right;
-    }
-    body.light .next-window-box strong { color: #047857; }
-
-    .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 15px;
-    }
-    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-    .card-title { font-size: 0.98rem; font-weight: 800; }
-
-    .mini-action-btn {
-      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
-      border-radius: 10px; padding: 5px 10px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
-    }
-    .mini-action-btn.copied {
-      border-color: rgba(16, 185, 129, 0.5); color: #34d399; background: rgba(16, 185, 129, 0.12);
-    }
-
-    .live-spoiler-btn {
-      width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      background: transparent; border: none; padding: 0; color: var(--text); cursor: pointer;
-    }
-    .live-spoiler-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .live-spoiler-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .live-badge {
-      font-size: 0.7rem; font-weight: 800; padding: 3px 8px; border-radius: 999px;
-      background: rgba(56, 189, 248, 0.15); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.3);
-    }
-    .spoiler-chevron { font-size: 0.85rem; color: var(--muted); }
-    .live-spoiler-body { margin-top: 12px; }
-
-    .live-status-box {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 10px 12px; margin-bottom: 10px; font-size: 0.82rem; line-height: 1.4;
-    }
-    .live-status-box.is-off {
-      border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.1);
-    }
-    .live-status-box.is-on {
-      border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.1);
-    }
-    .live-status-box.is-split {
-      border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.1);
-    }
-    .live-main-text { font-weight: 800; font-size: 0.88rem; }
-    .live-sub-text { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
-    .live-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .vote-btn {
-      border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px;
-      font-size: 0.8rem; font-weight: 800; cursor: pointer; transition: transform 0.1s, opacity 0.15s;
-      display: flex; align-items: center; justify-content: center; gap: 6px;
-    }
-    .vote-btn:active { transform: scale(0.98); }
-    .vote-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .vote-on {
-      background: rgba(16, 185, 129, 0.16); color: #34d399; border-color: rgba(16, 185, 129, 0.38);
-    }
-    .vote-off {
-      background: rgba(239, 68, 68, 0.16); color: #f87171; border-color: rgba(239, 68, 68, 0.38);
-    }
-    body.light .vote-on { color: #047857; }
-    body.light .vote-off { color: #b91c1c; }
-    .vote-hint {
-      margin-top: 8px; font-size: 0.74rem; color: var(--muted); text-align: center; min-height: 16px; line-height: 1.35;
-    }
-    .vote-hint.warn { color: #fbbf24; font-weight: 600; }
-    body.light .vote-hint.warn { color: #b45309; }
-
-    .seg-switch {
-      display: flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 11px; padding: 2px;
-    }
-    .seg-btn {
-      border: none; background: transparent; color: var(--muted); padding: 5px 10px;
-      border-radius: 9px; font-size: 0.76rem; font-weight: 700; cursor: pointer;
-    }
-    @keyframes tomorrowPulseDark {
-      0%, 100% {
-        color: #fbbf24;
-        background: rgba(245, 158, 11, 0.14);
-        border-color: rgba(245, 158, 11, 0.45);
-        box-shadow: 0 0 6px rgba(245, 158, 11, 0.22);
-      }
-      50% {
-        color: #fef08a;
-        background: rgba(245, 158, 11, 0.34);
-        border-color: rgba(251, 191, 36, 0.92);
-        box-shadow: 0 0 16px rgba(245, 158, 11, 0.65), inset 0 0 8px rgba(251, 191, 36, 0.25);
-      }
-    }
-    @keyframes tomorrowPulseLight {
-      0%, 100% {
-        color: #b45309;
-        background: rgba(245, 158, 11, 0.14);
-        border-color: rgba(217, 119, 6, 0.45);
-        box-shadow: 0 0 5px rgba(245, 158, 11, 0.18);
-      }
-      50% {
-        color: #78350f;
-        background: rgba(245, 158, 11, 0.36);
-        border-color: rgba(217, 119, 6, 0.92);
-        box-shadow: 0 0 15px rgba(245, 158, 11, 0.55), inset 0 0 6px rgba(245, 158, 11, 0.22);
-      }
-    }
-    .seg-btn.tomorrow-unseen:not(.active) {
-      border: 1px solid rgba(245, 158, 11, 0.55);
-      animation: tomorrowPulseDark 2.4s ease-in-out infinite;
-    }
-    body.light .seg-btn.tomorrow-unseen:not(.active) {
-      border: 1px solid rgba(217, 119, 6, 0.55);
-      animation: tomorrowPulseLight 2.4s ease-in-out infinite;
-    }
-    .seg-btn.active {
-      background: #334155;
-      color: #fff;
-      animation: none !important;
-      box-shadow: none !important;
-      border-color: transparent !important;
-    }
-    body.light .seg-btn.active {
-      background: #0f172a;
-      color: #fff;
-      animation: none !important;
-      box-shadow: none !important;
-      border-color: transparent !important;
-    }
-
-    .legend-row { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.74rem; color: var(--muted); margin-bottom: 12px; }
-    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
-    .sq { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-
-    .bar-wrap { position: relative; padding-bottom: 20px; }
-    .bar-24 {
-      display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 28px; position: relative;
-    }
-    .bar-seg {
-      border-radius: 4px; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr;
-    }
-    .bar-half { background: var(--green); opacity: 0.9; }
-    .bar-half.off { background: var(--red); }
-    .bar-half.maybe { background: var(--amber); }
-    .bar-half.nodata, .bar-half.empty-day { background: var(--nodata); }
-
-    .compare-wrap {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px dashed var(--border);
-    }
-    .compare-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 6px;
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-    .compare-select {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 3px 7px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .bar-24.mini { height: 16px; }
-
-    .now-needle {
-      position: absolute; top: -5px; bottom: 16px; width: 2px; background: var(--blue);
-      box-shadow: 0 0 8px var(--blue); z-index: 3; pointer-events: none;
-    }
-    .now-needle::after {
-      content: ""; position: absolute; bottom: -4px; left: -3px; width: 8px; height: 8px;
-      border-radius: 50%; background: var(--blue);
-    }
-
-    .bar-ticks {
-      display: flex; justify-content: space-between; font-size: 0.68rem; color: var(--muted);
-      margin-top: 6px; font-variant-numeric: tabular-nums;
-    }
-    .summary-line {
-      margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
-      display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: var(--muted);
-    }
-    .summary-line strong { color: #f87171; text-align: right; }
-    .updated-line {
-      margin-top: 8px; font-size: 0.72rem; color: var(--muted);
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    }
-    .updated-line.stale { color: #fbbf24; font-weight: 700; }
-    body.light .updated-line.stale { color: #b45309; }
-    .sources-meta {
-      margin-top: 6px; font-size: 0.71rem; color: var(--muted);
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-    }
-
-    .notice-box {
-      background: var(--panel-2); border: 1px dashed var(--border); border-radius: 14px;
-      padding: 14px 12px; text-align: center; font-size: 0.82rem; color: var(--muted); line-height: 1.4;
-    }
-
-    .intervals { display: flex; flex-direction: column; gap: 8px; }
-    .iv-row {
-      display: flex; justify-content: space-between; align-items: center;
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px; padding: 11px 12px;
-    }
-    .iv-row.active-now { border-color: rgba(239, 68, 68, 0.6); box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.25); }
-    .iv-left { display: flex; align-items: flex-start; gap: 10px; }
-    .iv-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
-    .iv-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92rem; font-weight: 800; }
-    .iv-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
-    .iv-badge {
-      padding: 4px 9px; border-radius: 8px; font-size: 0.72rem; font-weight: 800; white-space: nowrap;
-    }
-    .b-green { background: rgba(16, 185, 129, 0.16); color: #34d399; }
-    .b-red { background: rgba(239, 68, 68, 0.18); color: #f87171; }
-    .b-amber { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
-    .b-nodata { background: var(--nodata); color: var(--muted); }
-    .tag-zapas {
-      background: #1d4ed8; color: #dbeafe; font-size: 0.65rem; padding: 2px 6px; border-radius: 6px; margin-left: 6px; font-weight: 800;
-    }
-
-    .street-search-row {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-    .street-input {
-      flex: 1;
-      min-width: 0;
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 6px 10px;
-      font-size: 0.77rem;
-      outline: none;
-    }
-    .street-input:focus {
-      border-color: rgba(56, 189, 248, 0.55);
-    }
-    .street-clear-btn {
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: var(--muted);
-      border-radius: 10px;
-      padding: 0 9px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .notices-tabs {
-      display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px;
-    }
-    .ntab-btn {
-      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
-      border-radius: 9px; padding: 5px 9px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
-    }
-    .ntab-btn.active {
-      background: #334155; color: #fff; border-color: rgba(148, 163, 184, 0.35);
-    }
-    body.light .ntab-btn.active { background: #0f172a; color: #fff; }
-
-    .notices-list { display: flex; flex-direction: column; gap: 8px; }
-    .notice-item {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 13px;
-      padding: 10px 11px; cursor: pointer; transition: border-color 0.15s;
-    }
-    .notice-item:hover { border-color: rgba(148, 163, 184, 0.35); }
-    .notice-item.addr-match {
-      border-color: rgba(245, 158, 11, 0.65);
-      box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.25);
-    }
-    .notice-match-pill {
-      display: inline-block;
-      margin-top: 6px;
-      font-size: 0.69rem;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 7px;
-      background: rgba(245, 158, 11, 0.2);
-      color: #fbbf24;
-    }
-    body.light .notice-match-pill { color: #b45309; }
-    .notice-cat-badge {
-      font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 7px; white-space: nowrap; flex-shrink: 0;
-    }
-    .ncat-power { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
-    .ncat-water { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
-    .ncat-gas { background: rgba(239, 68, 68, 0.18); color: #f87171; }
-    .ncat-transport { background: rgba(16, 185, 129, 0.18); color: #34d399; }
-    body.light .ncat-power { color: #b45309; }
-    body.light .ncat-water { color: #0369a1; }
-    body.light .ncat-gas { color: #b91c1c; }
-    body.light .ncat-transport { color: #047857; }
-
-    .notice-item-head {
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
-    }
-    .notice-item-meta {
-      font-size: 0.67rem; color: var(--muted); text-align: right; line-height: 1.25;
-      min-width: 0; overflow-wrap: anywhere; word-break: break-word;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .notice-item-title {
-      font-size: 0.81rem; font-weight: 700; line-height: 1.35; margin-top: 6px;
-    }
-    .notice-item-body {
-      margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
-      font-size: 0.78rem; color: var(--muted); line-height: 1.45; white-space: pre-line;
-      max-height: 260px; overflow-y: auto; padding-right: 4px;
-    }
-    .notice-item-body mark {
-      background: rgba(245, 158, 11, 0.35);
-      color: var(--text);
-      padding: 0 2px;
-      border-radius: 3px;
-    }
-    .notice-expand-hint {
-      font-size: 0.69rem; color: var(--blue); margin-top: 4px; font-weight: 600;
-    }
-
-    .history-list { display: flex; flex-direction: column; gap: 7px; }
-    .history-item {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
-      padding: 9px 11px; font-size: 0.76rem; line-height: 1.35;
-      display: flex; justify-content: space-between; gap: 8px; align-items: flex-start;
-    }
-    .history-time {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      color: var(--blue); font-weight: 700; white-space: nowrap; font-size: 0.73rem;
-    }
-
-    .rem-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .rem-select-row {
-      margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      font-size: 0.8rem; color: var(--muted);
-    }
-    .rem-select {
-      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 10px; padding: 6px 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
-    }
-    .switch { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .slider {
-      position: absolute; inset: 0; background: #475569; border-radius: 999px; cursor: pointer; transition: 0.2s;
-    }
-    .slider::before {
-      content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px;
-      background: #fff; border-radius: 50%; transition: 0.2s;
-    }
-    input:checked + .slider { background: #f59e0b; }
-    input:checked + .slider::before { transform: translateX(20px); }
-
-    .test-btn {
-      width: 100%; margin-top: 12px; padding: 10px; border-radius: 12px;
-      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
-      font-size: 0.82rem; font-weight: 700; cursor: pointer;
-    }
-    .compact-restore-bar {
-      display: none; justify-content: center;
-    }
-    body.compact .compact-restore-bar {
-      display: flex;
-    }
-  </style>
-</head>
-<body>
-  <div class="app">
-    <div class="topbar">
-      <div class="brand">
-        <div class="logo">⚡</div>
-        <div>
-          <div class="brand-name">
-            <span>ДТЕК Одеса</span>
-            <span class="offline-pill" id="offlineBadge" hidden>ОФЛАЙН • КЕШ</span>
-          </div>
-          <div class="brand-date" id="clockSub">завантаження...</div>
-        </div>
-      </div>
-      <div class="top-right">
-        <button class="icon-btn" id="refreshNowBtn" title="Оновити дані зараз">↻</button>
-        <button class="icon-btn" id="themeBtn" title="Тема">☀</button>
-        <select id="queueSelect" class="queue-pill" aria-label="Черга"></select>
-      </div>
-    </div>
-
-    <div class="fav-bar compact-hide" id="favBar">
-      <div class="fav-chips" id="favChips"></div>
-      <div class="fav-actions">
-        <button type="button" class="fav-star-btn" id="toggleCompareBtn" title="Порівняти з іншою чергою">⇄ Порівняти</button>
-        <button type="button" class="fav-star-btn" id="toggleFavBtn" title="Закріпити чергу">☆ В обране</button>
-      </div>
-    </div>
-
-    <div class="emergency-banner" id="emergencyBanner">
-      <div class="emergency-icon">🚨</div>
-      <div class="emergency-body">
-        <strong>Діють екстрені відключення (графіки тимчасово не діють)</strong>
-        <span id="emergencyBannerText">В Одеській області застосовані аварійні обмеження.</span>
-        <div class="emergency-meta" id="emergencyBannerMeta"></div>
-      </div>
-    </div>
-
-    <div class="change-banner" id="changeBanner">
-      <div class="change-banner-text">
-        <strong>⚡ Графік відключень оновився!</strong>
-        <span id="changeBannerSub">Для вашої черги змінились години відключень.</span>
-      </div>
-      <button class="change-close" id="changeCloseBtn">Ок</button>
-    </div>
-
-    <div class="grid-wide">
-      <div class="col-stack">
-        <div id="heroCard" class="hero">
-          <div class="hero-tags">
-            <span class="tag-red" id="heroBadge">● ВІДКЛЮЧЕННЯ</span>
-            <span class="tag-sub">Одеські електромережі</span>
-          </div>
-          <div class="hero-main">
-            <div class="status-icon" id="heroIcon">⊘</div>
-            <div>
-              <div class="hero-title" id="heroTitle">Світла немає</div>
-              <div class="hero-desc" id="heroDesc">Планове відключення • Черга 2.1</div>
-            </div>
-          </div>
-          <div class="timer-box">
-            <div class="timer-head">
-              <span id="timerLabel">До зміни статусу залишилось:</span>
-              <span id="targetHourText"></span>
-            </div>
-            <div class="timer-val is-text" id="countdown">Наразі відключень не заплановано</div>
-            <div class="next-window-box" id="nextWindowBox">
-              <span>Вікно зі світлом:</span>
-              <strong id="nextWindowText">перевірка...</strong>
-            </div>
-          </div>
-        </div>
-
-        <div class="card compact-hide">
-          <button type="button" class="live-spoiler-btn" id="liveSpoilerBtn" aria-expanded="false">
-            <span class="live-spoiler-left">
-              <span class="card-title" id="liveCardTitle">Ситуація по факту • Черга 2.1</span>
-            </span>
-            <span class="live-spoiler-right">
-              <span class="live-badge">LIVE</span>
-              <span class="spoiler-chevron" id="liveSpoilerChevron">▾</span>
-            </span>
-          </button>
-
-          <div class="live-spoiler-body" id="liveSpoilerBody" hidden>
-            <div class="live-status-box" id="liveStatusBox">
-              <div class="live-main-text" id="liveMainText">Поки немає свіжих відміток від людей</div>
-              <div class="live-sub-text" id="liveSubText">Натисніть кнопку нижче, якщо у вас зараз увімкнули або вимкнули світло</div>
-            </div>
-            <div class="live-actions">
-              <button class="vote-btn vote-on" id="btnVoteOn">⚡ Світло є зараз</button>
-              <button class="vote-btn vote-off" id="btnVoteOff">⊘ Вимкнули зараз</button>
-            </div>
-            <div class="vote-hint" id="voteHint"></div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-top">
-            <div class="card-title">Графік на добу</div>
-            <div class="seg-switch">
-              <button class="seg-btn active" id="btnToday">Сьогодні</button>
-              <button class="seg-btn" id="btnTomorrow">Завтра</button>
-            </div>
-          </div>
-
-          <div class="legend-row compact-hide">
-            <span class="legend-item"><i class="sq" style="background:var(--green)"></i>Світло є</span>
-            <span class="legend-item"><i class="sq" style="background:var(--red)"></i>Відключення</span>
-            <span class="legend-item"><i class="sq" style="background:var(--amber)"></i>Можливе</span>
-            <span class="legend-item"><i class="sq" style="background:var(--nodata)"></i>Немає даних</span>
-          </div>
-
-          <div class="bar-wrap">
-            <div class="now-needle" id="nowNeedle" style="left:0%;"></div>
-            <div class="bar-24" id="bar24"></div>
-            <div class="bar-ticks">
-              <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
-            </div>
-          </div>
-
-          <div class="compare-wrap" id="compareWrap" hidden>
-            <div class="compare-head">
-              <span>Порівняння з чергою:</span>
-              <select id="compareQueueSelect" class="compare-select" aria-label="Черга для порівняння"></select>
-            </div>
-            <div class="bar-24 mini" id="compareBar24"></div>
-            <div style="font-size:0.72rem;color:var(--muted);margin-top:5px;" id="compareSummaryText"></div>
-          </div>
-
-          <div class="summary-line">
-            <span>Всього без світла:</span>
-            <strong id="summaryText">0 год</strong>
-          </div>
-          <div class="updated-line" id="updatedRow">
-            <span>Графік оновлено:</span>
-            <span id="scheduleUpdatedText">перевірка...</span>
-          </div>
-          <div class="sources-meta compact-hide" id="sourcesMeta">
-            <span id="sourcesSummaryText">Джерела: перевірка...</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-stack">
-        <div class="card">
-          <div class="card-top">
-            <div class="card-title">Інтервали за графіком</div>
-            <button type="button" class="mini-action-btn compact-hide" id="copyScheduleBtn">📋 Копіювати (сьогодні + завтра)</button>
-          </div>
-          <div class="intervals" id="intervalsList"></div>
-        </div>
-
-        <div class="card compact-hide" id="noticesCard">
-          <div class="card-top">
-            <div class="card-title">Міські сповіщення</div>
-            <span class="live-badge" id="noticesCountBadge">0</span>
-          </div>
-          <div class="street-search-row">
-            <input type="text" id="streetFilterInput" class="street-input" placeholder="Моя вулиця (напр. Корольова, Архітекторська)..." />
-            <button type="button" id="streetClearBtn" class="street-clear-btn" title="Очистити">✕</button>
-          </div>
-          <div class="notices-tabs" id="noticesTabs">
-            <button type="button" class="ntab-btn active" data-cat="all">Усі</button>
-            <button type="button" class="ntab-btn" data-cat="power">⚡ Світло</button>
-            <button type="button" class="ntab-btn" data-cat="water">💧 Вода</button>
-            <button type="button" class="ntab-btn" data-cat="gas">🔥 Газ</button>
-            <button type="button" class="ntab-btn" data-cat="transport">🚎 Транспорт</button>
-          </div>
-          <div class="notices-list" id="noticesList"></div>
-        </div>
-
-        <div class="card compact-hide" id="historyCard">
-          <div class="card-top">
-            <div class="card-title">Історія змін за день</div>
-          </div>
-          <div class="history-list" id="historyList"></div>
-        </div>
-
-        <div class="card compact-hide">
-          <div class="rem-row">
-            <div>
-              <div class="card-title" style="font-size:0.9rem;" id="remTitle">Нагадування за 15 хв</div>
-              <div style="font-size:0.75rem;color:var(--muted);">Попереджати перед відключенням і подачею світла</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="remToggle" />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="rem-select-row">
-            <span>За скільки хвилин попереджати:</span>
-            <select id="remMinutesSelect" class="rem-select" aria-label="Інтервал нагадування">
-              <option value="5">за 5 хв</option>
-              <option value="10">за 10 хв</option>
-              <option value="15" selected>за 15 хв</option>
-              <option value="20">за 20 хв</option>
-              <option value="30">за 30 хв</option>
-              <option value="45">за 45 хв</option>
-              <option value="60">за 60 хв</option>
-            </select>
-          </div>
-          <div class="rem-select-row">
-            <span>Компактний режим (тільки графік):</span>
-            <label class="switch">
-              <input type="checkbox" id="compactToggle" />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <button class="test-btn" id="testNotifBtn">Перевірити як прийде сповіщення</button>
-        </div>
-
-        <div class="compact-restore-bar">
-          <button type="button" class="mini-action-btn" id="restoreFullViewBtn">Показати повний вигляд</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app";
-    const QUEUES = ["1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"];
-    const VOTE_WINDOW_MS = 45 * 60 * 1000;
-    const VOTE_COOLDOWN_MS = 15 * 60 * 1000;
-    const STALE_HOURS_THRESHOLD = 12;
-
-    let currentQueue = "2.1";
-    let compareEnabled = false;
-    let compareQueue = "1.1";
-    let streetQuery = "";
-    let favorites = [];
-    let dayMode = "today";
-    let compactMode = false;
-    let noticeFilter = "all";
-    let expandedNotices = new Set();
-    let scheduleJson = null;
-    let scheduleLastModified = null;
-    let rawVotesMap = null;
-    let remMinutes = 15;
-    let remEnabled = false;
-    let notifiedEventKey = "";
-    let lastIntervalsSig = "";
-    let lastHistorySig = "";
-    let lastNoticesSig = "";
-
-    function getDeviceVoterId() {
-      try {
-        let id = localStorage.getItem("dtek_voter_id");
-        if (!id || !/^[a-z0-9]{12,32}$/.test(id)) {
-          id = "v" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-          localStorage.setItem("dtek_voter_id", id);
-        }
-        return id;
-      } catch (_) {
-        return "v" + Math.random().toString(36).slice(2, 14);
-      }
-    }
-    const VOTER_ID = getDeviceVoterId();
-
-    const remToggle = document.getElementById("remToggle");
-    const remSelect = document.getElementById("remMinutesSelect");
-    const remTitle = document.getElementById("remTitle");
-    const liveSpoilerBtn = document.getElementById("liveSpoilerBtn");
-    const liveSpoilerBody = document.getElementById("liveSpoilerBody");
-    const liveSpoilerChevron = document.getElementById("liveSpoilerChevron");
-    const compactToggle = document.getElementById("compactToggle");
-    const streetInput = document.getElementById("streetFilterInput");
-    const compareWrap = document.getElementById("compareWrap");
-    const toggleCompareBtn = document.getElementById("toggleCompareBtn");
-    const refreshNowBtn = document.getElementById("refreshNowBtn");
-
-    try {
-      currentQueue = localStorage.getItem("dtek_q") || "2.1";
-      const savedCmpQ = localStorage.getItem("dtek_cmp_q");
-      if (savedCmpQ && QUEUES.includes(savedCmpQ)) compareQueue = savedCmpQ;
-      compareEnabled = localStorage.getItem("dtek_cmp_on") === "1";
-      streetQuery = localStorage.getItem("dtek_street_q") || "";
-      const savedMins = parseInt(localStorage.getItem("dtek_rem_mins"), 10);
-      if ([5, 10, 15, 20, 30, 45, 60].includes(savedMins)) {
-        remMinutes = savedMins;
-      }
-      remEnabled = localStorage.getItem("dtek_rem_on") === "1";
-      compactMode = localStorage.getItem("dtek_compact") === "1";
-      const savedFavs = JSON.parse(localStorage.getItem("dtek_favs") || "null");
-      if (Array.isArray(savedFavs)) {
-        favorites = savedFavs.filter(q => QUEUES.includes(q)).slice(0, 4);
-      }
-    } catch (_) {}
-
-    streetInput.value = streetQuery;
-
-    function applyCompareState(enabled) {
-      compareEnabled = Boolean(enabled);
-      compareWrap.hidden = !compareEnabled;
-      toggleCompareBtn.classList.toggle("cmp-active", compareEnabled);
-      try { localStorage.setItem("dtek_cmp_on", compareEnabled ? "1" : "0"); } catch (_) {}
-    }
-    applyCompareState(compareEnabled);
-
-    toggleCompareBtn.onclick = () => {
-      applyCompareState(!compareEnabled);
-      render();
-    };
-
-    function applyCompactMode(enabled) {
-      compactMode = Boolean(enabled);
-      document.body.classList.toggle("compact", compactMode);
-      compactToggle.checked = compactMode;
-      try { localStorage.setItem("dtek_compact", compactMode ? "1" : "0"); } catch (_) {}
-    }
-    applyCompactMode(compactMode);
-
-    remSelect.value = String(remMinutes);
-    remToggle.checked = remEnabled;
-    remTitle.textContent = `Нагадування за ${remMinutes} хв`;
-
-    function updateOfflineBadge() {
-      const badge = document.getElementById("offlineBadge");
-      badge.hidden = navigator.onLine !== false;
-    }
-    window.addEventListener("online", () => { updateOfflineBadge(); loadData(); loadLiveStatus(); });
-    window.addEventListener("offline", updateOfflineBadge);
-    updateOfflineBadge();
-
-    refreshNowBtn.onclick = async () => {
-      refreshNowBtn.classList.add("spinning");
-      try {
-        if ("serviceWorker" in navigator) {
-          const reg = await navigator.serviceWorker.getRegistration();
-          if (reg) await reg.update().catch(() => {});
-        }
-        await Promise.all([loadData(true), loadLiveStatus()]);
-      } finally {
-        setTimeout(() => refreshNowBtn.classList.remove("spinning"), 400);
-      }
-    };
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
-        loadData();
-        loadLiveStatus();
-      }
-    });
-
-    compactToggle.onchange = () => applyCompactMode(compactToggle.checked);
-    document.getElementById("restoreFullViewBtn").onclick = () => applyCompactMode(false);
-
-    streetInput.oninput = () => {
-      streetQuery = streetInput.value.trim();
-      try { localStorage.setItem("dtek_street_q", streetQuery); } catch (_) {}
-      lastNoticesSig = "";
-      renderNoticesCard();
-    };
-    document.getElementById("streetClearBtn").onclick = () => {
-      streetQuery = "";
-      streetInput.value = "";
-      try { localStorage.removeItem("dtek_street_q"); } catch (_) {}
-      lastNoticesSig = "";
-      renderNoticesCard();
-    };
-
-    function saveFavorites() {
-      try { localStorage.setItem("dtek_favs", JSON.stringify(favorites)); } catch (_) {}
-    }
-
-    function renderFavoritesBar() {
-      const chipsEl = document.getElementById("favChips");
-      const starBtn = document.getElementById("toggleFavBtn");
-      chipsEl.innerHTML = "";
-
-      if (favorites.length === 0) {
-        const emptyHint = document.createElement("span");
-        emptyHint.className = "fav-empty";
-        emptyHint.textContent = "Обраних черг немає";
-        chipsEl.appendChild(emptyHint);
-      } else {
-        favorites.forEach(q => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "fav-chip" + (q === currentQueue ? " active" : "");
-          btn.textContent = "Черга " + q;
-          btn.onclick = () => setActiveQueue(q);
-          chipsEl.appendChild(btn);
-        });
-      }
-
-      const isStarred = favorites.includes(currentQueue);
-      starBtn.classList.toggle("starred", isStarred);
-      starBtn.textContent = isStarred ? "★ Прибрати" : "☆ В обране";
-    }
-
-    document.getElementById("toggleFavBtn").onclick = () => {
-      if (favorites.includes(currentQueue)) {
-        favorites = favorites.filter(q => q !== currentQueue);
-      } else {
-        favorites = [currentQueue, ...favorites.filter(q => q !== currentQueue)].slice(0, 4);
-      }
-      saveFavorites();
-      renderFavoritesBar();
-    };
-
-    liveSpoilerBtn.onclick = () => {
-      const isOpen = liveSpoilerBtn.getAttribute("aria-expanded") === "true";
-      liveSpoilerBtn.setAttribute("aria-expanded", String(!isOpen));
-      liveSpoilerBody.hidden = isOpen;
-      liveSpoilerChevron.textContent = isOpen ? "▾" : "▴";
-    };
-
-    document.querySelectorAll("#noticesTabs .ntab-btn").forEach(btn => {
-      btn.onclick = () => {
-        noticeFilter = btn.getAttribute("data-cat") || "all";
-        document.querySelectorAll("#noticesTabs .ntab-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        lastNoticesSig = "";
-        renderNoticesCard();
-      };
-    });
-
-    remSelect.onchange = () => {
-      remMinutes = parseInt(remSelect.value, 10) || 15;
-      remTitle.textContent = `Нагадування за ${remMinutes} хв`;
-      notifiedEventKey = "";
-      try { localStorage.setItem("dtek_rem_mins", String(remMinutes)); } catch (_) {}
-      checkReminder();
-    };
-
-    remToggle.onchange = async () => {
-      if (remToggle.checked && "Notification" in window && Notification.permission === "default") {
-        const perm = await Notification.requestPermission();
-        if (perm !== "granted") remToggle.checked = false;
-      }
-      remEnabled = remToggle.checked;
-      try { localStorage.setItem("dtek_rem_on", remEnabled ? "1" : "0"); } catch (_) {}
-      if (remEnabled) checkReminder();
-    };
-
-    document.getElementById("changeCloseBtn").onclick = () => {
-      document.getElementById("changeBanner").classList.remove("show");
-    };
-
-    const qSelect = document.getElementById("queueSelect");
-    const cmpSelect = document.getElementById("compareQueueSelect");
-    QUEUES.forEach(q => {
-      const opt = document.createElement("option");
-      opt.value = q;
-      opt.textContent = "Черга " + q;
-      if (q === currentQueue) opt.selected = true;
-      qSelect.appendChild(opt);
-
-      const cOpt = document.createElement("option");
-      cOpt.value = q;
-      cOpt.textContent = "Черга " + q;
-      if (q === compareQueue) cOpt.selected = true;
-      cmpSelect.appendChild(cOpt);
-    });
-
-    cmpSelect.onchange = () => {
-      compareQueue = cmpSelect.value;
-      try { localStorage.setItem("dtek_cmp_q", compareQueue); } catch (_) {}
-      render();
-    };
-
-    function setActiveQueue(q) {
-      currentQueue = q;
-      qSelect.value = q;
-      notifiedEventKey = "";
-      rawVotesMap = null;
-      lastIntervalsSig = "";
-      lastHistorySig = "";
-      const hintEl = document.getElementById("voteHint");
-      hintEl.textContent = "";
-      hintEl.classList.remove("warn");
-      document.getElementById("changeBanner").classList.remove("show");
-      try { localStorage.setItem("dtek_q", currentQueue); } catch (_) {}
-      renderFavoritesBar();
-      checkScheduleChanges(false);
-      render();
-      loadLiveStatus();
-    }
-
-    qSelect.onchange = () => setActiveQueue(qSelect.value);
-
-    const themeBtnEl = document.getElementById("themeBtn");
-    const themeMetaEl = document.querySelector('meta[name="theme-color"]');
-    const sysLightMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
-    const sysDarkMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-    let themePref = "auto"; // "auto" | "light" | "dark"
-
-    function detectSystemLight() {
-      try {
-        if (sysLightMedia && sysLightMedia.matches) return true;
-        if (sysDarkMedia && sysDarkMedia.matches) return false;
-      } catch (_) {}
-      return false;
-    }
-
-    function resolveIsLight(pref) {
-      if (pref === "light") return true;
-      if (pref === "dark") return false;
-      return detectSystemLight();
-    }
-
-    function applyThemePref(pref, persist = false) {
-      themePref = pref;
-      const isLight = resolveIsLight(pref);
-      document.body.classList.toggle("light", isLight);
-      if (themeBtnEl) {
-        if (pref === "auto") {
-          themeBtnEl.textContent = "◐";
-          themeBtnEl.title = isLight ? "Тема: Авто (світла)" : "Тема: Авто (темна)";
-        } else if (pref === "light") {
-          themeBtnEl.textContent = "☀";
-          themeBtnEl.title = "Тема: Світла";
-        } else {
-          themeBtnEl.textContent = "☾";
-          themeBtnEl.title = "Тема: Темна";
-        }
-      }
-      if (themeMetaEl) {
-        themeMetaEl.setAttribute("content", isLight ? "#f1f5f9" : "#090d16");
-      }
-      if (persist) {
-        try {
-          if (pref === "auto") localStorage.removeItem("dtek_theme_override");
-          else localStorage.setItem("dtek_theme_override", pref);
-        } catch (_) {}
-      }
-    }
-
-    function syncAutoThemeIfNeeded() {
-      if (themePref === "auto") {
-        applyThemePref("auto", false);
-      }
-    }
-
-    (function initAutoTheme() {
-      let savedTheme = null;
-      try { savedTheme = localStorage.getItem("dtek_theme_override"); } catch (_) {}
-      if (savedTheme === "light" || savedTheme === "dark") {
-        applyThemePref(savedTheme, false);
-      } else {
-        applyThemePref("auto", false);
-      }
-      [sysLightMedia, sysDarkMedia].forEach((mq) => {
-        if (!mq) return;
-        const onChange = () => syncAutoThemeIfNeeded();
-        if (typeof mq.addEventListener === "function") {
-          mq.addEventListener("change", onChange);
-        } else if (typeof mq.addListener === "function") {
-          mq.addListener(onChange);
-        }
-      });
-      window.addEventListener("focus", syncAutoThemeIfNeeded);
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") syncAutoThemeIfNeeded();
-      });
-      setInterval(syncAutoThemeIfNeeded, 2000);
-    })();
-
-    themeBtnEl.onclick = () => {
-      const order = ["auto", "light", "dark"];
-      const nextPref = order[(order.indexOf(themePref) + 1) % order.length];
-      applyThemePref(nextPref, true);
-    };
-
-    document.getElementById("btnToday").onclick = () => {
-      dayMode = "today";
-      lastIntervalsSig = "";
-      document.getElementById("btnToday").classList.add("active");
-      document.getElementById("btnTomorrow").classList.remove("active");
-      render();
-    };
-    document.getElementById("btnTomorrow").onclick = () => {
-      dayMode = "tomorrow";
-      lastIntervalsSig = "";
-      document.getElementById("btnTomorrow").classList.add("active");
-      document.getElementById("btnToday").classList.remove("active");
-      markTomorrowScheduleSeen(currentQueue);
-      render();
-    };
-
-    function queueKey(q) { return q.replace(".", "_"); }
-    function pad(n) { return String(n).padStart(2, "0"); }
-    function slotToTime(slot) {
-      const clamped = Math.max(0, Math.min(48, slot));
-      const h = Math.floor(clamped / 2);
-      const m = (clamped % 2) * 30;
-      return `${pad(h)}:${pad(m)}`;
-    }
-    function formatDurationHours(slotsCount) {
-      const hrs = slotsCount / 2;
-      const formatted = Number.isInteger(hrs) ? String(hrs) : hrs.toFixed(1);
-      return `${formatted} год`;
-    }
-    function getYellowLabel(prevState) {
-      return prevState === 1 ? "Можливе включення" : "Можливе відключення";
-    }
-    function formatAgo(msDiff) {
-      const mins = Math.max(0, Math.floor(msDiff / 60000));
-      if (mins < 1) return "щойно";
-      return `${mins} хв тому`;
-    }
-    function formatVotesText(count) {
-      return count === 1 ? "1 користувачем" : `${count} користувачами`;
-    }
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function parseUpdatedDate(rawVal) {
-      if (!rawVal) return null;
-      if (typeof rawVal === "string" && /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(:\d{2})?$/.test(rawVal.trim())) {
-        const isoLike = rawVal.trim().replace(" ", "T") + "+02:00";
-        const parsed = new Date(isoLike);
-        if (!isNaN(parsed.getTime())) return parsed;
-      }
-      const dt = new Date(rawVal);
-      return isNaN(dt.getTime()) ? null : dt;
-    }
-
-    function formatUpdatedDate(rawVal) {
-      const dt = parseUpdatedDate(rawVal);
-      if (!dt) return typeof rawVal === "string" ? rawVal : null;
-      const now = new Date();
-      const isSameDay =
-        dt.getDate() === now.getDate() &&
-        dt.getMonth() === now.getMonth() &&
-        dt.getFullYear() === now.getFullYear();
-
-      const timeStr = `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
-      if (isSameDay) return `сьогодні о ${timeStr}`;
-
-      const months = ["січ","лют","бер","квіт","трав","черв","лип","серп","вер","жовт","лист","груд"];
-      return `${dt.getDate()} ${months[dt.getMonth()]} о ${timeStr}`;
-    }
-
-    function getScheduleFreshnessInfo() {
-      let rawField = null;
-      if (scheduleJson) {
-        rawField =
-          scheduleJson.updated_at ||
-          scheduleJson.updatedAt ||
-          scheduleJson.last_updated ||
-          scheduleJson.timestamp;
-      }
-      const dt = parseUpdatedDate(rawField) || parseUpdatedDate(scheduleLastModified);
-      const label = formatUpdatedDate(rawField) || formatUpdatedDate(scheduleLastModified) || "невідомо";
-
-      if (!dt) return { label, isStale: true, ageHours: null, dt: null };
-      const ageHours = (Date.now() - dt.getTime()) / (1000 * 60 * 60);
-      return {
-        label,
-        isStale: ageHours >= STALE_HOURS_THRESHOLD,
-        ageHours: Math.floor(ageHours),
-        dt
-      };
-    }
-
-    function renderEmergencyBanner() {
-      const banner = document.getElementById("emergencyBanner");
-      const textEl = document.getElementById("emergencyBannerText");
-      const metaEl = document.getElementById("emergencyBannerMeta");
-      const em = scheduleJson && scheduleJson.emergency;
-      if (em && em.active) {
-        textEl.textContent = em.text || "В Одеській області застосовані екстрені відключення.";
-        metaEl.textContent = em.time ? `Зафіксовано о ${em.time}` : "";
-        banner.classList.add("show");
-      } else {
-        banner.classList.remove("show");
-      }
-    }
-
-    function isNoticeOutdatedInUi(item) {
-      if (!item) return false;
-      const combined = `${item.title || ""}\n${item.text || ""}`;
-      const now = new Date();
-      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      const uaMonths = {
-        "січ": 0, "лют": 1, "бер": 2, "квіт": 3, "трав": 4, "черв": 5,
-        "лип": 6, "серп": 7, "вер": 8, "жовт": 9, "лист": 10, "груд": 11
-      };
-      const extractedTimes = [];
-
-      const uaRe = /\b(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?\s+(січ\w*|лют\w*|бер\w*|квіт\w*|трав\w*|черв\w*|лип\w*|серп\w*|вер\w*|жовт\w*|лист\w*|груд\w*)(?:\s+(20\d{2}))?/gi;
-      let m;
-      while ((m = uaRe.exec(combined)) !== null) {
-        const d1 = parseInt(m[1], 10);
-        const d2 = m[2] ? parseInt(m[2], 10) : d1;
-        const monPrefix = (m[3] || "").toLowerCase().slice(0, 4);
-        const yr = m[4] ? parseInt(m[4], 10) : now.getFullYear();
-        let mIdx = null;
-        for (const [k, v] of Object.entries(uaMonths)) {
-          if (monPrefix.startsWith(k)) { mIdx = v; break; }
-        }
-        if (mIdx === null) continue;
-        const maxDay = Math.max(d1, d2);
-        const cand = new Date(yr, mIdx, maxDay);
-        if (!isNaN(cand.getTime())) {
-          extractedTimes.push(cand.getTime());
-        }
-      }
-
-      const numRe = /\b(\d{1,2})[\.\/](\d{1,2})(?:[\.\/](20\d{2}))?\b/g;
-      while ((m = numRe.exec(combined)) !== null) {
-        const dI = parseInt(m[1], 10);
-        const mI = parseInt(m[2], 10);
-        const yr = m[3] ? parseInt(m[3], 10) : now.getFullYear();
-        if (dI >= 1 && dI <= 31 && mI >= 1 && mI <= 12) {
-          const cand = new Date(yr, mI - 1, dI);
-          if (!isNaN(cand.getTime()) && Math.abs(todayMidnight - cand.getTime()) <= 60 * 86400000) {
-            extractedTimes.push(cand.getTime());
-          }
-        }
-      }
-
-      if (extractedTimes.length === 0) return false;
-      if (extractedTimes.some(t => t >= todayMidnight)) return false;
-      return true;
-    }
-
-    function getStreetTokens() {
-      if (!streetQuery) return [];
-      return streetQuery
-        .split(/[,;]+/)
-        .map(s => s.trim().toLowerCase())
-        .filter(s => s.length >= 3);
-    }
-
-    function findMatchedStreetTerms(item, tokens) {
-      if (!tokens.length || !item) return [];
-      const hay = `${item.title || ""}\n${item.text || ""}`.toLowerCase();
-      return tokens.filter(t => hay.includes(t));
-    }
-
-    function highlightTextWithTokens(rawText, tokens) {
-      const escaped = escapeHtml(rawText || "");
-      if (!tokens.length) return escaped;
-      let out = escaped;
-      tokens.forEach(tok => {
-        const safeTok = escapeHtml(tok).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        if (!safeTok) return;
-        const re = new RegExp(`(${safeTok})`, "gi");
-        out = out.replace(re, "<mark>$1</mark>");
-      });
-      return out;
-    }
-
-    function renderNoticesCard() {
-      const listEl = document.getElementById("noticesList");
-      const countBadge = document.getElementById("noticesCountBadge");
-      const rawNotices = (scheduleJson && Array.isArray(scheduleJson.notices)) ? scheduleJson.notices : [];
-      const tokens = getStreetTokens();
-
-      let validNotices = rawNotices
-        .filter(n => !isNoticeOutdatedInUi(n))
-        .map((n, origIdx) => ({
-          item: n,
-          origIdx,
-          matches: findMatchedStreetTerms(n, tokens)
-        }));
-
-      if (noticeFilter !== "all") {
-        validNotices = validNotices.filter(x => x.item && x.item.category === noticeFilter);
-      }
-
-      if (tokens.length > 0) {
-        validNotices.sort((a, b) => (b.matches.length > 0 ? 1 : 0) - (a.matches.length > 0 ? 1 : 0));
-      }
-
-      countBadge.textContent = String(validNotices.length);
-
-      const sig = `${noticeFilter}|${streetQuery}|${validNotices.length}|` +
-        validNotices.map(x => `${x.item.category}:${x.item.time}:${x.item.title}:${x.matches.length}`).join(";") +
-        "|" + [...expandedNotices].join(",");
-      if (sig === lastNoticesSig) return;
-      lastNoticesSig = sig;
-
-      if (!validNotices.length) {
-        const emptyText = noticeFilter === "all"
-          ? "Свіжих міських оголошень по світлу, воді чи газу поки немає."
-          : "У цій категорії свіжих оголошень поки немає.";
-        listEl.innerHTML = `<div class="notice-box" style="padding:11px;">${emptyText}</div>`;
-        return;
-      }
-
-      const catMeta = {
-        power: { label: "⚡ Світло / Ремонти", cls: "ncat-power" },
-        water: { label: "💧 Вода", cls: "ncat-water" },
-        gas: { label: "🔥 Газ", cls: "ncat-gas" },
-        transport: { label: "🚎 Транспорт", cls: "ncat-transport" }
-      };
-
-      const frag = document.createDocumentFragment();
-      validNotices.forEach(({ item, origIdx, matches }) => {
-        const key = `${item.category || "power"}-${item.time || ""}-${origIdx}`;
-        const hasMatch = matches.length > 0;
-        const isOpen = expandedNotices.has(key) || hasMatch;
-        const meta = catMeta[item.category] || catMeta.power;
-
-        const card = document.createElement("div");
-        card.className = "notice-item" + (hasMatch ? " addr-match" : "");
-        card.onclick = () => {
-          if (expandedNotices.has(key)) expandedNotices.delete(key);
-          else expandedNotices.add(key);
-          lastNoticesSig = "";
-          renderNoticesCard();
-        };
-
-        function formatNoticeDateTime(nItem) {
-          const rawTime = String((nItem && nItem.time) || "").trim();
-          const rawDate = String((nItem && nItem.date) || "").trim();
-          const months = ["січ","лют","бер","квіт","трав","черв","лип","серп","вер","жовт","лист","груд"];
-          const nowObj = new Date();
-          const todayStart = new Date(nowObj.getFullYear(), nowObj.getMonth(), nowObj.getDate()).getTime();
-          const dayMs = 86400000;
-
-          function labelForDay(y, m1, d1) {
-            const targetStart = new Date(y, m1 - 1, d1).getTime();
-            const diffDays = Math.round((todayStart - targetStart) / dayMs);
-            if (diffDays === 0) return "сьогодні";
-            if (diffDays === 1) return "вчора";
-            const monName = months[m1 - 1] || pad(m1);
-            return `${d1} ${monName}`;
-          }
-
-          let hm = rawTime;
-          let parsedDatePart = rawDate;
-
-          const isoMatch = rawTime.match(/^(\d{4})-(\d{2})-(\d{2})[T\s]+(\d{2}:\d{2})/);
-          if (isoMatch) {
-            parsedDatePart = `${isoMatch[3]}.${isoMatch[2]}.${isoMatch[1]}`;
-            hm = isoMatch[4];
-          } else {
-            const dmyMatch = rawTime.match(/^(\d{1,2})[\.\/](\d{1,2})(?:[\.\/](\d{2,4}))?[\s,]+(\d{1,2}:\d{2})/);
-            if (dmyMatch) {
-              const yrRaw = dmyMatch[3] ? parseInt(dmyMatch[3], 10) : nowObj.getFullYear();
-              const yr = yrRaw < 100 ? 2000 + yrRaw : yrRaw;
-              parsedDatePart = `${dmyMatch[1]}.${dmyMatch[2]}.${yr}`;
-              hm = dmyMatch[4];
-            }
-          }
-
-          if (parsedDatePart) {
-            const parts = parsedDatePart.split(/[\.\/\-]/);
-            if (parts.length >= 2) {
-              let d1, m1, y1;
-              if (parts[0].length === 4) {
-                y1 = parseInt(parts[0], 10);
-                m1 = parseInt(parts[1], 10);
-                d1 = parseInt(parts[2] || nowObj.getDate(), 10);
-              } else {
-                d1 = parseInt(parts[0], 10);
-                m1 = parseInt(parts[1], 10);
-                const yrRaw = parts[2] ? parseInt(parts[2], 10) : nowObj.getFullYear();
-                y1 = yrRaw < 100 ? 2000 + yrRaw : yrRaw;
-              }
-              if (d1 >= 1 && d1 <= 31 && m1 >= 1 && m1 <= 12) {
-                const dLabel = labelForDay(y1, m1, d1);
-                return hm ? `${dLabel}, ${hm}` : dLabel;
-              }
-            }
-            return hm ? `${parsedDatePart}, ${hm}` : parsedDatePart;
-          }
-
-          return hm;
-        }
-
-        const srcText = item.source ? `${escapeHtml(item.source)} • ` : "";
-        const dtLabel = formatNoticeDateTime(item);
-        const matchPillHtml = hasMatch
-          ? `<div class="notice-match-pill">⚠️ Знайдено вашу вулицю: ${escapeHtml(matches.join(", "))}</div>`
-          : "";
-        const bodyHtml = isOpen
-          ? `<div class="notice-item-body">${highlightTextWithTokens(item.text || item.title, matches)}</div>`
-          : `<div class="notice-expand-hint">Натисніть, щоб прочитати повністю ▾</div>`;
-
-        card.innerHTML = `
-          <div class="notice-item-head">
-            <span class="notice-cat-badge ${meta.cls}">${meta.label}</span>
-            <span class="notice-item-meta">${srcText}${escapeHtml(dtLabel)}</span>
-          </div>
-          ${matchPillHtml}
-          <div class="notice-item-title">${escapeHtml(item.title || "")}</div>
-          ${bodyHtml}
-        `;
-        frag.appendChild(card);
-      });
-
-      listEl.innerHTML = "";
-      listEl.appendChild(frag);
-    }
-
-    function expandHoursToSlots(hoursList) {
-      const set = new Set();
-      (hoursList || []).forEach(h => {
-        if (typeof h === "number" && h >= 0 && h < 24) {
-          set.add(h * 2);
-          set.add(h * 2 + 1);
-        }
-      });
-      return [...set].sort((a, b) => a - b);
-    }
-
-    function getRawSlotsFor(q, mode = "today") {
-      if (!scheduleJson) return [];
-      if (mode === "tomorrow") {
-        if (scheduleJson.tomorrow_queues_30m && Array.isArray(scheduleJson.tomorrow_queues_30m[q])) {
-          return [...new Set(scheduleJson.tomorrow_queues_30m[q].filter(s => typeof s === "number" && s >= 0 && s < 48))].sort((a, b) => a - b);
-        }
-        if (scheduleJson.tomorrow_queues && Array.isArray(scheduleJson.tomorrow_queues[q])) {
-          return expandHoursToSlots(scheduleJson.tomorrow_queues[q]);
-        }
-        return [];
-      }
-      if (scheduleJson.queues_30m && Array.isArray(scheduleJson.queues_30m[q])) {
-        return [...new Set(scheduleJson.queues_30m[q].filter(s => typeof s === "number" && s >= 0 && s < 48))].sort((a, b) => a - b);
-      }
-      if (scheduleJson.queues && Array.isArray(scheduleJson.queues[q])) {
-        return expandHoursToSlots(scheduleJson.queues[q]);
-      }
-      return [];
-    }
-
-    function getMaybeSlotsFor(q, mode = "today") {
-      if (!scheduleJson) return [];
-      if (mode === "tomorrow") {
-        if (scheduleJson.tomorrow_maybe_queues_30m && Array.isArray(scheduleJson.tomorrow_maybe_queues_30m[q])) {
-          return scheduleJson.tomorrow_maybe_queues_30m[q].filter(s => typeof s === "number" && s >= 0 && s < 48);
-        }
-        if (scheduleJson.tomorrow_maybe_queues && Array.isArray(scheduleJson.tomorrow_maybe_queues[q])) {
-          return expandHoursToSlots(scheduleJson.tomorrow_maybe_queues[q]);
-        }
-        return [];
-      }
-      if (scheduleJson.maybe_queues_30m && Array.isArray(scheduleJson.maybe_queues_30m[q])) {
-        return scheduleJson.maybe_queues_30m[q].filter(s => typeof s === "number" && s >= 0 && s < 48);
-      }
-      if (scheduleJson.maybe_queues && Array.isArray(scheduleJson.maybe_queues[q])) {
-        return expandHoursToSlots(scheduleJson.maybe_queues[q]);
-      }
-      return [];
-    }
-
-    function getQueueIntervalsSummaryText(q, mode = "today") {
-      if (!scheduleJson) return "немає даних";
-      const slots = getRawSlotsFor(q, mode);
-      if (slots.length === 0) {
-        const noOut = Array.isArray(scheduleJson.no_outage_queues) && scheduleJson.no_outage_queues.includes(q);
-        return noOut ? "без відключень" : (mode === "tomorrow" ? "ще не опубліковано" : "відключень немає");
-      }
-      const arr = new Array(48).fill(0);
-      slots.forEach(s => { arr[s] = 1; });
-      const ranges = [];
-      let st = null;
-      for (let s = 0; s <= 48; s++) {
-        if (s < 48 && arr[s] === 1 && st === null) st = s;
-        else if ((s === 48 || arr[s] !== 1) && st !== null) {
-          ranges.push(`${slotToTime(st)}–${slotToTime(s)}`);
-          st = null;
-        }
-      }
-      return ranges.length ? ranges.join(", ") : "відключень немає";
-    }
-
-    function recordLocalHistorySnapshot() {
-      if (!scheduleJson) return;
-      const dt = parseUpdatedDate(scheduleJson.updated_at) || new Date();
-      const dayKey = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
-      const timeLabel = `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
-      const summary = getQueueIntervalsSummaryText(currentQueue, "today");
-      const storageKey = `dtek_hist_${dayKey}_${queueKey(currentQueue)}`;
-
-      try {
-        let items = JSON.parse(localStorage.getItem(storageKey) || "[]");
-        if (!Array.isArray(items)) items = [];
-        const lastItem = items[items.length - 1];
-        if (!lastItem || lastItem.summary !== summary) {
-          items.push({ time: timeLabel, summary });
-          items = items.slice(-10);
-          localStorage.setItem(storageKey, JSON.stringify(items));
-        }
-      } catch (_) {}
-    }
-
-    function renderHistoryCard() {
-      const listEl = document.getElementById("historyList");
-      const now = new Date();
-      const dayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-      const storageKey = `dtek_hist_${dayKey}_${queueKey(currentQueue)}`;
-
-      let items = [];
-      try {
-        const parsed = JSON.parse(localStorage.getItem(storageKey) || "[]");
-        if (Array.isArray(parsed)) items = parsed;
-      } catch (_) {}
-
-      const sig = `${currentQueue}|` + items.map(i => `${i.time}:${i.summary}`).join(";");
-      if (sig === lastHistorySig) return;
-      lastHistorySig = sig;
-
-      if (!items.length) {
-        listEl.innerHTML = `<div class="notice-box" style="padding:10px;">Поки зафіксовано поточний стан для черги ${currentQueue}. Зміни за день з'являться автоматично.</div>`;
-        return;
-      }
-
-      const frag = document.createDocumentFragment();
-      [...items].reverse().forEach(item => {
-        const row = document.createElement("div");
-        row.className = "history-item";
-        row.innerHTML = `<span>${escapeHtml(item.summary)}</span><span class="history-time">${escapeHtml(item.time)}</span>`;
-        frag.appendChild(row);
-      });
-      listEl.innerHTML = "";
-      listEl.appendChild(frag);
-    }
-
-    function renderSourcesMeta() {
-      const el = document.getElementById("sourcesSummaryText");
-      if (!scheduleJson || !scheduleJson.sources || typeof scheduleJson.sources !== "object") {
-        el.textContent = "Джерела: стандартний оновлений графік";
-        return;
-      }
-      const entries = Object.entries(scheduleJson.sources);
-      const okCount = entries.filter(([, v]) => typeof v === "string" && v.startsWith("ok")).length;
-      const statusLabel = scheduleJson.status ? ` • ${scheduleJson.status}` : "";
-      el.textContent = `Джерел активних: ${okCount}/${entries.length}${statusLabel}`;
-    }
-
-    function getQueueSignature(q) {
-      if (!scheduleJson) return "";
-      const todayArr = getRawSlotsFor(q, "today");
-      const tomArr = getRawSlotsFor(q, "tomorrow");
-      return JSON.stringify({ t: todayArr, tm: tomArr });
-    }
-
-    function checkScheduleChanges(notifyUser = true) {
-      if (!scheduleJson) return;
-      const sig = getQueueSignature(currentQueue);
-      if (!sig) return;
-
-      const storeKey = `dtek_sig_${queueKey(currentQueue)}`;
-      try {
-        const prevSig = localStorage.getItem(storeKey);
-        if (!prevSig) {
-          localStorage.setItem(storeKey, sig);
-          return;
-        }
-        if (prevSig !== sig) {
-          localStorage.setItem(storeKey, sig);
-          if (notifyUser) {
-            const banner = document.getElementById("changeBanner");
-            document.getElementById("changeBannerSub").textContent =
-              `Для черги ${currentQueue} оновився розклад відключень.`;
-            banner.classList.add("show");
-
-            if (remToggle.checked) {
-              sendBrowserNotification(
-                `ДТЕК Одеса • Черга ${currentQueue}`,
-                `Графік відключень для черги ${currentQueue} змінився!`
-              );
-            }
-          }
-        }
-      } catch (_) {}
-    }
-
-    function renderLiveBox() {
-      document.getElementById("liveCardTitle").textContent = `Ситуація по факту • Черга ${currentQueue}`;
-      const box = document.getElementById("liveStatusBox");
-      const mainEl = document.getElementById("liveMainText");
-      const subEl = document.getElementById("liveSubText");
-
-      box.classList.remove("is-off", "is-on", "is-split");
-
-      const now = Date.now();
-      let onCount = 0;
-      let offCount = 0;
-      let latestOnTs = 0;
-      let latestOffTs = 0;
-
-      if (rawVotesMap && typeof rawVotesMap === "object") {
-        Object.values(rawVotesMap).forEach(v => {
-          if (!v || typeof v.ts !== "number" || (now - v.ts > VOTE_WINDOW_MS)) return;
-          if (v.status === "on") {
-            onCount++;
-            if (v.ts > latestOnTs) latestOnTs = v.ts;
-          } else if (v.status === "off") {
-            offCount++;
-            if (v.ts > latestOffTs) latestOffTs = v.ts;
-          }
-        });
-      }
-
-      if (onCount === 0 && offCount === 0) {
-        mainEl.textContent = "Поки немає свіжих відміток за останні 45 хв";
-        subEl.textContent = "Натисніть кнопку нижче, якщо у вас зараз увімкнули або вимкнули світло";
-        return;
-      }
-
-      if (offCount > onCount) {
-        box.classList.add("is-off");
-        mainEl.textContent = "⊘ По факту: світла немає";
-        const splitNote = onCount > 0 ? ` (${offCount} за «немає» / ${onCount} за «є»)` : "";
-        subEl.textContent = `Підтверджено ${formatVotesText(offCount)}${splitNote} • ${formatAgo(now - latestOffTs)}`;
-      } else if (onCount > offCount) {
-        box.classList.add("is-on");
-        mainEl.textContent = "⚡ По факту: світло є";
-        const splitNote = offCount > 0 ? ` (${onCount} за «є» / ${offCount} за «немає»)` : "";
-        subEl.textContent = `Підтверджено ${formatVotesText(onCount)}${splitNote} • ${formatAgo(now - latestOnTs)}`;
-      } else {
-        box.classList.add("is-split");
-        mainEl.textContent = "◐ Думки розділились (порівну)";
-        subEl.textContent = `${onCount} за «світло є» • ${offCount} за «вимкнули» за останні 45 хв`;
-      }
-    }
-
-    async function loadLiveStatus() {
-      try {
-        const res = await fetch(`${FIREBASE_DB_URL}/votes/${queueKey(currentQueue)}.json?t=${Date.now()}`, {
-          cache: "no-store"
-        });
-        if (res.ok) {
-          rawVotesMap = await res.json();
-          renderLiveBox();
-        }
-      } catch (_) {}
-    }
-
-    async function submitLiveVote(newStatus) {
-      const hintEl = document.getElementById("voteHint");
-      const btnOn = document.getElementById("btnVoteOn");
-      const btnOff = document.getElementById("btnVoteOff");
-
-      const storageKey = `dtek_voted_${queueKey(currentQueue)}`;
-      try {
-        const prevRaw = localStorage.getItem(storageKey);
-        if (prevRaw) {
-          const prev = JSON.parse(prevRaw);
-          if (prev && typeof prev.time === "number" && (Date.now() - prev.time < VOTE_COOLDOWN_MS)) {
-            const waitMin = Math.ceil((VOTE_COOLDOWN_MS - (Date.now() - prev.time)) / 60000);
-            hintEl.classList.add("warn");
-            hintEl.textContent = `Ви вже щойно проголосували — повторний натиск не зараховано (можна через ${waitMin} хв).`;
-            return;
-          }
-        }
-      } catch (_) {}
-
-      btnOn.disabled = true;
-      btnOff.disabled = true;
-      hintEl.classList.remove("warn");
-      hintEl.textContent = "Зберігаємо ваш голос...";
-
-      try {
-        const payload = { status: newStatus, ts: Date.now() };
-        const putRes = await fetch(`${FIREBASE_DB_URL}/votes/${queueKey(currentQueue)}/${VOTER_ID}.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (!putRes.ok) throw new Error("Write failed");
-
-        if (!rawVotesMap || typeof rawVotesMap !== "object") rawVotesMap = {};
-        rawVotesMap[VOTER_ID] = payload;
-        renderLiveBox();
-
-        try {
-          localStorage.setItem(storageKey, JSON.stringify({ status: newStatus, time: Date.now() }));
-        } catch (_) {}
-        hintEl.textContent = "Дякуємо! Ваш голос зараховано у загальну статистику черги.";
-      } catch (err) {
-        hintEl.classList.add("warn");
-        hintEl.textContent = "Не вдалося зберегти. Перевірте інтернет або правила Firebase.";
-      } finally {
-        btnOn.disabled = false;
-        btnOff.disabled = false;
-      }
-    }
-
-    document.getElementById("btnVoteOn").onclick = () => submitLiveVote("on");
-    document.getElementById("btnVoteOff").onclick = () => submitLiveVote("off");
-
-    function getTomorrowScheduleSignature(q = currentQueue) {
-      const slots = getRawSlotsFor(q, "tomorrow");
-      if (!slots.length) return "";
-      const maybe = getMaybeSlotsFor(q, "tomorrow");
-      return JSON.stringify({ s: slots, m: maybe });
-    }
-
-    function isTomorrowScheduleUnseen(q = currentQueue) {
-      const sig = getTomorrowScheduleSignature(q);
-      if (!sig) return false;
-      try {
-        return localStorage.getItem(`dtek_tom_seen_${queueKey(q)}`) !== sig;
-      } catch (_) {
-        return true;
-      }
-    }
-
-    function markTomorrowScheduleSeen(q = currentQueue) {
-      const sig = getTomorrowScheduleSignature(q);
-      if (!sig) return;
-      try {
-        localStorage.setItem(`dtek_tom_seen_${queueKey(q)}`, sig);
-      } catch (_) {}
-      const btnTomEl = document.getElementById("btnTomorrow");
-      if (btnTomEl) btnTomEl.classList.remove("tomorrow-unseen");
-    }
-
-    function hasTomorrowScheduleFor(q = currentQueue) {
-      return getRawSlotsFor(q, "tomorrow").length > 0;
-    }
-
-    function getScheduleUpdateHourToday() {
-      if (!scheduleJson) return null;
-      const now = new Date();
-      const dt = parseUpdatedDate(scheduleJson.updated_at);
-      if (dt && dt.getDate() === now.getDate() && dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear()) {
-        return dt.getHours();
-      }
-      if (typeof scheduleJson.updated_hour === "number") {
-        return scheduleJson.updated_hour;
-      }
-      return null;
-    }
-
-    function buildTodayStatesFor(q = currentQueue) {
-      const arr = new Array(48).fill(0);
-      const offSlots = getRawSlotsFor(q, "today");
-
-      offSlots.forEach(s => { arr[s] = 1; });
-
-      const maybeSlots = getMaybeSlotsFor(q, "today");
-      maybeSlots.forEach(s => {
-        if (arr[s] === 0) arr[s] = 2;
-      });
-
-      return arr;
-    }
-
-    function buildDayStatesFor(q = currentQueue) {
-      if (dayMode === "tomorrow") {
-        if (!hasTomorrowScheduleFor(q)) return new Array(48).fill(-1);
-        const arr = new Array(48).fill(0);
-        const tomSlots = getRawSlotsFor(q, "tomorrow");
-        tomSlots.forEach(s => { arr[s] = 1; });
-        const tomMaybeSlots = getMaybeSlotsFor(q, "tomorrow");
-        tomMaybeSlots.forEach(s => {
-          if (arr[s] === 0) arr[s] = 2;
-        });
-        return arr;
-      }
-      return buildTodayStatesFor(q);
-    }
-
-    function buildTodayStates() { return buildTodayStatesFor(currentQueue); }
-    function buildDayStates() { return buildDayStatesFor(currentQueue); }
-
-    function groupIntervals(states) {
-      const res = [];
-      let start = 0;
-      const total = states.length;
-      for (let s = 1; s <= total; s++) {
-        if (s === total || states[s] !== states[start]) {
-          const prevState = start > 0 ? states[start - 1] : null;
-          res.push({ start, end: s, state: states[start], prevState, len: s - start });
-          start = s;
-        }
-      }
-      return res;
-    }
-
-    function halfClassForState(st) {
-      if (st === 1) return " off";
-      if (st === 2) return " maybe";
-      if (st === 3) return " nodata";
-      if (st === -1) return " empty-day";
-      return "";
-    }
-
-    function renderBarSlots(container, states) {
-      container.innerHTML = "";
-      for (let h = 0; h < 24; h++) {
-        const seg = document.createElement("div");
-        seg.className = "bar-seg";
-        const leftHalf = document.createElement("div");
-        leftHalf.className = "bar-half" + halfClassForState(states[h * 2]);
-        const rightHalf = document.createElement("div");
-        rightHalf.className = "bar-half" + halfClassForState(states[h * 2 + 1]);
-        seg.appendChild(leftHalf);
-        seg.appendChild(rightHalf);
-        container.appendChild(seg);
-      }
-    }
-
-    function renderNextGuaranteedWindow(todayStates, curSlot) {
-      const el = document.getElementById("nextWindowText");
-      const ivs = groupIntervals(todayStates);
-      const greenIvs = ivs.filter(iv => iv.state === 0 && iv.end > curSlot);
-      if (!greenIvs.length) {
-        el.textContent = "до кінця доби не очікується";
-        return;
-      }
-      const first = greenIvs[0];
-      if (curSlot >= first.start && curSlot < first.end) {
-        const remSlots = first.end - curSlot;
-        const nextGreen = greenIvs[1];
-        if (nextGreen) {
-          el.textContent = `зараз до ${slotToTime(first.end)} (${formatDurationHours(remSlots)}), далі ${slotToTime(nextGreen.start)}–${slotToTime(nextGreen.end)}`;
-        } else {
-          el.textContent = `зараз до ${slotToTime(first.end)} (ще ~${formatDurationHours(remSlots)})`;
-        }
-      } else {
-        el.textContent = `з ${slotToTime(first.start)} до ${slotToTime(first.end)} (${formatDurationHours(first.len)})`;
-      }
-    }
-
-    function renderCompareBar() {
-      if (!compareEnabled) return;
-      const bar = document.getElementById("compareBar24");
-      const sumEl = document.getElementById("compareSummaryText");
-
-      if (dayMode === "tomorrow" && !hasTomorrowScheduleFor(compareQueue)) {
-        renderBarSlots(bar, new Array(48).fill(-1));
-        sumEl.textContent = `Черга ${compareQueue}: графік на завтра ще не опубліковано`;
-        return;
-      }
-
-      const cmpStates = buildDayStatesFor(compareQueue);
-      renderBarSlots(bar, cmpStates);
-      const offSlots = cmpStates.filter(st => st === 1).length;
-      const ivSummary = getQueueIntervalsSummaryText(compareQueue, dayMode);
-      sumEl.textContent = `Черга ${compareQueue}: без світла ${formatDurationHours(offSlots)} (${ivSummary})`;
-    }
-
-    function sendBrowserNotification(title, body) {
-      if (!("Notification" in window) || Notification.permission !== "granted") return;
-      if (navigator.serviceWorker && navigator.serviceWorker.ready) {
-        navigator.serviceWorker.ready
-          .then((reg) => reg.showNotification(title, { body }))
-          .catch(() => {
-            try { new Notification(title, { body }); } catch (_) {}
-          });
-      } else {
-        try { new Notification(title, { body }); } catch (_) {}
-      }
-    }
-
-    function checkReminder() {
-      if (!remToggle.checked) return;
-      if (!("Notification" in window) || Notification.permission !== "granted") return;
-
-      const now = new Date();
-      const curH = now.getHours();
-      const curM = now.getMinutes();
-      const curSlot = curH * 2 + (curM >= 30 ? 1 : 0);
-      const nowTotalSec = curH * 3600 + curM * 60 + now.getSeconds();
-      const states = buildTodayStates();
-      const curState = states[curSlot];
-
-      let nextChangeSlot = null;
-      let nextState = curState;
-      for (let s = curSlot + 1; s < 48; s++) {
-        if (states[s] !== curState) {
-          nextChangeSlot = s;
-          nextState = states[s];
-          break;
-        }
-      }
-      if (nextChangeSlot === null) return;
-
-      const secLeft = nextChangeSlot * 1800 - nowTotalSec;
-      if (secLeft > 0 && secLeft <= remMinutes * 60) {
-        const key = `${now.toISOString().slice(0, 10)}-${nextChangeSlot}-${nextState}-${remMinutes}`;
-        if (notifiedEventKey === key) return;
-        notifiedEventKey = key;
-
-        const targetStr = slotToTime(nextChangeSlot);
-        const prevState = nextChangeSlot > 0 ? states[nextChangeSlot - 1] : curState;
-        const actionText = nextState === 1
-          ? `О ${targetStr} планове відключення світла (черга ${currentQueue}).`
-          : nextState === 2
-            ? `О ${targetStr} починається «${getYellowLabel(prevState).toLowerCase()}» (черга ${currentQueue}).`
-            : nextState === 3
-              ? `О ${targetStr} починається розклад за оновленим графіком (черга ${currentQueue}).`
-              : `О ${targetStr} скоро дадуть світло! (черга ${currentQueue})`;
-
-        sendBrowserNotification(`ДТЕК Одеса • За ${remMinutes} хв`, actionText);
-      }
-    }
-
-    function renderIntervalsList(states, curSlot, isTomorrowUnpublished) {
-      const listEl = document.getElementById("intervalsList");
-      if (isTomorrowUnpublished) {
-        const sig = "tomorrow-unpublished";
-        if (sig === lastIntervalsSig) return;
-        lastIntervalsSig = sig;
-        listEl.innerHTML = `<div class="notice-box">Графік на завтра ще не опубліковано.<br/>Зазвичай з'являється ввечері або пізно ввечері.</div>`;
-        return;
-      }
-
-      const ivs = groupIntervals(states);
-      const sig = `${currentQueue}|${dayMode}|${curSlot}|` + ivs.map(i => `${i.start}-${i.end}:${i.state}:${i.prevState}`).join(",");
-      if (sig === lastIntervalsSig) return;
-      lastIntervalsSig = sig;
-
-      const frag = document.createDocumentFragment();
-      ivs.forEach(iv => {
-        const isNow = dayMode === "today" && curSlot >= iv.start && curSlot < iv.end;
-        const row = document.createElement("div");
-        row.className = "iv-row" + (isNow ? " active-now" : "");
-
-        let dotColor = "var(--green)";
-        let label = "Світло є";
-        let badgeCls = "b-green";
-
-        if (iv.state === 1) {
-          dotColor = "var(--red)";
-          label = "Відключення";
-          badgeCls = "b-red";
-        } else if (iv.state === 2) {
-          dotColor = "var(--amber)";
-          label = getYellowLabel(iv.prevState);
-          badgeCls = "b-amber";
-        } else if (iv.state === 3) {
-          dotColor = "var(--muted)";
-          label = "Дані до оновлення невідомі";
-          badgeCls = "b-nodata";
-        }
-
-        const nowTag = isNow ? `<span class="tag-zapas">ЗАРАЗ</span>` : "";
-
-        row.innerHTML = `
-          <div class="iv-left">
-            <span class="iv-dot" style="background:${dotColor}"></span>
-            <div>
-              <div class="iv-time">${slotToTime(iv.start)} - ${slotToTime(iv.end)}${nowTag}</div>
-              <div class="iv-sub">${label}</div>
-            </div>
-          </div>
-          <span class="iv-badge ${badgeCls}">${formatDurationHours(iv.len)}</span>
-        `;
-        frag.appendChild(row);
-      });
-
-      listEl.innerHTML = "";
-      listEl.appendChild(frag);
-    }
-
-    document.getElementById("copyScheduleBtn").onclick = async () => {
-      const btn = document.getElementById("copyScheduleBtn");
-      const freshInfo = getScheduleFreshnessInfo();
-      const todayOffSlots = buildTodayStatesFor(currentQueue).filter(s => s === 1).length;
-      const todaySummary = getQueueIntervalsSummaryText(currentQueue, "today");
-
-      const lines = [
-        `⚡ ДТЕК Одеса • Черга ${currentQueue}`,
-        `📅 Сьогодні (${formatDurationHours(todayOffSlots)} без світла): ${todaySummary}`
-      ];
-
-      if (hasTomorrowScheduleFor(currentQueue)) {
-        const tomSlots = getRawSlotsFor(currentQueue, "tomorrow").length;
-        const tomSummary = getQueueIntervalsSummaryText(currentQueue, "tomorrow");
-        lines.push(`📆 Завтра (${formatDurationHours(tomSlots)} без світла): ${tomSummary}`);
-      } else {
-        lines.push(`📆 Завтра: графік ще не опубліковано`);
-      }
-
-      if (scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active) {
-        lines.push(`🚨 Увага: діють екстрені відключення`);
-      }
-
-      lines.push(`🕒 Оновлено: ${freshInfo.label}`);
-      const textToCopy = lines.join("\n");
-
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(textToCopy);
-        } else {
-          const ta = document.createElement("textarea");
-          ta.value = textToCopy;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand("copy");
-          ta.remove();
-        }
-        btn.classList.add("copied");
-        btn.textContent = "✓ Скопійовано";
-        setTimeout(() => {
-          btn.classList.remove("copied");
-          btn.textContent = "📋 Копіювати (сьогодні + завтра)";
-        }, 1800);
-      } catch (_) {
-        btn.textContent = "Помилка копіювання";
-      }
-    };
-
-    function render() {
-      try {
-        const now = new Date();
-        const months = ["січ","лют","бер","квіт","трав","черв","лип","серп","вер","жовт","лист","груд"];
-        const days = ["нд","пн","вт","ср","чт","пт","сб"];
-        document.getElementById("clockSub").textContent =
-          `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} • ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-
-        renderEmergencyBanner();
-        renderLiveBox();
-        renderSourcesMeta();
-        renderNoticesCard();
-        renderHistoryCard();
-
-        const freshInfo = getScheduleFreshnessInfo();
-        const updatedRow = document.getElementById("updatedRow");
-        const updatedTextEl = document.getElementById("scheduleUpdatedText");
-        if (freshInfo.isStale) {
-          updatedRow.classList.add("stale");
-          updatedTextEl.textContent = freshInfo.ageHours !== null
-            ? `⚠️ ${freshInfo.label} (${freshInfo.ageHours} год тому)`
-            : `⚠️ ${freshInfo.label} (перевірте оновлення)`;
-        } else {
-          updatedRow.classList.remove("stale");
-          updatedTextEl.textContent = freshInfo.label;
-        }
-
-        const states = buildDayStates();
-        const curH = now.getHours();
-        const curM = now.getMinutes();
-        const curSlot = curH * 2 + (curM >= 30 ? 1 : 0);
-        const isTomorrowUnpublished = dayMode === "tomorrow" && !hasTomorrowScheduleFor(currentQueue);
-
-        const bar = document.getElementById("bar24");
-        const needle = document.getElementById("nowNeedle");
-
-        if (isTomorrowUnpublished) {
-          needle.style.display = "none";
-          renderBarSlots(bar, new Array(48).fill(-1));
-          document.getElementById("summaryText").innerHTML =
-            `<strong style="color:var(--muted)">Графік на завтра ще не опубліковано (зазвичай ввечері)</strong>`;
-        } else {
-          if (dayMode === "today") {
-            needle.style.display = "block";
-            const pct = ((curH + curM / 60) / 24) * 100;
-            needle.style.left = pct + "%";
-          } else {
-            needle.style.display = "none";
-          }
-          renderBarSlots(bar, states);
-          const offSlots = states.filter(st => st === 1).length;
-          const maybeSlots = states.filter(st => st === 2).length;
-          const greySuffix = maybeSlots > 0 ? ` (+${formatDurationHours(maybeSlots)} сіра зона)` : "";
-          document.getElementById("summaryText").innerHTML =
-            `<strong>${formatDurationHours(offSlots)}${greySuffix}</strong>`;
-        }
-
-        renderCompareBar();
-
-        const todayStates = buildTodayStates();
-        const curState = todayStates[curSlot];
-        const prevCurState = curSlot > 0 ? todayStates[curSlot - 1] : null;
-        const yellowCurLabel = getYellowLabel(prevCurState);
-
-        const hero = document.getElementById("heroCard");
-        const isOff = curState === 1;
-        hero.classList.toggle("ok", !isOff);
-
-        document.getElementById("heroBadge").textContent = isOff
-          ? "● ВІДКЛЮЧЕННЯ"
-          : (curState === 2 ? `◐ ${yellowCurLabel.toUpperCase()}` : (curState === 3 ? "○ НЕМАЄ ДАНИХ" : "● СВІТЛО Є"));
-        document.getElementById("heroIcon").textContent = isOff ? "⊘" : "⚡";
-        document.getElementById("heroTitle").textContent = isOff
-          ? "Світла немає"
-          : (curState === 2 ? yellowCurLabel : (curState === 3 ? "Дані невідомі" : "Світло є"));
-        document.getElementById("heroDesc").textContent =
-          (isOff ? "Планове відключення" : (curState === 3 ? "До вечірнього оновлення" : "Стабільно")) + " • Черга " + currentQueue;
-
-        const btnTomEl = document.getElementById("btnTomorrow");
-        if (btnTomEl) {
-          if (dayMode === "tomorrow" && hasTomorrowScheduleFor(currentQueue)) {
-            markTomorrowScheduleSeen(currentQueue);
-          }
-          btnTomEl.classList.toggle("tomorrow-unseen", dayMode !== "tomorrow" && isTomorrowScheduleUnseen(currentQueue));
-        }
-
-        let targetSec = null;
-        let targetHourLabel = "";
-        let continuesTomorrow = false;
-        const nowTotalSec = curH * 3600 + curM * 60 + now.getSeconds();
-
-        for (let s = curSlot + 1; s < 48; s++) {
-          if (todayStates[s] !== curState) {
-            targetSec = s * 1800 - nowTotalSec;
-            targetHourLabel = `о ${slotToTime(s)}`;
-            break;
-          }
-        }
-
-        if (targetSec === null) {
-          const endOfDaySec = 48 * 1800 - nowTotalSec;
-          if (curState === 1) {
-            if (hasTomorrowScheduleFor(currentQueue)) {
-              const tomOff = new Set(getRawSlotsFor(currentQueue, "tomorrow"));
-              let extraSlots = 0;
-              while (extraSlots < 48 && tomOff.has(extraSlots)) {
-                extraSlots++;
-              }
-              if (extraSlots > 0) {
-                continuesTomorrow = true;
-                targetSec = endOfDaySec + extraSlots * 1800;
-                targetHourLabel = `завтра о ${slotToTime(extraSlots)}`;
-              } else {
-                targetSec = endOfDaySec;
-                targetHourLabel = "до 24:00";
-              }
-            } else {
-              targetSec = endOfDaySec;
-              targetHourLabel = "до 24:00";
-            }
-          }
-        }
-
-        const countdownEl = document.getElementById("countdown");
-        const timerLabelEl = document.getElementById("timerLabel");
-        const targetHourEl = document.getElementById("targetHourText");
-
-        if (targetSec !== null && targetSec > 0) {
-          if (curState === 1 && targetHourLabel === "до 24:00") {
-            timerLabelEl.textContent = "До кінця доби без світла:";
-          } else if (curState === 1 && continuesTomorrow) {
-            timerLabelEl.textContent = "Відключення триває до:";
-          } else if (curState === 2) {
-            timerLabelEl.textContent = `До завершення («${yellowCurLabel.toLowerCase()}»):`;
-          } else {
-            timerLabelEl.textContent = "До зміни статусу залишилось:";
-          }
-          targetHourEl.textContent = targetHourLabel;
-          const hh = Math.floor(targetSec / 3600);
-          const mm = Math.floor((targetSec % 3600) / 60);
-          const ss = targetSec % 60;
-          countdownEl.classList.remove("is-text");
-          countdownEl.style.color = curState === 1 ? "var(--red)" : "";
-          countdownEl.textContent = `${pad(hh)}:${pad(mm)}:${pad(ss)}`;
-        } else {
-          timerLabelEl.textContent = "До кінця доби без змін";
-          targetHourEl.textContent = "";
-          countdownEl.classList.add("is-text");
-          countdownEl.style.color = "";
-          countdownEl.textContent = "Наразі відключень не заплановано";
-        }
-
-        renderNextGuaranteedWindow(todayStates, curSlot);
-        renderIntervalsList(states, curSlot, isTomorrowUnpublished);
-      } catch (e) {
-        document.getElementById("clockSub").textContent = "Помилка відображення";
-      }
-    }
-
-    document.getElementById("testNotifBtn").onclick = async () => {
-      if ("Notification" in window) {
-        const perm = await Notification.requestPermission();
-        if (perm === "granted") {
-          sendBrowserNotification(
-            "ДТЕК Одеса • Черга " + currentQueue,
-            `Тестове сповіщення: попередження за ${remMinutes} хв до зміни статусу.`
-          );
-          return;
-        }
-      }
-      alert(`Тестове сповіщення: за ${remMinutes} хв до зміни статусу по черзі ${currentQueue}`);
-    };
-
-    async function loadData(forceFresh = false) {
-      try {
-        const bust = Date.now() + (forceFresh ? "-" + Math.random().toString(36).slice(2, 6) : "");
-        const res = await fetch("./schedule.json?t=" + bust, {
-          cache: "no-store",
-          headers: { "Cache-Control": "no-cache" }
-        });
-        if (res.ok) {
-          scheduleLastModified = res.headers.get("Last-Modified");
-          scheduleJson = await res.json();
-          lastIntervalsSig = "";
-          lastHistorySig = "";
-          lastNoticesSig = "";
-          recordLocalHistorySnapshot();
-          checkScheduleChanges(true);
-        }
-      } catch (_) {}
-      updateOfflineBadge();
-      render();
-      checkReminder();
-    }
-
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").then(reg => {
-          reg.update().catch(() => {});
-        }).catch(() => {});
-      });
-    }
-
-    renderFavoritesBar();
-    render();
-    loadData();
-    loadLiveStatus();
-    setInterval(render, 1000);
-    setInterval(checkReminder, 20000);
-    setInterval(loadLiveStatus, 30000);
-    setInterval(loadData, 60 * 1000);
-  </script>
-</body>
-</html>
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+import html as html_lib
+import json
+import os
+import re
+import subprocess
+import tempfile
+import time
+import urllib.request
+
+ALERTS_BASE = "https://alerts.energy/odeska-oblast/dtek-oblenergo"
+
+TG_SOURCES = [
+    {"name": "tg_Sila_GO", "url": "https://t.me/s/Sila_GO"},
+    {"name": "tg_xydessa", "url": "https://t.me/s/xydessa"},
+    {"name": "tg_svet_odesaa", "url": "https://t.me/s/svet_odesaa"},
+]
+
+BACKUP_TG_SOURCES = [
+    {"name": "backup_tg_svet_odessaa", "url": "https://t.me/s/svet_odessaa"},
+    {"name": "backup_tg_odesa_svitlo_svet1", "url": "https://t.me/s/odesa_svitlo_svet1"},
+    {"name": "backup_tg_dtek_odessa_info", "url": "https://t.me/s/dtek_odesa_info"},
+    {"name": "backup_tg_odessa_svitlo", "url": "https://t.me/s/odessa_svitlo"},
+]
+
+NOTICES_TG_SOURCES = [
+    {"name": "tg_infoxvodokanal", "url": "https://t.me/s/infoxvodokanal", "label": "Інфоксводоканал", "default_category": "water"},
+    {"name": "tg_xydessa_live", "url": "https://t.me/s/xydessa_live", "label": "XYDESSA LIVE", "default_category": None},
+    {"name": "tg_odesacityofficial", "url": "https://t.me/s/odesacityofficial", "label": "Одеса. Офіційно", "default_category": None},
+]
+
+ALL_QUEUES = [
+    "1.1",
+    "1.2",
+    "2.1",
+    "2.2",
+    "3.1",
+    "3.2",
+    "4.1",
+    "4.2",
+    "5.1",
+    "5.2",
+    "6.1",
+    "6.2",
+]
+
+LIGHT_RE = re.compile(
+    r"(світл|свет|дтек|дтэк|черг|очеред|відключ|отключ|графік|график|gpv|оновлен|зміни)",
+    re.I,
+)
+
+UPDATE_HEADER_RE = re.compile(
+    r"(оновлен\w*\s+графік|зміни\s+для\s+черг|актуал\w*\s+графік|обновлен\w*\s+графік|новий\w*\s+графік|экстрен|екстре)",
+    re.I,
+)
+
+EMERGENCY_ON_RE = re.compile(
+    r"(?:екстрені\s+відключення|экстренные\s+отключения|аварійні\s+відключення|аварийные\s+отключения|графіки\s+не\s+діють|графики\s+не\s+действуют|введено\s+екстрені|введены\s+экстренные)",
+    re.I,
+)
+
+EMERGENCY_OFF_RE = re.compile(
+    r"(?:екстрені\s+відключення\s+скасовано|экстренные\s+отключения\s+отменены|повертаємося\s+до\s+графік|возвращаемся\s+к\s+график|скасовано\s+екстрені|отменены\s+экстреренные)",
+    re.I,
+)
+
+NO_OUTAGE_RE = re.compile(
+    r"(без\s+відключ\w*|без\s+отключ\w*|відключ\w*\s+немає|отключ\w*\s+нет|світло\s+є\s+весь\s+день)",
+    re.I,
+)
+
+QUEUE_LIST_RE = re.compile(
+    r"(?:черг[аиуі]|очеред[ьи]|групп[аы]|gpv)?\s*([1-6]\.[12](?:\s*(?:,|та|і|й|&|/|;|\s+)\s*[1-6]\.[12])*)",
+    re.I,
+)
+
+TIME_RANGE_RE = re.compile(
+    r"(?:з|с|від)?\s*([01]?\d|2[0-4])[:\.]([0-5]\d)\s*(?:[-–—~]|до|по)\s*([01]?\d|2[0-4])[:\.]([0-5]\d)",
+    re.I,
+)
+
+HOUR_SLOT_RE = re.compile(
+    r"\b([01]?\d|2[0-3])[:\.]([0-5]\d)\s*[-–—]\s*([01]?\d|2[0-4])[:\.]([0-5]\d)\b[^\n.;]{0,90}"
+)
+
+TOMORROW_HEADER_RE = re.compile(
+    r"(?:на\s+завтра|на\s+завтро|завтра\s*,|\bзавтра\b)",
+    re.I,
+)
+
+SCHEDULE_POST_FILTER_RE = re.compile(
+    r"(?:графік\w*\s+(?:відключ\w*|стабілізаційн\w*|погодинн\w*|світл\w*)|график\w*\s+(?:отключен\w*|стабилизационн\w*|почасов\w*|свет\w*)|оприлюднен\w*\s+графік\w*|опубликован\w*\s+график\w*|обновлени\w*\s+графиков|оновленн\w*\s+графіків|черги\s+з\s+відключеннями|очереди\s+с\s+отключениями|gpv)",
+    re.I,
+)
+
+DATE_IN_POST_RE = re.compile(r"\b(\d{1,2})[\./](\d{1,2})(?:[\./](20\d{2}))?\b")
+
+REPAIR_WORK_RE = re.compile(
+    r"(?:ремонт\w*\s+роб\w*|ремонтн\w*\s+работ\w*|ремонт\w*\s+(?:мереж|сетей|ліні\w*|лини\w*|водопровод\w*|газопровод\w*|труб\w*|обладнанн\w*|оборудован\w*|підстанц\w*|подстанц\w*|тепломереж\w*|теплосет\w*)|планов\w*\s+роб\w*|планов\w*\s+відключ\w*|планов\w*\s+отключ\w*|аварійн\w*\s+роб\w*|аварийн\w*\s+работ\w*|аварійн\w*\s+відключ\w*|аварийн\w*\s+отключ\w*|перекри\w*|призупинен\w*\s+(?:водопостачан\w*|газопостачан\w*|електропостачан\w*)|приостанов\w*\s+(?:водоснабжен\w*|газоснабжен\w*|электроснабжен\w*))",
+    re.I,
+)
+
+STREET_OR_DISTRICT_RE = re.compile(
+    r"(?:приморськ\w*|приморск\w*|київськ\w*|киевск\w*|пересипськ\w*|пересыпск\w*|хаджибейськ\w*|хаджибейск\w*|одеськ\w*\s+район\w*|одесск\w*\s+район\w*|вул\.?|вулиц\w*|ул\.?|улиц\w*|пров\.?|провулок|пер\.?|переул\w*|просп\.?|проспект\w*|бул\.?|бульвар\w*|мікрорайон\w*|микрорайон\w*|ж/м|жилмассив\w*)",
+    re.I,
+)
+
+POWER_NOTICE_RE = re.compile(
+    r"(?:ремонт\w*\s+роб\w*|ремонтн\w*\s+работ\w*|ремонт\w*\s+(?:мереж|сетей)|планов\w*\s+ремонт\w*|аварійн\w*\s+відключ\w*|аварийн\w*\s+отключ\w*|екстрені\s+відключ\w*|экстренные\s+отключ\w*|без\s+(?:світла|света|електроенергії|электроэнергии)\s+(?:залишаться|останутся|будуть|будут)|света\s+не\s+будет|світла\s+не\s+буде)",
+    re.I,
+)
+
+WATER_NOTICE_RE = re.compile(
+    r"(?:інфоксводоканал|инфоксводоканал|водоканал\w*|водопостачан\w*|водоснабжен\w*|водопровод\w*|відключ\w*\s+вод\w*|отключ\w*\s+вод\w*|без\s+вод\w*|подач\w*\s+вод\w*|віднов\w*\s+вод\w*|відновил\w*\s+водопостачан\w*|з'?явил\w*\s+вод\w*|появил\w*\s+вод\w*|дали\s+вод\w*|вод\w*\s+(?:є|есть|пішла|пошла)|водічк\w*|водичк\w*)",
+    re.I,
+)
+
+WATER_ACTION_OR_ADDR_RE = re.compile(
+    r"(?:відключ\w*|отключ\w*|включ\w*|без\s+вод\w*|подач\w*\s+вод\w*|віднов\w*|водопостач\w*|водоснабж\w*|водопровод\w*|ремонт\w*|аварі\w*|авари\w*|з'?явил\w*\s+вод\w*|появил\w*\s+вод\w*|дали\s+вод\w*|вул\.?|ул\.?|пров\.?|пер\.?|ж/м|район\w*)",
+    re.I,
+)
+
+GAS_NOTICE_RE = re.compile(
+    r"(?:одесагаз|одессагаз|газопостачан\w*|газоснабжен\w*|газопровод\w*|газорозподіл\w*|газораспределен\w*|відключ\w*\s+газ\w*|отключ\w*\s+газ\w*|без\s+газ\w*|подач\w*\s+газ\w*)",
+    re.I,
+)
+
+TRANSPORT_NOTICE_RE = re.compile(
+    r"(?:тролейбус\w*|троллейбус\w*|трамва[йяюїє]\w*|маршрут\w*\s+(?:№|\d+|рух|движен|змін|измен|тимчас|времен|об'?їзд|объезд|скороч|сокращ|віднов|возобнов|зупин|останов|призупин|приостанов)|(?:рух|движен\w*)\s+(?:транспорт\w*|тролейбус\w*|троллейбус\w*|трамва\w*|автобус\w*|маршрут\w*)|перекрит\w*\s+(?:рух|движен|вул|ул|просп|пров|пер|дорог|проїзд|проезд)|перекрыт\w*\s+(?:движен|ул|просп|пер|дорог|проезд)|об'?їзд\w*|объезд\w*|одесміськелектротранс|одесгорэлектротранс|огэт|омет|електротранспорт\w*|электротранспорт\w*)",
+    re.I,
+)
+
+TRANSPORT_ACTION_RE = re.compile(
+    r"(?:не\s+(?:курсу\w*|їд\w*|ед\w*|ходит|ходять|працю\w*|работа\w*)|зупин\w*|останов\w*|призупин\w*|приостанов\w*|змін\w*\s+маршрут\w*|измен\w*\s+маршрут\w*|перекри\w*|перекры\w*|об'?їзд\w*|объезд\w*|тимчасов\w*|временн\w*|скороч\w*|сокращ\w*|віднов\w*|возобнов\w*|курсу\w*|на\s+маршрут\w*|№\s*\d+)",
+    re.I,
+)
+
+PROMO_LINE_RE = re.compile(
+    r"(?:підписатис\w*|подписаться|присоединиться|дивитись\s+графіки|смотреть\s+графики|t\.me/|https?://|@[\w_]{4,}|надіслати\s+новину|прислать\s+новость|реклама|зарядн\w*\s+станц\w*|зарядн\w*\s+станци\w*|переплачуват\w*|переплачиват\w*|промокод|знижк\w*|скидк\w*)",
+    re.I,
+)
+
+CHANNEL_SIGNATURE_LINE_RE = re.compile(
+    r"(?:^\s*⚓?\s*(?:ху[её]вая\s+одесса|xydessa)\b.*$)",
+    re.I,
+)
+
+PROFANITY_RE = re.compile(
+    r"(?:\b(?:на\s*ху[йяеёию]\w*|по\s*ху[йяеёию]\w*|ху[йяеёю][а-яіїєґ]*|о?ху[её]л\w*|о?пидор\w*|пидар\w*|підар\w*|пизд\w*|пізд\w*|бля[дт]\w*|блях\w*|ебан\w*|ёбан\w*|ебат\w*|ёбат\w*|ебл\w*|заеб\w*|заёб\w*|поеб\w*|уеб\w*|уёб\w*|вы[её]б\w*|разъ?[её]б\w*|сук[аи]\b|мудак\w*|гандон\w*|долбо[её]б\w*|шлюх\w*|мраз\w*))",
+    re.I,
+)
+
+OFFTOPIC_NOTICE_RE = re.compile(
+    r"(?:відеозвернен\w*|видеообращен\w*|метк\w*\s+должник\w*|наліпк\w*\s+боржник\w*|наклейк\w*\s+должник\w*|записал[аи]?\s+видео|поскандал\w*|бійк\w*|драк\w*)",
+    re.I,
+)
+
+NOISE_HASHTAGS_RE = re.compile(
+    r"(?:#(?:реклама|важливо|важно|одеса|одесса|новини|новости|терміново|срочно|актуально|інфо|инфо))\b",
+    re.I,
+)
+
+RU_MONTHS_MAP = {
+    "янв": 1, "января": 1, "январь": 1,
+    "фев": 2, "февраля": 2, "февраль": 2,
+    "мар": 3, "марта": 3, "март": 3,
+    "апр": 4, "апреля": 4, "апрель": 4,
+    "май": 5, "мая": 5,
+    "июн": 6, "июня": 6, "июнь": 6,
+    "июл": 7, "июля": 7, "июль": 7,
+    "авг": 8, "августа": 8, "август": 8,
+    "сен": 9, "сентября": 9, "сентябрь": 9,
+    "окт": 10, "октября": 10, "октябрь": 10,
+    "ноя": 11, "ноября": 11, "ноябрь": 11,
+    "дек": 12, "декабря": 12, "декабрь": 12,
+}
+
+UA_MONTHS_MAP = {
+    "січ": 1, "січня": 1, "січень": 1,
+    "лют": 2, "лютого": 2, "лютий": 2,
+    "бер": 3, "березня": 3, "березень": 3,
+    "квіт": 4, "квітня": 4, "квітень": 4,
+    "трав": 5, "травня": 5, "травень": 5,
+    "черв": 6, "червня": 6, "червень": 6,
+    "лип": 7, "липня": 7, "липень": 7,
+    "серп": 8, "серпня": 8, "серпень": 8,
+    "вер": 9, "вересня": 9, "вересень": 9,
+    "жовт": 10, "жовтня": 10, "жовтень": 10,
+    "лист": 11, "листопада": 11, "листопад": 11,
+    "груд": 12, "грудня": 12, "грудень": 12,
+    **RU_MONTHS_MAP,
+}
+
+UA_DATE_SPAN_RE = re.compile(
+    r"\b(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?\s+(січ\w*|лют\w*|бер\w*|квіт\w*|трав\w*|черв\w*|лип\w*|серп\w*|вер\w*|жовт\w*|лист\w*|груд\w*|янв\w*|фев\w*|мар\w*|апр\w*|май\w*|мая\w*|июн\w*|июл\w*|авг\w*|сен\w*|окт\w*|ноя\w*|дек\w*)(?:\s+(20\d{2}))?",
+    re.I,
+)
+
+
+def normalize_hashtags_for_matching(text):
+  """Убирает # и _ для поиска слов, но СОХРАНЯЕТ переносы строк."""
+  if not text:
+    return ""
+  s = re.sub(r"#", " ", text)
+  s = re.sub(r"_+", " ", s)
+  s = re.sub(r"[ \t]+", " ", s)
+  s = re.sub(r" *\n *", "\n", s)
+  return s.strip()
+
+
+def log_msg(level, message):
+  print(f"[{level}] {message}")
+
+
+def get_kyiv_now():
+  return datetime.now(timezone(timedelta(hours=2)))
+
+
+def slots_to_hours(slots):
+  """Преобразует 30-минутные слоты (0..47) в часовые (0..23) для обратной совместимости."""
+  return sorted({s // 2 for s in slots if isinstance(s, int) and 0 <= s < 48})
+
+
+def hours_to_slots(hours):
+  """Преобразует часовые слоты (0..23) в 30-минутные (0..47)."""
+  res = set()
+  for h in hours or []:
+    if isinstance(h, int) and 0 <= h < 24:
+      res.add(h * 2)
+      res.add(h * 2 + 1)
+  return sorted(res)
+
+
+def is_post_for_today(text, now_dt, post_dt=None):
+  if post_dt is not None:
+    age_hours = (now_dt - post_dt).total_seconds() / 3600.0
+    if age_hours > 20 or post_dt.date() < now_dt.date():
+      return False
+
+  if not text:
+    return post_dt is not None and post_dt.date() == now_dt.date()
+
+  head = "\n".join(text.splitlines()[:8])
+  norm_head = normalize_hashtags_for_matching(head)
+  if TOMORROW_HEADER_RE.search(norm_head):
+    return False
+
+  today_d, today_m = now_dt.day, now_dt.month
+  dates_found = DATE_IN_POST_RE.findall(head)
+  if dates_found:
+    valid_dates = []
+    for d_str, m_str, _ in dates_found:
+      d_i, m_i = int(d_str), int(m_str)
+      if 1 <= d_i <= 31 and 1 <= m_i <= 12:
+        valid_dates.append((d_i, m_i))
+    if valid_dates and (today_d, today_m) not in valid_dates:
+      return False
+
+  for m in UA_DATE_SPAN_RE.finditer(norm_head):
+    d1 = int(m.group(1))
+    d2 = int(m.group(2)) if m.group(2) else d1
+    mon_raw = (m.group(3) or "").lower()
+    month_num = None
+    for prefix, m_idx in UA_MONTHS_MAP.items():
+      if mon_raw.startswith(prefix):
+        month_num = m_idx
+        break
+    if month_num:
+      days_set = set(range(min(d1, d2), max(d1, d2) + 1))
+      if month_num == today_m and today_d not in days_set:
+        return False
+
+  return True
+
+
+def extract_tomorrow_queues_from_entries(entries, now_dt):
+  tomorrow_dt = now_dt.date() + timedelta(days=1)
+  tom_d, tom_m = tomorrow_dt.day, tomorrow_dt.month
+  tom_slots = defaultdict(set)
+
+  for e in entries[-15:]:
+    post_dt = e.get("dt")
+    txt = e.get("text") or ""
+    if not txt or post_dt is None:
+      continue
+    # Пост на "завтра" имеет смысл только если он опубликован СЕГОДНЯ (иначе вчерашнее "завтра" — это сегодня)
+    if post_dt.date() != now_dt.date():
+      continue
+    norm_txt = normalize_hashtags_for_matching(txt)
+    head_norm = "\n".join(norm_txt.splitlines()[:6])
+    has_tom_word = bool(TOMORROW_HEADER_RE.search(head_norm))
+    has_tom_date = False
+    explicit_dates = []
+    for d_str, m_str, _ in DATE_IN_POST_RE.findall(head_norm):
+      d_i, m_i = int(d_str), int(m_str)
+      if 1 <= d_i <= 31 and 1 <= m_i <= 12:
+        explicit_dates.append((d_i, m_i))
+        if d_i == tom_d and m_i == tom_m:
+          has_tom_date = True
+    for m in UA_DATE_SPAN_RE.finditer(head_norm):
+      d1 = int(m.group(1))
+      d2 = int(m.group(2)) if m.group(2) else d1
+      mon_raw = (m.group(3) or "").lower()
+      for prefix, m_idx in UA_MONTHS_MAP.items():
+        if mon_raw.startswith(prefix):
+          for dd in range(min(d1, d2), max(d1, d2) + 1):
+            explicit_dates.append((dd, m_idx))
+          if m_idx == tom_m and tom_d in range(min(d1, d2), max(d1, d2) + 1):
+            has_tom_date = True
+    if explicit_dates and not has_tom_date:
+      continue
+    if not (has_tom_word or has_tom_date):
+      continue
+
+    slots_map, _ = extract_intervals_and_no_outage(norm_txt)
+    for q, sls in slots_map.items():
+      if sls:
+        tom_slots[q].update(sls)
+
+  return {q: sorted(tom_slots[q]) for q in ALL_QUEUES if tom_slots.get(q)}
+
+
+def is_notice_text_outdated(text, now_dt):
+  if not text or now_dt is None:
+    return False
+  norm_txt = normalize_hashtags_for_matching(text)
+  today_date = now_dt.date()
+  cur_year = now_dt.year
+  extracted_dates = []
+
+  for m in UA_DATE_SPAN_RE.finditer(norm_txt):
+    d1 = int(m.group(1))
+    d2 = int(m.group(2)) if m.group(2) else d1
+    mon_raw = (m.group(3) or "").lower()
+    yr = int(m.group(4)) if m.group(4) else cur_year
+
+    month_num = None
+    for prefix, m_idx in UA_MONTHS_MAP.items():
+      if mon_raw.startswith(prefix):
+        month_num = m_idx
+        break
+    if not month_num:
+      continue
+
+    max_day = max(d1, d2)
+    try:
+      end_dt = now_dt.replace(year=yr, month=month_num, day=max_day).date()
+      extracted_dates.append(end_dt)
+    except ValueError:
+      continue
+
+  for m in DATE_IN_POST_RE.finditer(norm_txt):
+    d_i = int(m.group(1))
+    m_i = int(m.group(2))
+    yr = int(m.group(3)) if m.group(3) else cur_year
+    if 1 <= d_i <= 31 and 1 <= m_i <= 12:
+      try:
+        dt_cand = now_dt.replace(year=yr, month=m_i, day=d_i).date()
+        if abs((today_date - dt_cand).days) <= 60:
+          extracted_dates.append(dt_cand)
+      except ValueError:
+        continue
+
+  if not extracted_dates:
+    return False
+  if any(d >= today_date for d in extracted_dates):
+    return False
+  return True
+
+
+def clean_notice_text(raw_text):
+  """Очищает текст оповещения: убирает рекламу, подписи каналов (до фильтра мата) и лишние хэштеги."""
+  if not raw_text:
+    return ""
+  kept_lines = []
+  for line in raw_text.splitlines():
+    s = line.strip()
+    if not s:
+      continue
+    if CHANNEL_SIGNATURE_LINE_RE.search(s):
+      continue
+    if PROMO_LINE_RE.search(normalize_hashtags_for_matching(s)):
+      continue
+    s = NOISE_HASHTAGS_RE.sub(" ", s)
+    s = re.sub(r"^[➡️👉🔹🔸⚡💧🔥💡📢❗⚠️•\-–—]+\s*", "", s).strip()
+    s = re.sub(r"[ \t]+", " ", s).strip()
+    if len(s) >= 3:
+      kept_lines.append(s)
+  return "\n".join(kept_lines).strip()[:4000]
+
+
+def classify_notice(text, default_category=None):
+  """Изолированный классификатор городских оповещений с фильтром мата и бытового мусора."""
+  if not text or len(text) < 20:
+    return None
+  norm_txt = normalize_hashtags_for_matching(text)
+  if PROMO_LINE_RE.search(norm_txt):
+    return None
+  if PROFANITY_RE.search(norm_txt):
+    return None
+  if OFFTOPIC_NOTICE_RE.search(norm_txt):
+    return None
+
+  if default_category == "water":
+    return (
+        "water"
+        if re.search(
+            r"(?:вод|водічк|водичк|водоканал|водопостач|водоснабж|адрес|вул|ул|пров|пер|відключ|отключ|ремонт|робіт|работ|є|есть|дали|з'?явил|появил)",
+            norm_txt,
+            re.I,
+        )
+        else None
+    )
+
+  if WATER_NOTICE_RE.search(norm_txt) or (
+      REPAIR_WORK_RE.search(norm_txt)
+      and re.search(r"(?:вод|водічк|водичк|водоканал|водопостач|водоснабж|водопровод)", norm_txt, re.I)
+  ):
+    if WATER_ACTION_OR_ADDR_RE.search(norm_txt):
+      return "water"
+    return None
+
+  if GAS_NOTICE_RE.search(norm_txt) or (
+      REPAIR_WORK_RE.search(norm_txt)
+      and re.search(r"(?:газ|газопостач|газоснабж|газопровод)", norm_txt, re.I)
+  ):
+    return "gas"
+
+  if TRANSPORT_NOTICE_RE.search(norm_txt) and TRANSPORT_ACTION_RE.search(norm_txt):
+    if not re.search(r"(?:дтп\s+без\s+перекрит|штраф\w*|парковк\w*|подорожчан\w*\s+проїзд)", norm_txt, re.I):
+      return "transport"
+
+  queues_mentioned = len(set(re.findall(r"\b[1-6]\.[12]\b", norm_txt)))
+  if queues_mentioned >= 2:
+    return None
+
+  has_repair_or_emergency = bool(POWER_NOTICE_RE.search(norm_txt) or REPAIR_WORK_RE.search(norm_txt))
+  has_light_context = bool(re.search(r"(?:світл|свет|електро|электро|дтек|дтэк|укренерго|укрэнерго|мереж|сетей)", norm_txt, re.I))
+  has_address_or_district = bool(STREET_OR_DISTRICT_RE.search(norm_txt))
+
+  if has_repair_or_emergency and has_light_context and has_address_or_district:
+    return "power"
+
+  if SCHEDULE_POST_FILTER_RE.search(norm_txt) or TOMORROW_HEADER_RE.search(norm_txt):
+    return None
+
+  if has_repair_or_emergency and has_light_context and re.search(r"(?:екстрені|экстренные|аварійн|аварийн|ремонт)", norm_txt, re.I):
+    return "power"
+
+  return None
+
+
+def collect_notice_from_entry(entry, source_label, notices_bucket, now_dt, default_category=None):
+  post_dt = entry.get("dt")
+  if post_dt is not None:
+    age_hours = (now_dt - post_dt).total_seconds() / 3600.0
+    if age_hours > 36 or age_hours < -2:
+      return
+
+  raw_txt = entry.get("text") or ""
+  if is_notice_text_outdated(raw_txt, now_dt):
+    return
+  cleaned = clean_notice_text(raw_txt)
+  if is_notice_text_outdated(cleaned, now_dt):
+    return
+  category = classify_notice(cleaned, default_category=default_category)
+  if not category:
+    return
+
+  lines = [ln.strip() for ln in cleaned.splitlines() if ln.strip()]
+  if not lines:
+    return
+
+  first_line = lines[0]
+  if first_line.endswith(":") and len(lines) > 1:
+    combined_head = f"{first_line} {lines[1]}"
+    title = (
+        combined_head
+        if len(combined_head) <= 115
+        else (combined_head[:115].rsplit(" ", 1)[0].strip() or combined_head[:115].strip()) + "..."
+    )
+  else:
+    sentence_m = re.match(r"^(.{12,115}?[.!?])(?:\s|$)", first_line)
+    if sentence_m:
+      title = sentence_m.group(1).strip()
+    elif len(first_line) > 115:
+      title = (first_line[:115].rsplit(" ", 1)[0].strip() or first_line[:115].strip()) + "..."
+    else:
+      title = first_line
+
+  time_str = post_dt.strftime("%H:%M") if post_dt is not None else now_dt.strftime("%H:%M")
+  ts_val = post_dt.timestamp() if post_dt is not None else now_dt.timestamp()
+
+  date_str = post_dt.strftime("%d.%m") if post_dt is not None else now_dt.strftime("%d.%m")
+
+  notices_bucket.append({
+      "category": category,
+      "title": title,
+      "text": cleaned,
+      "date": date_str,
+      "time": time_str,
+      "source": source_label,
+      "_ts": ts_val,
+  })
+
+
+def deduplicate_notices(notices_list, limit=15):
+  sorted_items = sorted(notices_list, key=lambda x: x.get("_ts", 0), reverse=True)
+  seen_keys = set()
+  unique = []
+  for item in sorted_items:
+    if classify_notice(item.get("text", ""), default_category="water" if item.get("category") == "water" else None) is None:
+      continue
+    norm_key = re.sub(r"\W+", "", normalize_hashtags_for_matching(item["text"]).lower())[:90]
+    if not norm_key or norm_key in seen_keys:
+      continue
+    seen_keys.add(norm_key)
+    unique.append({
+        "category": item["category"],
+        "title": item["title"],
+        "text": item["text"],
+        "date": item.get("date", ""),
+        "time": item["time"],
+        "source": item["source"],
+    })
+    if len(unique) >= limit:
+      break
+  return unique
+
+
+def evaluate_emergency_status(entries, now_dt, current_best):
+  best = dict(current_best) if isinstance(current_best, dict) else {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
+  for e in entries[-25:]:
+    post_dt = e.get("dt")
+    txt = e.get("text") or ""
+    if not txt or post_dt is None:
+      continue
+    age_hours = (now_dt - post_dt).total_seconds() / 3600.0
+    if age_hours > 5.5 or age_hours < -1:
+      continue
+    norm_txt = normalize_hashtags_for_matching(txt)
+    if not re.search(r"(?:одес|област|дтек|укренерго|світл|свет)", norm_txt, re.I):
+      continue
+    ts_val = post_dt.timestamp()
+    if ts_val < best.get("ts", 0.0):
+      continue
+    if EMERGENCY_OFF_RE.search(norm_txt):
+      best = {"active": False, "ts": ts_val, "text": "", "time": post_dt.strftime("%H:%M"), "source": ""}
+    elif EMERGENCY_ON_RE.search(norm_txt):
+      cleaned = clean_notice_text(txt)
+      first_line = (cleaned.splitlines()[0] if cleaned.splitlines() else "В Одеській області діють екстрені відключення").strip()
+      if len(first_line) > 130:
+        first_line = first_line[:127].rsplit(" ", 1)[0] + "..."
+      best = {"active": True, "ts": ts_val, "text": first_line, "time": post_dt.strftime("%H:%M"), "source": "Telegram"}
+  return best
+
+
+def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
+  api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+  if not api_key:
+    return None, None
+  try:
+    import base64
+    if now_dt is None:
+      now_dt = get_kyiv_now()
+    b64_img = base64.b64encode(img_bytes).decode("ascii")
+    prompt = (
+        "Ты парсер графиков отключений света для Одессы (ДТЕК). "
+        f"Текущая дата: {now_dt.strftime('%Y-%m-%d')}. "
+        "Определи для очередей 1.1, 1.2, 2.1, 2.2, 3.1, 3.2, 4.1, 4.2, 5.1, 5.2, 6.1, 6.2 "
+        "точные интервалы гарантированного отключения света в формате HH:MM-HH:MM (с точностью до 30 минут, например 17:30-21:30). "
+        'Отвечай СТРОГО JSON вида: {"queues": {"1.1": ["06:00-09:30", "17:30-21:00"]}, "no_outage": ["3.1"]}'
+    )
+    if post_text:
+      prompt += f"\nТекст поста: {post_text[:400]}"
+    payload = {
+        "contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": "image/jpeg", "data": b64_img}}]}],
+        "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
+    }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=18) as resp:
+      raw_resp = json.loads(resp.read().decode("utf-8"))
+    candidates = raw_resp.get("candidates") or []
+    if not candidates:
+      return None, None
+    parts = ((candidates[0].get("content") or {}).get("parts")) or []
+    text_out = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
+    if not text_out:
+      return None, None
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text_out, flags=re.I | re.S).strip()
+    parsed = json.loads(cleaned)
+    if not isinstance(parsed, dict):
+      return None, None
+    found_slots = defaultdict(set)
+    explicit_no_outage = defaultdict(int)
+    q_map = parsed.get("queues")
+    if isinstance(q_map, dict):
+      for q, items in q_map.items():
+        if q in ALL_QUEUES and isinstance(items, list):
+          for item in items:
+            if isinstance(item, str):
+              for tm in TIME_RANGE_RE.finditer(item):
+                sh, sm, eh, em = map(int, tm.groups())
+                for s in time_range_to_slots(sh, sm, eh, em):
+                  found_slots[q].add(s)
+            elif isinstance(item, int) and 0 <= item < 24:
+              found_slots[q].add(item * 2)
+              found_slots[q].add(item * 2 + 1)
+    no_out = parsed.get("no_outage")
+    if isinstance(no_out, list):
+      for q in no_out:
+        if q in ALL_QUEUES:
+          explicit_no_outage[q] += 1
+    return found_slots, explicit_no_outage
+  except Exception as e:
+    log_msg("WARN", f"Gemini fallback error: {type(e).__name__}: {e}")
+    return None, None
+
+
+def fetch_url_text(url, referer=None, timeout=9, retries=2, retry_delay=0.5):
+  headers = {
+      "User-Agent": (
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+          " AppleWebKit/537.36 (KHTML, like Gecko)"
+          " Chrome/125.0.0.0 Safari/537.36"
+      ),
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "uk-UA,uk;q=0.9,ru;q=0.8,en;q=0.6",
+      "Connection": "close",
+  }
+  if referer:
+    headers["Referer"] = referer
+
+  last_err = None
+  for attempt in range(retries):
+    try:
+      req = urllib.request.Request(url, headers=headers)
+      with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read()
+        try:
+          return raw.decode("utf-8")
+        except UnicodeDecodeError:
+          return raw.decode("utf-8", errors="ignore")
+    except Exception as e:
+      last_err = e
+      if attempt + 1 < retries:
+        time.sleep(retry_delay)
+  raise last_err
+
+
+def run_tesseract(img_bytes):
+  try:
+    with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tmp:
+      tmp.write(img_bytes)
+      tmp_path = tmp.name
+    try:
+      proc = subprocess.run(
+          ["tesseract", tmp_path, "stdout", "-l", "ukr+rus", "--psm", "6"],
+          capture_output=True,
+          text=True,
+          timeout=18,
+      )
+      if proc.returncode == 0:
+        return proc.stdout.strip()
+    finally:
+      if os.path.exists(tmp_path):
+        os.remove(tmp_path)
+  except Exception as e:
+    log_msg("WARN", f"OCR error: {type(e).__name__}: {e}")
+  return ""
+
+
+def fetch_image_bytes(img_url):
+  req = urllib.request.Request(
+      img_url,
+      headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Referer": "https://t.me/"},
+  )
+  with urllib.request.urlopen(req, timeout=10) as resp:
+    return resp.read()
+
+
+def parse_tg_datetime(block):
+  dt_m = re.search(r'<time[^>]+datetime="([^"]+)"', block, flags=re.I)
+  if not dt_m:
+    return None
+  raw_dt = dt_m.group(1).strip()
+  try:
+    if raw_dt.endswith("Z"):
+      raw_dt = raw_dt[:-1] + "+00:00"
+    dt = datetime.fromisoformat(raw_dt)
+    if dt.tzinfo is None:
+      dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone(timedelta(hours=2)))
+  except Exception:
+    return None
+
+
+def extract_tg_message_text_html(block):
+  start_m = re.search(r'<div class="tgme_widget_message_text[^"]*"[^>]*>', block, flags=re.I)
+  if not start_m:
+    return ""
+  pos = start_m.end()
+  depth = 1
+  for tag_m in re.finditer(r'<(/?)div\b[^>]*>', block[pos:], flags=re.I):
+    if tag_m.group(1) == "/":
+      depth -= 1
+      if depth == 0:
+        return block[pos : pos + tag_m.start()]
+    else:
+      depth += 1
+  return block[pos:]
+
+
+def extract_tg_entries(raw_html):
+  msg_blocks = re.findall(
+      r'<div class="tgme_widget_message_bubble".*?(?=<div class="tgme_widget_message_bubble"|$)',
+      raw_html,
+      flags=re.S | re.I,
+  )
+  entries = []
+  for block in msg_blocks[-25:]:
+    post_dt = parse_tg_datetime(block)
+    raw_msg_html = extract_tg_message_text_html(block)
+    txt = ""
+    if raw_msg_html:
+      txt = re.sub(r"<br\s*/?>", "\n", raw_msg_html, flags=re.I)
+      txt = re.sub(r"</?(?:blockquote|p|div)[^>]*>", "\n", txt, flags=re.I)
+      txt = re.sub(r"<[^>]+>", " ", txt)
+      txt = html_lib.unescape(txt)
+      txt = re.sub(r"[ \t]+", " ", txt)
+      txt = re.sub(r"\n\s*\n+", "\n", txt).strip()
+
+    img_urls = []
+    for style_m in re.finditer(
+        r'class="tgme_widget_message_photo_wrap"[^>]*style="[^"]*background-image:\s*url\([\'\"]([^\'\"]+)[\'\"]\)',
+        block,
+        flags=re.I,
+    ):
+      img_urls.append(html_lib.unescape(style_m.group(1)))
+
+    if txt or img_urls:
+      entries.append({"text": txt, "images": img_urls, "dt": post_dt})
+  return entries
+
+
+def html_to_clean_text(raw_html):
+  text = re.sub(r"<script.*?</script>", " ", raw_html, flags=re.S | re.I)
+  text = re.sub(r"<style.*?</style>", " ", text, flags=re.S | re.I)
+  text = re.sub(r"</?(?:tr|li|p|div|br|h[1-6])[^>]*>", "\n", text, flags=re.I)
+  text = re.sub(r"<[^>]+>", " ", text)
+  text = html_lib.unescape(text)
+  text = re.sub(r"[ \t]+", " ", text)
+  text = re.sub(r"\n\s*\n+", "\n", text)
+  return text.strip()
+
+
+def time_range_to_slots(sh, sm, eh, em):
+  """Переводит интервал HH:MM - HH:MM в точные 30-минутные слоты (0..47) без округления до часа."""
+  if not (0 <= sh <= 24 and 0 <= sm < 60 and 0 <= eh <= 24 and 0 <= em < 60):
+    return []
+  start_min = sh * 60 + sm
+  if (eh == 0 and em == 0) or (eh == 24 and em == 0):
+    end_min = 1440
+  else:
+    end_min = eh * 60 + em
+  start_slot = (start_min + 15) // 30
+  end_slot = (end_min + 15) // 30
+  if end_slot <= start_slot:
+    return []
+  return list(range(max(0, start_slot), min(48, end_slot)))
+
+
+def parse_alerts_queue_page(raw_html):
+  clean = normalize_hashtags_for_matching(html_to_clean_text(raw_html))
+  off_slots = set()
+  has_explicit_schedule = False
+
+  for m in HOUR_SLOT_RE.finditer(clean):
+    sh, sm, eh, em = map(int, m.groups()[:4])
+    ctx = m.group(0).lower()
+    if any(k in ctx for k in ("відключ", "вимкн", "немає", "отключ", "выкл")):
+      has_explicit_schedule = True
+      if not any(k in ctx for k in ("без відключ", "можлив", "сіра", "может")):
+        for s in time_range_to_slots(sh, sm, eh, em):
+          off_slots.add(s)
+    elif any(k in ctx for k in ("без відключ", "світло є", "ввімкн", "норма")):
+      has_explicit_schedule = True
+
+  if has_explicit_schedule:
+    return True, sorted(off_slots)
+  if NO_OUTAGE_RE.search(clean):
+    return True, []
+  return False, []
+
+
+def extract_intervals_and_no_outage(clean_text):
+  found_slots = defaultdict(set)
+  explicit_no_outage = defaultdict(int)
+  norm_text = normalize_hashtags_for_matching(clean_text)
+  is_fresh_update = bool(UPDATE_HEADER_RE.search(norm_text))
+
+  for line in norm_text.splitlines():
+    line_s = line.strip()
+    if not line_s:
+      continue
+    if re.search(r"черг[аи]\s+без\s+відключ", line_s, re.I):
+      for q in re.findall(r"[1-6]\.[12]", line_s):
+        explicit_no_outage[q] += 3 if is_fresh_update else 2
+
+  for line in norm_text.splitlines():
+    line_s = line.strip()
+    if not line_s:
+      continue
+    if re.match(r"^(?:черги\s+з\s+відключ|зміни\s+для\s+черг|оновлено\s+графік)", line_s, re.I):
+      continue
+
+    q_match = QUEUE_LIST_RE.search(line_s)
+    if not q_match:
+      continue
+    q_list = re.findall(r"[1-6]\.[12]", q_match.group(1))
+    if not q_list:
+      continue
+    tail = re.sub(r"\(\s*\d+(?:[\.,]\d+)?\s*год\w*\s*\)", " ", line_s[q_match.end() :], flags=re.I)
+    times_in_line = list(TIME_RANGE_RE.finditer(tail))
+    if times_in_line:
+      for tm in times_in_line:
+        sh, sm, eh, em = map(int, tm.groups())
+        ctx = tail[max(0, tm.start() - 25) : min(len(tail), tm.end() + 25)].lower()
+        if "без відключ" in ctx:
+          continue
+        for s in time_range_to_slots(sh, sm, eh, em):
+          for q in q_list:
+            found_slots[q].add(s)
+    elif NO_OUTAGE_RE.search(tail):
+      for q in q_list:
+        explicit_no_outage[q] += 3 if is_fresh_update else 2
+
+  if not found_slots and not explicit_no_outage:
+    flat_text = re.sub(r"\s+", " ", norm_text)
+    for match in QUEUE_LIST_RE.finditer(flat_text):
+      q_list = re.findall(r"[1-6]\.[12]", match.group(1))
+      if not q_list:
+        continue
+      window = flat_text[match.end() : match.end() + 220]
+      next_q = QUEUE_LIST_RE.search(window)
+      if next_q:
+        window = window[: next_q.start()]
+
+      t_matches = list(TIME_RANGE_RE.finditer(window))
+      if t_matches:
+        for t_match in t_matches:
+          sh, sm, eh, em = map(int, t_match.groups())
+          for s in time_range_to_slots(sh, sm, eh, em):
+            for q in q_list:
+              found_slots[q].add(s)
+      elif NO_OUTAGE_RE.search(window):
+        for q in q_list:
+          explicit_no_outage[q] += 2
+
+  return found_slots, explicit_no_outage
+
+
+def fetch_tg_source_worker(src, tag, now_dt):
+  name = src["name"]
+  url = src["url"]
+  local_notices = []
+  local_emergency = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
+  try:
+    raw_html = fetch_url_text(url, referer="https://t.me/", timeout=9, retries=2, retry_delay=0.4)
+    entries = extract_tg_entries(raw_html)
+
+    pretty_src = name.replace("backup_tg_", "").replace("tg_", "")
+    for e in entries[-25:]:
+      collect_notice_from_entry(e, pretty_src, local_notices, now_dt)
+
+    local_emergency = evaluate_emergency_status(entries, now_dt, local_emergency)
+    local_tomorrow = extract_tomorrow_queues_from_entries(entries, now_dt)
+
+    today_entries = [e for e in entries if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))]
+    light_entries = [e for e in today_entries if LIGHT_RE.search(normalize_hashtags_for_matching(e["text"]))]
+    if not light_entries:
+      light_entries = [e for e in today_entries if e["images"]][-1:]
+    else:
+      light_entries = light_entries[-2:]
+
+    parsed_slots = defaultdict(set)
+    no_outage_q = defaultdict(int)
+    local_updates = {}
+    text_snippets = []
+    max_weight = 1
+
+    for e in light_entries:
+      e_dt = e.get("dt")
+      e_text = e["text"]
+      if e_text:
+        text_snippets.append(e_text)
+
+      e_slots, e_no_out = extract_intervals_and_no_outage(e_text)
+      has_text_schedule = bool(e_slots or e_no_out)
+
+      if not has_text_schedule and e["images"]:
+        for img_url in e["images"][:1]:
+          try:
+            img_bytes = fetch_image_bytes(img_url)
+            g_sls, g_no_out = parse_image_with_gemini(img_bytes, post_text=e_text, now_dt=now_dt)
+            if g_sls is not None:
+              for q, sls in g_sls.items():
+                e_slots[q].update(sls)
+              for q, w in (g_no_out or {}).items():
+                e_no_out[q] += w
+            else:
+              ocr_txt = run_tesseract(img_bytes)
+              if ocr_txt:
+                text_snippets.append(ocr_txt)
+                ocr_s, ocr_no = extract_intervals_and_no_outage(ocr_txt)
+                for q, sls in ocr_s.items():
+                  e_slots[q].update(sls)
+                for q, w in ocr_no.items():
+                  e_no_out[q] += w
+          except Exception:
+            continue
+
+      is_backup = str(tag).upper() == "BACKUP"
+      is_urgent = bool(UPDATE_HEADER_RE.search(normalize_hashtags_for_matching(e_text))) and not is_backup
+      if is_urgent:
+        max_weight = max(max_weight, 3)
+
+      for q, sls in e_slots.items():
+        if sls:
+          parsed_slots[q].update(sls)
+          if is_urgent and e_dt is not None:
+            prev_upd = local_updates.get(q)
+            if prev_upd is None or e_dt.timestamp() >= prev_upd["ts"]:
+              local_updates[q] = {"ts": e_dt.timestamp(), "slots": set(sls), "source": name}
+
+      for q, w in e_no_out.items():
+        no_outage_q[q] = max(no_outage_q[q], w)
+
+    matched_q_count = sum(1 for v in parsed_slots.values() if v) + len(no_outage_q)
+    return {
+        "ok": True,
+        "name": name,
+        "tag": tag,
+        "parsed_slots": parsed_slots,
+        "no_outage_q": no_outage_q,
+        "local_updates": local_updates,
+        "max_weight": max_weight,
+        "matched_q_count": matched_q_count,
+        "sample": "\n".join(text_snippets)[:500] if name in ("tg_Sila_GO", "tg_xydessa") and text_snippets else "",
+        "notices": local_notices,
+        "emergency": local_emergency,
+        "tomorrow": local_tomorrow,
+    }
+  except Exception as e:
+    return {
+        "ok": False,
+        "name": name,
+        "tag": tag,
+        "err": f"{type(e).__name__}: {e}",
+        "err_short": f"err: {type(e).__name__}",
+        "notices": local_notices,
+        "emergency": local_emergency,
+        "tomorrow": {},
+    }
+
+
+def fetch_notices_only_worker(src, now_dt):
+  """Забирает только городские оповещения (вода, газ, адресные ремонты), не касаясь графиков."""
+  name = src["name"]
+  url = src["url"]
+  label = src.get("label") or name.replace("tg_", "")
+  default_cat = src.get("default_category")
+  bucket = []
+  try:
+    raw_html = fetch_url_text(url, referer="https://t.me/", timeout=9, retries=2, retry_delay=0.4)
+    entries = extract_tg_entries(raw_html)
+    for e in entries[-20:]:
+      collect_notice_from_entry(e, label, bucket, now_dt, default_category=default_cat)
+    return {"ok": True, "name": name, "notices": bucket}
+  except Exception as e:
+    return {"ok": False, "name": name, "err": f"{type(e).__name__}: {e}", "err_short": f"err: {type(e).__name__}", "notices": []}
+
+
+def fetch_alerts_single_queue(q, check_tomorrow=False):
+  q_url = f"{ALERTS_BASE}/{q}"
+  try:
+    raw_html = fetch_url_text(q_url, referer=ALERTS_BASE, timeout=8, retries=1)
+    ok, sls = parse_alerts_queue_page(raw_html)
+    z_sls = []
+    if ok and check_tomorrow:
+      try:
+        z_html = fetch_url_text(f"{q_url}/zavtra", referer=q_url, timeout=7, retries=1)
+        z_ok, z_parsed = parse_alerts_queue_page(z_html)
+        if z_ok and z_parsed:
+          z_sls = z_parsed
+      except Exception:
+        pass
+    return {"ok": ok, "q": q, "sls": sls, "z_sls": z_sls}
+  except Exception as e:
+    return {"ok": False, "q": q, "err": type(e).__name__}
+
+
+def collect_alerts_energy_fast(source_reports, warnings, now_dt):
+  """Опрос alerts.energy только для расписания на завтра (не вмешивается в сегодняшний график)."""
+  check_tomorrow = now_dt.hour >= 17
+  if not check_tomorrow:
+    source_reports["alerts_energy_queues"] = "skip (tomorrow_only_after_17)"
+    return {}
+
+  today_ok_count = 0
+  tomorrow_queues = {q: [] for q in ALL_QUEUES}
+  tomorrow_any = False
+
+  probe = fetch_alerts_single_queue("1.1", check_tomorrow=True)
+  if not probe["ok"]:
+    source_reports["alerts_energy_queues"] = f"skip ({probe.get('err', 'err')})"
+    warnings.append(f"alerts_energy: пропущен ({probe.get('err', 'err')})")
+    return {}
+
+  results = [probe]
+  with ThreadPoolExecutor(max_workers=4) as pool:
+    futs = [pool.submit(fetch_alerts_single_queue, q, True) for q in ALL_QUEUES[1:]]
+    for f in as_completed(futs):
+      results.append(f.result())
+
+  for res in results:
+    q = res["q"]
+    if res["ok"]:
+      today_ok_count += 1
+      if res["z_sls"]:
+        tomorrow_any = True
+        tomorrow_queues[q] = res["z_sls"]
+
+  source_reports["alerts_energy_queues"] = f"ok ({today_ok_count}/{len(ALL_QUEUES)} queues)"
+  return tomorrow_queues if tomorrow_any else {}
+
+
+def load_existing_schedule(path="schedule.json"):
+  if not os.path.exists(path):
+    return {}
+  try:
+    with open(path, "r", encoding="utf-8") as f:
+      data = json.load(f)
+    return data if isinstance(data, dict) else {}
+  except Exception:
+    return {}
+
+
+def load_previous_same_day_slots(today_prefix, existing_data=None):
+  prev = existing_data if isinstance(existing_data, dict) else load_existing_schedule()
+  if not prev:
+    return {}
+  try:
+    if not str(prev.get("updated_at", "")).startswith(today_prefix):
+      return {}
+    prev_30m = prev.get("queues_30m")
+    if isinstance(prev_30m, dict):
+      return prev_30m
+    prev_queues = prev.get("queues")
+    if isinstance(prev_queues, dict):
+      return {q: hours_to_slots(hrs) for q, hrs in prev_queues.items() if isinstance(hrs, list)}
+    return {}
+  except Exception:
+    return {}
+
+
+def apply_tg_worker_result(res, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket):
+  name = res["name"]
+  notices_bucket.extend(res.get("notices") or [])
+
+  tom_map = res.get("tomorrow") or {}
+  for q, sls in tom_map.items():
+    if q in ALL_QUEUES and sls:
+      tomorrow_bucket[q].update(sls)
+
+  em = res.get("emergency") or {}
+  if em.get("ts", 0.0) > emergency_state.get("ts", 0.0):
+    emergency_state.clear()
+    emergency_state.update(em)
+
+  if not res["ok"]:
+    source_reports[name] = res["err_short"]
+    warnings.append(f"{name}: {res['err_short']} ({res['err']})")
+    return 0
+
+  matched_q_count = res["matched_q_count"]
+  max_weight = res["max_weight"]
+  no_outage_q = res["no_outage_q"]
+  parsed_slots = res["parsed_slots"]
+
+  if res["sample"]:
+    samples[name] = res["sample"]
+
+  source_reports[name] = f"ok (queues_found: {matched_q_count}, no_outage: {len(no_outage_q)}, weight: {max_weight})"
+  if matched_q_count == 0:
+    warnings.append(f"{name}: источник ответил, но очереди/интервалы не распознаны")
+
+  for q, sls in parsed_slots.items():
+    for s in sls:
+      votes[q][s] += max_weight
+  for q, w in no_outage_q.items():
+    no_outage_votes[q] += w
+  for q, upd in res["local_updates"].items():
+    prev_upd = latest_updates.get(q)
+    if prev_upd is None or upd["ts"] >= prev_upd["ts"]:
+      latest_updates[q] = upd
+
+  return matched_q_count
+
+
+def run_consensus_parser():
+  t0 = time.monotonic()
+  now_dt = get_kyiv_now()
+  now_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+  today_prefix = now_dt.strftime("%Y-%m-%d")
+  tomorrow_prefix = (now_dt.date() + timedelta(days=1)).strftime("%Y-%m-%d")
+  cur_hour = now_dt.hour
+
+  existing_data = load_existing_schedule()
+  prev_slots_map = load_previous_same_day_slots(today_prefix, existing_data=existing_data)
+
+  votes = {q: defaultdict(int) for q in ALL_QUEUES}
+  no_outage_votes = defaultdict(int)
+  latest_updates = {}
+  source_reports = {}
+  samples = {}
+  warnings = []
+  notices_bucket = []
+  tomorrow_bucket = defaultdict(set)
+  emergency_state = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
+  total_matched = 0
+
+  with ThreadPoolExecutor(max_workers=6) as pool:
+    tg_futs = [pool.submit(fetch_tg_source_worker, src, "PRIMARY", now_dt) for src in TG_SOURCES]
+    notice_futs = [pool.submit(fetch_notices_only_worker, nsrc, now_dt) for nsrc in NOTICES_TG_SOURCES]
+
+    for f in as_completed(tg_futs):
+      total_matched += apply_tg_worker_result(
+          f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket
+      )
+
+    for f in as_completed(notice_futs):
+      nres = f.result()
+      notices_bucket.extend(nres.get("notices") or [])
+      if nres["ok"]:
+        source_reports[nres["name"]] = f"ok (notices: {len(nres['notices'])})"
+      else:
+        source_reports[nres["name"]] = nres["err_short"]
+        warnings.append(f"{nres['name']}: {nres['err_short']} ({nres['err']})")
+
+  alerts_tomorrow = collect_alerts_energy_fast(source_reports, warnings, now_dt)
+  for q, sls in alerts_tomorrow.items():
+    if sls:
+      tomorrow_bucket[q].update(sls)
+
+  recognized_queues_count = sum(
+      1 for q in ALL_QUEUES if len(votes[q]) > 0 or no_outage_votes[q] > 0
+  )
+
+  if total_matched == 0 or recognized_queues_count < 6:
+    with ThreadPoolExecutor(max_workers=4) as pool:
+      b_futs = [pool.submit(fetch_tg_source_worker, bsrc, "BACKUP", now_dt) for bsrc in BACKUP_TG_SOURCES]
+      for f in as_completed(b_futs):
+        total_matched += apply_tg_worker_result(
+            f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket
+        )
+
+  confirmed_slots = {}
+  single_slots = {}
+  no_outage_confirmed = []
+
+  for q in ALL_QUEUES:
+    confirmed = sorted([s for s, cnt in votes[q].items() if cnt >= 2])
+    single = sorted([s for s, cnt in votes[q].items() if cnt == 1])
+    prev_sls = prev_slots_map.get(q)
+
+    if no_outage_votes[q] >= 3 or (no_outage_votes[q] >= 2 and not confirmed):
+      confirmed_slots[q] = []
+      if not confirmed:
+        no_outage_confirmed.append(q)
+    elif q in latest_updates and latest_updates[q]["slots"]:
+      confirmed_slots[q] = sorted(latest_updates[q]["slots"])
+    elif confirmed:
+      confirmed_slots[q] = confirmed
+    elif single:
+      confirmed_slots[q] = single
+    elif isinstance(prev_sls, list):
+      confirmed_slots[q] = sorted({s for s in prev_sls if isinstance(s, int) and 0 <= s < 48})
+    else:
+      confirmed_slots[q] = []
+
+    single_slots[q] = single
+
+  existing_30m = existing_data.get("queues_30m") if isinstance(existing_data.get("queues_30m"), dict) else {}
+  existing_queues = existing_data.get("queues") if isinstance(existing_data.get("queues"), dict) else {}
+  has_existing_non_empty = any(
+      (isinstance(existing_30m.get(q), list) and len(existing_30m.get(q)) > 0)
+      or (isinstance(existing_queues.get(q), list) and len(existing_queues.get(q)) > 0)
+      for q in ALL_QUEUES
+  )
+  all_computed_empty = all(len(confirmed_slots.get(q, [])) == 0 for q in ALL_QUEUES)
+
+  if total_matched == 0 and all_computed_empty and has_existing_non_empty:
+    guard_msg = "Предохранитель: источники не вернули расписания, сохранён предыдущий непустой schedule.json"
+    warnings.append(guard_msg)
+    log_msg("WARN", guard_msg)
+    for q in ALL_QUEUES:
+      ex_sls = existing_30m.get(q)
+      if isinstance(ex_sls, list):
+        confirmed_slots[q] = sorted({s for s in ex_sls if isinstance(s, int) and 0 <= s < 48})
+      else:
+        confirmed_slots[q] = hours_to_slots(existing_queues.get(q, []))
+    if isinstance(existing_data.get("no_outage_queues"), list):
+      no_outage_confirmed = existing_data["no_outage_queues"]
+
+  tomorrow_slots = {q: sorted(tomorrow_bucket[q]) for q in ALL_QUEUES if tomorrow_bucket.get(q)}
+  if (
+      not tomorrow_slots
+      and now_dt.hour >= 16
+      and existing_data.get("tomorrow_date") == tomorrow_prefix
+  ):
+    if isinstance(existing_data.get("tomorrow_queues_30m"), dict):
+      tomorrow_slots = existing_data["tomorrow_queues_30m"]
+    elif isinstance(existing_data.get("tomorrow_queues"), dict):
+      tomorrow_slots = {q: hours_to_slots(hrs) for q, hrs in existing_data["tomorrow_queues"].items() if isinstance(hrs, list)}
+
+  final_notices = deduplicate_notices(notices_bucket, limit=15)
+  if not final_notices and isinstance(existing_data.get("notices"), list):
+    prev_upd = str(existing_data.get("updated_at", ""))
+    if prev_upd.startswith(today_prefix):
+      filtered_prev = [
+          n for n in existing_data["notices"]
+          if isinstance(n, dict)
+          and not is_notice_text_outdated(f"{n.get('title', '')}\n{n.get('text', '')}", now_dt)
+          and classify_notice(n.get("text", ""), default_category="water" if n.get("category") == "water" else None) is not None
+      ]
+      final_notices = filtered_prev[:15]
+
+  active_sources = sum(1 for v in source_reports.values() if v.startswith("ok"))
+  failed_sources = [k for k, v in source_reports.items() if not v.startswith("ok")]
+
+  confirmed_hours_compat = {q: slots_to_hours(confirmed_slots[q]) for q in ALL_QUEUES}
+  single_hours_compat = {q: slots_to_hours(single_slots[q]) for q in ALL_QUEUES}
+
+  result = {
+      "updated_at": now_str,
+      "updated_hour": cur_hour,
+      "slot_minutes": 30,
+      "region": "Odesa",
+      "status": f"consensus_{active_sources}_of_{len(source_reports)}_sources",
+      "emergency": {
+          "active": bool(emergency_state.get("active")),
+          "text": emergency_state.get("text", ""),
+          "time": emergency_state.get("time", ""),
+      },
+      "no_outage_queues": no_outage_confirmed,
+      "failed_sources": failed_sources,
+      "warnings": warnings,
+      "sources": source_reports,
+      "samples": samples,
+      "queues_30m": confirmed_slots,
+      "queues": confirmed_hours_compat,
+      "single_source_hints_30m": single_slots,
+      "single_source_hints": single_hours_compat,
+      "notices": final_notices,
+  }
+  if tomorrow_slots:
+    result["tomorrow_date"] = tomorrow_prefix
+    result["tomorrow_queues_30m"] = tomorrow_slots
+    result["tomorrow_queues"] = {q: slots_to_hours(sls) for q, sls in tomorrow_slots.items()}
+
+  with open("schedule.json", "w", encoding="utf-8") as f:
+    json.dump(result, f, ensure_ascii=False, indent=2)
+  elapsed = time.monotonic() - t0
+  log_msg("INFO", f"Saved schedule.json at {now_str} in {elapsed:.2f}s, active_sources={active_sources}, notices={len(final_notices)}")
+
+
+if __name__ == "__main__":
+  run_consensus_parser()
