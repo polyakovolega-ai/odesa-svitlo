@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-11 22:01:28",
+  "updated_at": "2026-12-11 22:10:57",
   "updated_hour": 22,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -14,27 +14,27 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
+    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
     "alerts_energy: пропущен (RemoteDisconnected)",
-    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны"
+    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны"
   ],
   "sources": {
-    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_odesacityofficial": "ok (notices: 0)",
     "tg_xydessa_live": "ok (notices: 0)",
-    "tg_infoxvodokanal": "ok (notices: 1)",
+    "tg_odesacityofficial": "ok (notices: 0)",
+    "tg_infoxvodokanal": "ok (notices: 2)",
     "alerts_energy_queues": "skip (RemoteDisconnected)",
-    "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)"
+    "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)"
   },
   "samples": {
     "tg_xydessa": "Нидерланды передали Одессе мощные генераторы для объектов теплоснабжения ♨️ \nЧтобы при очередном отключении света отопление не пошло по пизде вместе с электричеством.\nВидео: первый вице-мэр Александр Филатов.\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\n👮‍♂️ 19-летний житель Болграда Одесской области, который во время стрелки из-за девушки убил 21-летнего парня, пришёл в полицию и сдался после двух дней бегства. Теперь ему светит от 7 лет тюряжки. ⚓️ Хуевая Одесса | LIVE Афиша | Прислать "
@@ -247,6 +247,14 @@
     "6.2": []
   },
   "notices": [
+    {
+      "category": "water",
+      "title": "Друзі, ви запитуєте: «Де вода?» Відповідаємо!",
+      "text": "Друзі, ви запитуєте: «Де вода?» Відповідаємо!\nАварійні роботи завершили вчасно, водопостачання поступово відновлюється.\nАле п’ятниця ввечері — не найкращий час для наповнення водопровідної системи. Саме на цей час припадає пік споживання води.\nЧастина з вас уже отримала воду та активно нею користується, тож ми просто не встигаємо швидко накачати систему та відновити звичний тиск.\n📍 Наразі вода ще відсутня у колишньому Ленселищі, ж/м «Котовського» та в Лузанівці. В інших районах вода вже є на перших поверхах, але тиск поки недостатній.\nОчікуємо, що впродовж ночі, коли споживання води зменшиться, вдасться наповнити систему та до ранку стабілізувати водопостачання.\nРозуміємо, що у всіх свої плани на п’ятницю. У нас, до речі, теж — повернути воду до кожної оселі!\nДякуємо за терпіння та розуміння. Вода вже в дорозі! 💙",
+      "date": "11.12",
+      "time": "22:03",
+      "source": "Інфоксводоканал"
+    },
     {
       "category": "water",
       "title": "Інформація по відключенням води сьогодні",
