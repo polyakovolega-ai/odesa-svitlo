@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-11 22:10:57",
+  "updated_at": "2026-12-11 22:20:59",
   "updated_hour": 22,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -19,22 +19,22 @@
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
     "alerts_energy: пропущен (RemoteDisconnected)",
     "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны"
+    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны"
   ],
   "sources": {
     "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_xydessa_live": "ok (notices: 0)",
     "tg_odesacityofficial": "ok (notices: 0)",
+    "tg_xydessa_live": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 2)",
     "alerts_energy_queues": "skip (RemoteDisconnected)",
     "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)"
+    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)"
   },
   "samples": {
     "tg_xydessa": "Нидерланды передали Одессе мощные генераторы для объектов теплоснабжения ♨️ \nЧтобы при очередном отключении света отопление не пошло по пизде вместе с электричеством.\nВидео: первый вице-мэр Александр Филатов.\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\n👮‍♂️ 19-летний житель Болграда Одесской области, который во время стрелки из-за девушки убил 21-летнего парня, пришёл в полицию и сдался после двух дней бегства. Теперь ему светит от 7 лет тюряжки. ⚓️ Хуевая Одесса | LIVE Афиша | Прислать "
