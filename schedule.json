@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-11 14:10:56",
+  "updated_at": "2026-12-11 14:21:41",
   "updated_hour": 14,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -17,8 +17,8 @@
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
     "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны"
   ],
@@ -30,8 +30,8 @@
     "tg_odesacityofficial": "ok (notices: 1)",
     "tg_infoxvodokanal": "ok (notices: 1)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)",
-    "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)"
   },
