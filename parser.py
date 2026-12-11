@@ -274,7 +274,6 @@ def extract_tomorrow_queues_from_entries(entries, now_dt):
     txt = e.get("text") or ""
     if not txt or post_dt is None:
       continue
-    # Пост на "завтра" имеет смысл только если он опубликован СЕГОДНЯ (иначе вчерашнее "завтра" — это сегодня)
     if post_dt.date() != now_dt.date():
       continue
     norm_txt = normalize_hashtags_for_matching(txt)
@@ -476,12 +475,14 @@ def collect_notice_from_entry(entry, source_label, notices_bucket, now_dt, defau
       title = first_line
 
   time_str = post_dt.strftime("%H:%M") if post_dt is not None else now_dt.strftime("%H:%M")
+  date_str = post_dt.strftime("%d.%m") if post_dt is not None else now_dt.strftime("%d.%m")
   ts_val = post_dt.timestamp() if post_dt is not None else now_dt.timestamp()
 
   notices_bucket.append({
       "category": category,
       "title": title,
       "text": cleaned,
+      "date": date_str,
       "time": time_str,
       "source": source_label,
       "_ts": ts_val,
@@ -503,6 +504,7 @@ def deduplicate_notices(notices_list, limit=15):
         "category": item["category"],
         "title": item["title"],
         "text": item["text"],
+        "date": item.get("date", ""),
         "time": item["time"],
         "source": item["source"],
     })
