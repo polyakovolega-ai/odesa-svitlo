@@ -2,11 +2,15 @@ name: Update Odesa Schedule
 
 on:
   schedule:
-    - cron: "*/20 * * * *"
-  workflow_dispatch: {}
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: update-odesa-schedule
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -14,39 +18,58 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
 
       - name: Install Tesseract OCR (Ukrainian & Russian)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ukr tesseract-ocr-rus
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ukr tesseract-ocr-rus
+          pip install -r requirements.txt
 
       - name: Run parser
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python parser.py
 
       - name: Commit and push updated schedule
         run: |
-          git config user.name "Schedule Bot"
-          git config user.email "bot@users.noreply.github.com"
+          git config --global user.name "Schedule Bot"
+          git config --global user.email "bot@users.noreply.github.com"
+
           git add schedule.json
           if git diff --staged --quiet; then
             echo "No changes to commit"
-          else
-            git commit -m "Update schedule"
+            exit 0
           fi
-          for attempt in 1 2 3; do
-            git pull --rebase --autostash origin main
+
+          git commit -m "Update schedule"
+
+          for attempt in 1 2 3 4 5; do
             if git push origin main; then
               echo "Pushed successfully"
               exit 0
             fi
-            echo "Push attempt $attempt failed, retrying..."
-            sleep 2
+            echo "Push rejected on attempt $attempt, rebasing onto latest origin/main..."
+            git rebase --abort 2>/dev/null || true
+            git fetch origin main
+            if ! git rebase origin/main; then
+              echo "Conflict in schedule.json during rebase; accepting freshly generated schedule.json"
+              git rebase --abort 2>/dev/null || true
+              cp schedule.json /tmp/schedule_new.json
+              git reset --hard origin/main
+              cp /tmp/schedule_new.json schedule.json
+              git add schedule.json
+              if git diff --staged --quiet; then
+                echo "New schedule matches origin/main after reset"
+                exit 0
+              fi
+              git commit -m "Update schedule"
+            fi
           done
+
+          echo "All push attempts failed"
           exit 1
