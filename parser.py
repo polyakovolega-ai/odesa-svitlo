@@ -148,7 +148,7 @@ CHANNEL_SIGNATURE_LINE_RE = re.compile(
 )
 
 PROFANITY_RE = re.compile(
-    r"(?:\b(?:на\s*ху[йяеёию]\w*|по\s*ху[йяеёию]\w*|ху[йяеёию][а-яіїєґ]*|о?ху[её]л\w*|о?пидор\w*|пидар\w*|підар\w*|пизд\w*|пізд\w*|бля[дт]\w*|блях\w*|ебан\w*|ёбан\w*|ебат\w*|ёбат\w*|ебл\w*|заеб\w*|заёб\w*|поеб\w*|уеб\w*|уёб\w*|вы[её]б\w*|разъ?[её]б\w*|сук[аи]\b|мудак\w*|гандон\w*|долбо[её]б\w*|шлюх\w*|мраз\w*))",
+    r"(?:\b(?:на\s*ху[йяеёию]\w*|по\s*ху[йяеёию]\w*|ху[йяеёю][а-яіїєґ]*|о?ху[её]л\w*|о?пидор\w*|пидар\w*|підар\w*|пизд\w*|пізд\w*|бля[дт]\w*|блях\w*|ебан\w*|ёбан\w*|ебат\w*|ёбат\w*|ебл\w*|заеб\w*|заёб\w*|поеб\w*|уеб\w*|уёб\w*|вы[её]б\w*|разъ?[её]б\w*|сук[аи]\b|мудак\w*|гандон\w*|долбо[её]б\w*|шлюх\w*|мраз\w*))",
     re.I,
 )
 
@@ -285,6 +285,7 @@ def extract_tomorrow_queues_from_entries(entries, now_dt):
     txt = e.get("text") or ""
     if not txt or post_dt is None:
       continue
+    # Пост на "завтра" имеет смысл только если он опубликован СЕГОДНЯ (иначе вчерашнее "завтра" — это сегодня)
     if post_dt.date() != now_dt.date():
       continue
     norm_txt = normalize_hashtags_for_matching(txt)
@@ -490,8 +491,9 @@ def collect_notice_from_entry(entry, source_label, notices_bucket, now_dt, defau
       title = first_line
 
   time_str = post_dt.strftime("%H:%M") if post_dt is not None else now_dt.strftime("%H:%M")
-  date_str = post_dt.strftime("%d.%m") if post_dt is not None else now_dt.strftime("%d.%m")
   ts_val = post_dt.timestamp() if post_dt is not None else now_dt.timestamp()
+
+  date_str = post_dt.strftime("%d.%m") if post_dt is not None else now_dt.strftime("%d.%m")
 
   notices_bucket.append({
       "category": category,
@@ -966,7 +968,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
 
 
 def fetch_notices_only_worker(src, now_dt):
-  """Забирает только городские оповещения (вода, газ, транспорт, адресные ремонты), не касаясь графиков."""
+  """Забирает только городские оповещения (вода, газ, адресные ремонты), не касаясь графиков."""
   name = src["name"]
   url = src["url"]
   label = src.get("label") or name.replace("tg_", "")
