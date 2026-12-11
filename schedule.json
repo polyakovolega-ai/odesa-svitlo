@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-11 17:11:07",
+  "updated_at": "2026-12-11 17:21:00",
   "updated_hour": 17,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -14,27 +14,27 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
     "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
     "alerts_energy: пропущен (RemoteDisconnected)",
+    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны"
+    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны"
   ],
   "sources": {
-    "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_odesacityofficial": "ok (notices: 1)",
     "tg_infoxvodokanal": "ok (notices: 1)",
-    "tg_xydessa_live": "ok (notices: 1)",
+    "tg_xydessa_live": "ok (notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)",
+    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)"
+    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)"
   },
   "samples": {
     "tg_xydessa": "Нидерланды передали Одессе мощные генераторы для объектов теплоснабжения ♨️ \nЧтобы при очередном отключении света отопление не пошло по пизде вместе с электричеством.\nВидео: первый вице-мэр Александр Филатов.\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\n👮‍♂️ 19-летний житель Болграда Одесской области, который во время стрелки из-за девушки убил 21-летнего парня, пришёл в полицию и сдался после двух дней бегства. Теперь ему светит от 7 лет тюряжки. ⚓️ Хуевая Одесса | LIVE Афиша | Прислать "
@@ -347,14 +347,6 @@
       "date": "11.12",
       "time": "15:27",
       "source": "svet_odessaa"
-    },
-    {
-      "category": "water",
-      "title": "🚱 Аварийное отключение воды в части Одессы и Одесской области 11 декабря 2026 года.",
-      "text": "🚱 Аварийное отключение воды в части Одессы и Одесской области 11 декабря 2026 года.\nУважаемые потребители! В связи с необходимостью проведения неотложных аварийно-ремонтных работ на оборудовании объекта водоснабжения 11 декабря 2026 года будет временно прекращено водоснабжение:\n⏰ Приблизительно с 14:00 до 17:00\n📍 г. Биляевка, г. Теплодар, Майковская ТГ, Овидиопольская ТГ, с. Мирное, Каролино-Бугазская ТГ, с. Роксоланы, Великодальницкая ТГ, Авангардовская ТГ.\n⏰ Приблизительно с 15:00 до 18:00\n📍 г. Одесса – бывшее Ленсельхозучасток и жилой массив «Новая Слободка».\nНа период проведения аварийных работ возможно временное снижение давления воды в других районах Одессы.",
-      "date": "11.12",
-      "time": "14:00",
-      "source": "XYDESSA LIVE"
     },
     {
       "category": "water",
