@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-11 13:41:03",
+  "updated_at": "2026-12-11 13:51:30",
   "updated_hour": 13,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -19,20 +19,20 @@
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны"
+    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны"
   ],
   "sources": {
     "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_infoxvodokanal": "ok (notices: 1)",
     "tg_xydessa_live": "ok (notices: 0)",
+    "tg_infoxvodokanal": "ok (notices: 1)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)",
     "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)"
+    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)"
   },
   "samples": {
     "tg_xydessa": "В селе Пирожная Подольского района трое пездюков 10, 13 и 16 лет спалили два автомобиля ВСУ — Volkswagen Golf и Ford Explorer 👦 \nПо словам школьников, они залезли в салон Volkswagen, нашли бутылку с бензином и решили поиграться с огнём . Когда машина загорелась, троица съебалась. Пездюки уверяют, что никакого умысла на поджог автомобилей военных не было, но следствие считает, что это пиздёшь и это могло быть очередным заданием из интернета.\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость"
