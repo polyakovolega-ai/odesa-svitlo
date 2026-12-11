@@ -504,9 +504,6 @@
       color: #fbbf24;
     }
     body.light .notice-match-pill { color: #b45309; }
-    .notice-item-head {
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
-    }
     .notice-cat-badge {
       font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 7px; white-space: nowrap; flex-shrink: 0;
     }
@@ -519,8 +516,12 @@
     body.light .ncat-gas { color: #b91c1c; }
     body.light .ncat-transport { color: #047857; }
 
+    .notice-item-head {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
+    }
     .notice-item-meta {
-      font-size: 0.7rem; color: var(--muted); white-space: nowrap;
+      font-size: 0.67rem; color: var(--muted); text-align: right; line-height: 1.25;
+      min-width: 0; overflow-wrap: anywhere; word-break: break-word;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     .notice-item-title {
@@ -804,6 +805,7 @@
       </div>
     </div>
   </div>
+
   <script>
     const FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app";
     const QUEUES = ["1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"];
@@ -1070,19 +1072,53 @@
     const themeBtnEl = document.getElementById("themeBtn");
     const themeMetaEl = document.querySelector('meta[name="theme-color"]');
     const sysLightMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+    const sysDarkMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    let themePref = "auto"; // "auto" | "light" | "dark"
 
-    function applyThemeMode(mode, persist = false) {
-      const isLight = mode === "light";
+    function detectSystemLight() {
+      try {
+        if (sysLightMedia && sysLightMedia.matches) return true;
+        if (sysDarkMedia && sysDarkMedia.matches) return false;
+      } catch (_) {}
+      return false;
+    }
+
+    function resolveIsLight(pref) {
+      if (pref === "light") return true;
+      if (pref === "dark") return false;
+      return detectSystemLight();
+    }
+
+    function applyThemePref(pref, persist = false) {
+      themePref = pref;
+      const isLight = resolveIsLight(pref);
       document.body.classList.toggle("light", isLight);
       if (themeBtnEl) {
-        themeBtnEl.textContent = isLight ? "☾" : "☀";
-        themeBtnEl.title = isLight ? "Темна тема" : "Світла тема";
+        if (pref === "auto") {
+          themeBtnEl.textContent = "◐";
+          themeBtnEl.title = isLight ? "Тема: Авто (світла)" : "Тема: Авто (темна)";
+        } else if (pref === "light") {
+          themeBtnEl.textContent = "☀";
+          themeBtnEl.title = "Тема: Світла";
+        } else {
+          themeBtnEl.textContent = "☾";
+          themeBtnEl.title = "Тема: Темна";
+        }
       }
       if (themeMetaEl) {
         themeMetaEl.setAttribute("content", isLight ? "#f1f5f9" : "#090d16");
       }
       if (persist) {
-        try { localStorage.setItem("dtek_theme_override", mode); } catch (_) {}
+        try {
+          if (pref === "auto") localStorage.removeItem("dtek_theme_override");
+          else localStorage.setItem("dtek_theme_override", pref);
+        } catch (_) {}
+      }
+    }
+
+    function syncAutoThemeIfNeeded() {
+      if (themePref === "auto") {
+        applyThemePref("auto", false);
       }
     }
 
@@ -1090,29 +1126,30 @@
       let savedTheme = null;
       try { savedTheme = localStorage.getItem("dtek_theme_override"); } catch (_) {}
       if (savedTheme === "light" || savedTheme === "dark") {
-        applyThemeMode(savedTheme, false);
+        applyThemePref(savedTheme, false);
       } else {
-        applyThemeMode(sysLightMedia && sysLightMedia.matches ? "light" : "dark", false);
+        applyThemePref("auto", false);
       }
-      if (sysLightMedia) {
-        const onSysThemeChange = (e) => {
-          let manualOverride = null;
-          try { manualOverride = localStorage.getItem("dtek_theme_override"); } catch (_) {}
-          if (!manualOverride) {
-            applyThemeMode(e.matches ? "light" : "dark", false);
-          }
-        };
-        if (sysLightMedia.addEventListener) {
-          sysLightMedia.addEventListener("change", onSysThemeChange);
-        } else if (sysLightMedia.addListener) {
-          sysLightMedia.addListener(onSysThemeChange);
+      [sysLightMedia, sysDarkMedia].forEach((mq) => {
+        if (!mq) return;
+        const onChange = () => syncAutoThemeIfNeeded();
+        if (typeof mq.addEventListener === "function") {
+          mq.addEventListener("change", onChange);
+        } else if (typeof mq.addListener === "function") {
+          mq.addListener(onChange);
         }
-      }
+      });
+      window.addEventListener("focus", syncAutoThemeIfNeeded);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") syncAutoThemeIfNeeded();
+      });
+      setInterval(syncAutoThemeIfNeeded, 2000);
     })();
 
     themeBtnEl.onclick = () => {
-      const nextMode = document.body.classList.contains("light") ? "dark" : "light";
-      applyThemeMode(nextMode, true);
+      const order = ["auto", "light", "dark"];
+      const nextPref = order[(order.indexOf(themePref) + 1) % order.length];
+      applyThemePref(nextPref, true);
     };
 
     document.getElementById("btnToday").onclick = () => {
