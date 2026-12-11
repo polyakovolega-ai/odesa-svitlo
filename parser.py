@@ -62,7 +62,7 @@ EMERGENCY_ON_RE = re.compile(
 )
 
 EMERGENCY_OFF_RE = re.compile(
-    r"(?:екстрені\s+відключення\s+скасовано|экстренные\s+отключения\s+отменены|повертаємося\s+до\s+графік|возвращаемся\s+к\s+график|скасовано\s+екстрені|отменены\s+экстреренные)",
+    r"(?:екстрені\s+відключення\s+скасовано|экстренные\s+отключения\s+отменены|повертаємося\s+до\s+графік|возвращаемся\s+к\s+график|скасовано\s+екстрені|отменены\s+экстренные)",
     re.I,
 )
 
@@ -233,32 +233,13 @@ def hours_to_slots(hours):
   return sorted(res)
 
 
-def is_post_for_today(text, now_dt, post_dt=None):
-  if post_dt is not None:
-    age_hours = (now_dt - post_dt).total_seconds() / 3600.0
-    if age_hours > 20 or post_dt.date() < now_dt.date():
-      return False
-
-  if not text:
-    return post_dt is not None and post_dt.date() == now_dt.date()
-
-  head = "\n".join(text.splitlines()[:8])
-  norm_head = normalize_hashtags_for_matching(head)
-  if TOMORROW_HEADER_RE.search(norm_head):
-    return False
-
-  today_d, today_m = now_dt.day, now_dt.month
-  dates_found = DATE_IN_POST_RE.findall(head)
-  if dates_found:
-    valid_dates = []
-    for d_str, m_str, _ in dates_found:
-      d_i, m_i = int(d_str), int(m_str)
-      if 1 <= d_i <= 31 and 1 <= m_i <= 12:
-        valid_dates.append((d_i, m_i))
-    if valid_dates and (today_d, today_m) not in valid_dates:
-      return False
-
-  for m in UA_DATE_SPAN_RE.finditer(norm_head):
+def _extract_dates_from_text_part(part, norm_part):
+  found = []
+  for d_str, m_str, _ in DATE_IN_POST_RE.findall(part):
+    d_i, m_i = int(d_str), int(m_str)
+    if 1 <= d_i <= 31 and 1 <= m_i <= 12:
+      found.append((d_i, m_i))
+  for m in UA_DATE_SPAN_RE.finditer(norm_part):
     d1 = int(m.group(1))
     d2 = int(m.group(2)) if m.group(2) else d1
     mon_raw = (m.group(3) or "").lower()
@@ -268,9 +249,34 @@ def is_post_for_today(text, now_dt, post_dt=None):
         month_num = m_idx
         break
     if month_num:
-      days_set = set(range(min(d1, d2), max(d1, d2) + 1))
-      if month_num == today_m and today_d not in days_set:
-        return False
+      for dd in range(min(d1, d2), max(d1, d2) + 1):
+        found.append((dd, month_num))
+  return found
+
+
+def is_post_for_today(text, now_dt, post_dt=None):
+  today_d, today_m = now_dt.day, now_dt.month
+  head = "\n".join((text or "").splitlines()[:8])
+  norm_head = normalize_hashtags_for_matching(head)
+  head_dates = _extract_dates_from_text_part(head, norm_head) if text else []
+  has_today_date = (today_d, today_m) in head_dates
+
+  if post_dt is not None:
+    age_hours = (now_dt - post_dt).total_seconds() / 3600.0
+    if age_hours > 20:
+      return False
+    # После полуночи вечерний пост со вчерашней датой и пометкой "на завтра, DD.MM" уже относится к сегодняшнему дню
+    if post_dt.date() < now_dt.date() and not (has_today_date and age_hours <= 12):
+      return False
+
+  if not text:
+    return post_dt is not None and post_dt.date() == now_dt.date()
+
+  if TOMORROW_HEADER_RE.search(norm_head) and not has_today_date:
+    return False
+
+  if head_dates and not has_today_date:
+    return False
 
   return True
 
@@ -285,30 +291,15 @@ def extract_tomorrow_queues_from_entries(entries, now_dt):
     txt = e.get("text") or ""
     if not txt or post_dt is None:
       continue
-    # Пост на "завтра" имеет смысл только если он опубликован СЕГОДНЯ (иначе вчерашнее "завтра" — это сегодня)
     if post_dt.date() != now_dt.date():
       continue
     norm_txt = normalize_hashtags_for_matching(txt)
     head_norm = "\n".join(norm_txt.splitlines()[:6])
     has_tom_word = bool(TOMORROW_HEADER_RE.search(head_norm))
     has_tom_date = False
-    explicit_dates = []
-    for d_str, m_str, _ in DATE_IN_POST_RE.findall(head_norm):
-      d_i, m_i = int(d_str), int(m_str)
-      if 1 <= d_i <= 31 and 1 <= m_i <= 12:
-        explicit_dates.append((d_i, m_i))
-        if d_i == tom_d and m_i == tom_m:
-          has_tom_date = True
-    for m in UA_DATE_SPAN_RE.finditer(head_norm):
-      d1 = int(m.group(1))
-      d2 = int(m.group(2)) if m.group(2) else d1
-      mon_raw = (m.group(3) or "").lower()
-      for prefix, m_idx in UA_MONTHS_MAP.items():
-        if mon_raw.startswith(prefix):
-          for dd in range(min(d1, d2), max(d1, d2) + 1):
-            explicit_dates.append((dd, m_idx))
-          if m_idx == tom_m and tom_d in range(min(d1, d2), max(d1, d2) + 1):
-            has_tom_date = True
+    explicit_dates = _extract_dates_from_text_part(head_norm, head_norm)
+    if (tom_d, tom_m) in explicit_dates:
+      has_tom_date = True
     if explicit_dates and not has_tom_date:
       continue
     if not (has_tom_word or has_tom_date):
@@ -443,7 +434,7 @@ def classify_notice(text, default_category=None):
   if has_repair_or_emergency and has_light_context and has_address_or_district:
     return "power"
 
-  if SCHEDULE_POST_FILTER_RE.search(norm_txt) or TOMORROW_HEADER_RE.search(norm_txt):
+  if SCHEDULE_POST_FILTER_RE.search(norm_txt) or (TOMORROW_HEADER_RE.search(norm_txt) and not re.search(r"(?:ремонт|аварі|авари|відключ|отключ)", norm_txt, re.I)):
     return None
 
   if has_repair_or_emergency and has_light_context and re.search(r"(?:екстрені|экстренные|аварійн|аварийн|ремонт)", norm_txt, re.I):
@@ -491,9 +482,8 @@ def collect_notice_from_entry(entry, source_label, notices_bucket, now_dt, defau
       title = first_line
 
   time_str = post_dt.strftime("%H:%M") if post_dt is not None else now_dt.strftime("%H:%M")
-  ts_val = post_dt.timestamp() if post_dt is not None else now_dt.timestamp()
-
   date_str = post_dt.strftime("%d.%m") if post_dt is not None else now_dt.strftime("%d.%m")
+  ts_val = post_dt.timestamp() if post_dt is not None else now_dt.timestamp()
 
   notices_bucket.append({
       "category": category,
@@ -968,7 +958,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
 
 
 def fetch_notices_only_worker(src, now_dt):
-  """Забирает только городские оповещения (вода, газ, адресные ремонты), не касаясь графиков."""
+  """Забирает только городские оповещения (вода, газ, транспорт, адресные ремонты), не касаясь графиков."""
   name = src["name"]
   url = src["url"]
   label = src.get("label") or name.replace("tg_", "")
@@ -1121,6 +1111,14 @@ def run_consensus_parser():
 
   existing_data = load_existing_schedule()
   prev_slots_map = load_previous_same_day_slots(today_prefix, existing_data=existing_data)
+  if not prev_slots_map and existing_data.get("tomorrow_date") == today_prefix:
+    prev_tom_30m = existing_data.get("tomorrow_queues_30m")
+    if isinstance(prev_tom_30m, dict):
+      prev_slots_map = {q: sls for q, sls in prev_tom_30m.items() if isinstance(sls, list)}
+    else:
+      prev_tom_q = existing_data.get("tomorrow_queues")
+      if isinstance(prev_tom_q, dict):
+        prev_slots_map = {q: hours_to_slots(hrs) for q, hrs in prev_tom_q.items() if isinstance(hrs, list)}
 
   votes = {q: defaultdict(int) for q in ALL_QUEUES}
   no_outage_votes = defaultdict(int)
