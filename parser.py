@@ -72,7 +72,7 @@ NO_OUTAGE_RE = re.compile(
 )
 
 QUEUE_LIST_RE = re.compile(
-    r"(?:черг[аиуі]|очеред[ьи]|групп[аы]|gpv)?\s*([1-6]\.[12](?:\s*(?:,|та|і|й|&|/|;|\s+)\s*[1-6]\.[12])*)",
+    r"(?:черг[аиуі]|очеред[ьи]|групп[аы]|gpv|гпв)?\s*([1-6]\.[12](?:\s*(?:,|та|і|й|&|/|;|\s+)\s*[1-6]\.[12])*)(?:\s*(?:черг[аиуі]|очеред[ьи]|групп[аы]))?",
     re.I,
 )
 
@@ -82,7 +82,8 @@ TIME_RANGE_RE = re.compile(
 )
 
 HOUR_SLOT_RE = re.compile(
-    r"\b([01]?\d|2[0-3])[:\.]([0-5]\d)\s*[-–—]\s*([01]?\d|2[0-4])[:\.]([0-5]\d)\b[^\n.;]{0,90}"
+    r"(?:з|с|від)?\s*([01]?\d|2[0-3])[:\.]([0-5]\d)\s*(?:[-–—~]|до|по)\s*([01]?\d|2[0-4])[:\.]([0-5]\d)\b[^\n.;]{0,90}",
+    re.I,
 )
 
 TOMORROW_HEADER_RE = re.compile(
@@ -153,7 +154,7 @@ PROFANITY_RE = re.compile(
 )
 
 OFFTOPIC_NOTICE_RE = re.compile(
-    r"(?:відеозвернен\w*|видеообращен\w*|метк\w*\s+должник\w*|наліпк\w*\s+боржник\w*|наклейк\w*\s+должник\w*|записал[аи]?\s+видео|поскандал\w*|бійк\w*|драк\w*)",
+    r"(?:відеозвернен\w*|видеообращен\w*|метк\w*\s+должник\w*|наліпк\w*\s+боржник\w*|наклейк\w*\s+должник\w*|записал[аи]?\s+видео|поскандал\w*|бійк\w*|драк\w*|повітрян\w*\s+тривог\w*|воздушн\w*\s+тревог\w*|відбій\s+тривог\w*|отбой\s+тревог\w*|прогноз\s+погод\w*|штормов\w*\s+попереджен\w*)",
     re.I,
 )
 
@@ -796,37 +797,62 @@ def extract_intervals_and_no_outage(clean_text):
     line_s = line.strip()
     if not line_s:
       continue
-    if re.search(r"черг[аи]\s+без\s+відключ", line_s, re.I):
+    if re.search(r"(?:черг[аи]|очеред[ьи])\s+без\s+(?:відключ|отключ)", line_s, re.I):
       for q in re.findall(r"[1-6]\.[12]", line_s):
         explicit_no_outage[q] += 3 if is_fresh_update else 2
 
+  active_block_queues = []
   for line in norm_text.splitlines():
     line_s = line.strip()
     if not line_s:
+      active_block_queues = []
       continue
-    if re.match(r"^(?:черги\s+з\s+відключ|зміни\s+для\s+черг|оновлено\s+графік)", line_s, re.I):
+    if re.match(r"^(?:черги\s+з\s+відключ|очереди\s+с\s+отключ|зміни\s+для\s+черг|оновлено\s+графік|обновлен\w*\s+график)", line_s, re.I):
+      active_block_queues = []
       continue
 
     q_match = QUEUE_LIST_RE.search(line_s)
-    if not q_match:
-      continue
-    q_list = re.findall(r"[1-6]\.[12]", q_match.group(1))
-    if not q_list:
-      continue
-    tail = re.sub(r"\(\s*\d+(?:[\.,]\d+)?\s*год\w*\s*\)", " ", line_s[q_match.end() :], flags=re.I)
-    times_in_line = list(TIME_RANGE_RE.finditer(tail))
-    if times_in_line:
-      for tm in times_in_line:
-        sh, sm, eh, em = map(int, tm.groups())
-        ctx = tail[max(0, tm.start() - 25) : min(len(tail), tm.end() + 25)].lower()
-        if "без відключ" in ctx:
-          continue
-        for s in time_range_to_slots(sh, sm, eh, em):
-          for q in q_list:
-            found_slots[q].add(s)
-    elif NO_OUTAGE_RE.search(tail):
-      for q in q_list:
-        explicit_no_outage[q] += 3 if is_fresh_update else 2
+    if q_match:
+      q_list = re.findall(r"[1-6]\.[12]", q_match.group(1))
+      if not q_list:
+        continue
+      tail = re.sub(r"\(\s*\d+(?:[\.,]\d+)?\s*(?:год|час)\w*\s*\)", " ", line_s[q_match.end() :], flags=re.I)
+      times_in_line = list(TIME_RANGE_RE.finditer(tail))
+      if times_in_line:
+        active_block_queues = []
+        for tm in times_in_line:
+          sh, sm, eh, em = map(int, tm.groups())
+          ctx = tail[max(0, tm.start() - 25) : min(len(tail), tm.end() + 25)].lower()
+          if "без відключ" in ctx or "без отключ" in ctx:
+            continue
+          for s in time_range_to_slots(sh, sm, eh, em):
+            for q in q_list:
+              found_slots[q].add(s)
+      elif NO_OUTAGE_RE.search(tail):
+        active_block_queues = []
+        for q in q_list:
+          explicit_no_outage[q] += 3 if is_fresh_update else 2
+      elif len(tail.strip(" :—–-•")) <= 18:
+        # Заголовок блока очереди без времени в этой строке (время идёт списком на следующих строках)
+        active_block_queues = q_list
+    elif active_block_queues:
+      cleaned_bullet = re.sub(r"\(\s*\d+(?:[\.,]\d+)?\s*(?:год|час)\w*\s*\)", " ", line_s, flags=re.I)
+      times_in_bullet = list(TIME_RANGE_RE.finditer(cleaned_bullet))
+      if times_in_bullet:
+        for tm in times_in_bullet:
+          sh, sm, eh, em = map(int, tm.groups())
+          ctx = cleaned_bullet[max(0, tm.start() - 25) : min(len(cleaned_bullet), tm.end() + 25)].lower()
+          if "без відключ" in ctx or "без отключ" in ctx:
+            continue
+          for s in time_range_to_slots(sh, sm, eh, em):
+            for q in active_block_queues:
+              found_slots[q].add(s)
+      elif NO_OUTAGE_RE.search(cleaned_bullet):
+        for q in active_block_queues:
+          explicit_no_outage[q] += 3 if is_fresh_update else 2
+        active_block_queues = []
+      else:
+        active_block_queues = []
 
   if not found_slots and not explicit_no_outage:
     flat_text = re.sub(r"\s+", " ", norm_text)

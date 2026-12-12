@@ -686,7 +686,10 @@
 
         <div class="card">
           <div class="card-top">
-            <div class="card-title">Графік на добу</div>
+            <div>
+              <div class="card-title" id="dayChartTitle">Графік на добу</div>
+              <div style="font-size:0.72rem;color:var(--muted);margin-top:2px;" id="dayChartSubDate"></div>
+            </div>
             <div class="seg-switch">
               <button class="seg-btn active" id="btnToday">Сьогодні</button>
               <button class="seg-btn" id="btnTomorrow">Завтра</button>
@@ -1352,6 +1355,24 @@
           matches: findMatchedStreetTerms(n, tokens)
         }));
 
+      const catCounts = { all: validNotices.length, power: 0, water: 0, gas: 0, transport: 0 };
+      validNotices.forEach(x => {
+        const c = x.item && x.item.category;
+        if (c && Object.prototype.hasOwnProperty.call(catCounts, c)) catCounts[c]++;
+      });
+      const tabNames = {
+        all: "Усі",
+        power: "⚡ Світло",
+        water: "💧 Вода",
+        gas: "🔥 Газ",
+        transport: "🚎 Транспорт"
+      };
+      document.querySelectorAll("#noticesTabs .ntab-btn").forEach(btn => {
+        const c = btn.getAttribute("data-cat") || "all";
+        const cnt = catCounts[c] || 0;
+        btn.textContent = cnt > 0 && c !== "all" ? `${tabNames[c]} (${cnt})` : tabNames[c];
+      });
+
       if (noticeFilter !== "all") {
         validNotices = validNotices.filter(x => x.item && x.item.category === noticeFilter);
       }
@@ -1497,6 +1518,7 @@
     function getRawSlotsFor(q, mode = "today") {
       if (!scheduleJson) return [];
       if (mode === "tomorrow") {
+        if (!isTomorrowDataValidForActualTomorrow()) return [];
         if (scheduleJson.tomorrow_queues_30m && Array.isArray(scheduleJson.tomorrow_queues_30m[q])) {
           return [...new Set(scheduleJson.tomorrow_queues_30m[q].filter(s => typeof s === "number" && s >= 0 && s < 48))].sort((a, b) => a - b);
         }
@@ -1517,6 +1539,7 @@
     function getMaybeSlotsFor(q, mode = "today") {
       if (!scheduleJson) return [];
       if (mode === "tomorrow") {
+        if (!isTomorrowDataValidForActualTomorrow()) return [];
         if (scheduleJson.tomorrow_maybe_queues_30m && Array.isArray(scheduleJson.tomorrow_maybe_queues_30m[q])) {
           return scheduleJson.tomorrow_maybe_queues_30m[q].filter(s => typeof s === "number" && s >= 0 && s < 48);
         }
@@ -1799,7 +1822,20 @@
       if (btnTomEl) btnTomEl.classList.remove("tomorrow-unseen");
     }
 
+    function getLocalTomorrowIsoDate() {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function isTomorrowDataValidForActualTomorrow() {
+      if (!scheduleJson) return false;
+      if (!scheduleJson.tomorrow_date) return true;
+      return String(scheduleJson.tomorrow_date).slice(0, 10) === getLocalTomorrowIsoDate();
+    }
+
     function hasTomorrowScheduleFor(q = currentQueue) {
+      if (!isTomorrowDataValidForActualTomorrow()) return false;
       return getRawSlotsFor(q, "tomorrow").length > 0;
     }
 
@@ -2094,6 +2130,13 @@
         const days = ["нд","пн","вт","ср","чт","пт","сб"];
         document.getElementById("clockSub").textContent =
           `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} • ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        const chartSubEl = document.getElementById("dayChartSubDate");
+        if (chartSubEl) {
+          const targetDate = new Date(now);
+          if (dayMode === "tomorrow") targetDate.setDate(targetDate.getDate() + 1);
+          const prefix = dayMode === "tomorrow" ? "Завтра" : "Сьогодні";
+          chartSubEl.textContent = `${prefix}, ${days[targetDate.getDay()]} • ${targetDate.getDate()} ${months[targetDate.getMonth()]}`;
+        }
 
         renderEmergencyBanner();
         renderLiveBox();
