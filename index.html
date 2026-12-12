@@ -1655,15 +1655,19 @@
       if (!sig) return;
 
       const storeKey = `dtek_sig_${queueKey(currentQueue)}`;
+      const bannerShownKey = `dtek_banner_sig_${queueKey(currentQueue)}`;
       try {
         const prevSig = localStorage.getItem(storeKey);
         if (!prevSig) {
           localStorage.setItem(storeKey, sig);
+          localStorage.setItem(bannerShownKey, sig);
           return;
         }
         if (prevSig !== sig) {
           localStorage.setItem(storeKey, sig);
-          if (notifyUser) {
+          const alreadyShownForSig = localStorage.getItem(bannerShownKey) === sig;
+          if (notifyUser && !alreadyShownForSig) {
+            localStorage.setItem(bannerShownKey, sig);
             const banner = document.getElementById("changeBanner");
             document.getElementById("changeBannerSub").textContent =
               `Для черги ${currentQueue} оновився розклад відключень.`;

@@ -896,33 +896,41 @@ def fetch_tg_source_worker(src, tag, now_dt):
     local_tomorrow = extract_tomorrow_queues_from_entries(entries, now_dt)
 
     today_entries = [e for e in entries if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))]
-    light_entries = [e for e in today_entries if LIGHT_RE.search(normalize_hashtags_for_matching(e["text"]))]
+    light_entries = [
+        e for e in today_entries
+        if LIGHT_RE.search(normalize_hashtags_for_matching(e["text"]))
+        or (e["images"] and len((e["text"] or "").strip()) <= 260)
+    ]
     if not light_entries:
-      light_entries = [e for e in today_entries if e["images"]][-1:]
+      light_entries = [e for e in today_entries if e["images"]][-2:]
     else:
-      light_entries = light_entries[-2:]
+      light_entries = light_entries[-3:]
 
     parsed_slots = defaultdict(set)
     no_outage_q = defaultdict(int)
     local_updates = {}
     text_snippets = []
     max_weight = 1
+    is_backup = str(tag).upper() == "BACKUP"
 
     for e in light_entries:
       e_dt = e.get("dt")
       e_text = e["text"]
+      norm_e_text = normalize_hashtags_for_matching(e_text)
       if e_text:
         text_snippets.append(e_text)
 
       e_slots, e_no_out = extract_intervals_and_no_outage(e_text)
       has_text_schedule = bool(e_slots or e_no_out)
+      parsed_from_image = False
 
-      if not has_text_schedule and e["images"]:
+      if not has_text_schedule and e["images"] and not is_backup:
         for img_url in e["images"][:1]:
           try:
             img_bytes = fetch_image_bytes(img_url)
             g_sls, g_no_out = parse_image_with_gemini(img_bytes, post_text=e_text, now_dt=now_dt)
             if g_sls is not None:
+              parsed_from_image = True
               for q, sls in g_sls.items():
                 e_slots[q].update(sls)
               for q, w in (g_no_out or {}).items():
@@ -932,6 +940,8 @@ def fetch_tg_source_worker(src, tag, now_dt):
               if ocr_txt:
                 text_snippets.append(ocr_txt)
                 ocr_s, ocr_no = extract_intervals_and_no_outage(ocr_txt)
+                if ocr_s or ocr_no:
+                  parsed_from_image = True
                 for q, sls in ocr_s.items():
                   e_slots[q].update(sls)
                 for q, w in ocr_no.items():
@@ -939,8 +949,8 @@ def fetch_tg_source_worker(src, tag, now_dt):
           except Exception:
             continue
 
-      is_backup = str(tag).upper() == "BACKUP"
-      is_urgent = bool(UPDATE_HEADER_RE.search(normalize_hashtags_for_matching(e_text))) and not is_backup
+      has_update_kw = bool(UPDATE_HEADER_RE.search(norm_e_text))
+      is_urgent = (has_update_kw or (parsed_from_image and bool(LIGHT_RE.search(norm_e_text)))) and not is_backup
       if is_urgent:
         max_weight = max(max_weight, 3)
 
