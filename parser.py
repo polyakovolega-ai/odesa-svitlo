@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 KYIV_TZ = ZoneInfo("Europe/Kyiv")
+import hashlib
 import html as html_lib
 import json
 import os
@@ -1140,6 +1141,237 @@ def apply_tg_worker_result(res, votes, no_outage_votes, latest_updates, source_r
   return matched_q_count
 
 
+
+FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app"
+
+
+def slot_to_hm(slot):
+  clamped = max(0, min(48, int(slot)))
+  return f"{clamped // 2:02d}:{(clamped % 2) * 30:02d}"
+
+
+def slots_to_summary_str(slots):
+  if not slots:
+    return "без відключень"
+  arr = [0] * 48
+  for s in slots:
+    if isinstance(s, int) and 0 <= s < 48:
+      arr[s] = 1
+  ranges = []
+  st = None
+  for s in range(49):
+    if s < 48 and arr[s] == 1 and st is None:
+      st = s
+    elif (s == 48 or arr[s] != 1) and st is not None:
+      ranges.append(f"{slot_to_hm(st)}–{slot_to_hm(s)}")
+      st = None
+  return ", ".join(ranges) if ranges else "без відключень"
+
+
+def _slots_hash(slots):
+  raw = ",".join(str(s) for s in sorted(slots or []))
+  return hashlib.md5(raw.encode("utf-8")).hexdigest()[:10]
+
+
+def send_fcm_push_notifications(
+    now_dt,
+    today_prefix,
+    tomorrow_prefix,
+    confirmed_slots,
+    tomorrow_slots,
+    prev_today_norm,
+    prev_tom_norm,
+    prev_changed_at,
+    emergency_state,
+    existing_data,
+):
+  sa_raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
+  if not sa_raw:
+    log_msg("INFO", "FCM push: FIREBASE_SERVICE_ACCOUNT not set, skipping")
+    return
+
+  try:
+    import firebase_admin
+    from firebase_admin import credentials, db, messaging
+  except ImportError:
+    log_msg("WARN", "FCM push: firebase-admin is not installed, skipping")
+    return
+
+  try:
+    sa_info = json.loads(sa_raw)
+    if not firebase_admin._apps:
+      cred = credentials.Certificate(sa_info)
+      firebase_admin.initialize_app(cred, {"databaseURL": FIREBASE_DB_URL})
+
+    subs_ref = db.reference("push_subs")
+    subs = subs_ref.get()
+    if not isinstance(subs, dict) or not subs:
+      log_msg("INFO", "FCM push: no active subscribers")
+      return
+
+    state_root_ref = db.reference("push_state")
+    state_all = state_root_ref.get()
+    if not isinstance(state_all, dict):
+      state_all = {}
+
+    # Prune state days older than 2 days
+    keep_dates = {
+        today_prefix,
+        tomorrow_prefix,
+        (now_dt.date() - timedelta(days=1)).strftime("%Y-%m-%d"),
+    }
+    pruned = False
+    for k in list(state_all.keys()):
+      if k not in keep_dates:
+        del state_all[k]
+        pruned = True
+
+    day_state = state_all.get(today_prefix)
+    if not isinstance(day_state, dict):
+      day_state = {}
+    state_dirty = pruned
+
+    prev_em_active = bool((existing_data.get("emergency") or {}).get("active")) if isinstance(existing_data, dict) else False
+    cur_em_active = bool(emergency_state.get("active"))
+    em_time = emergency_state.get("time", "") or now_dt.strftime("%H:%M")
+
+    now_total_min = now_dt.hour * 60 + now_dt.minute
+    cur_slot = now_dt.hour * 2 + (1 if now_dt.minute >= 30 else 0)
+
+    sent_count = 0
+    removed_count = 0
+
+    def _dispatch(sub_id, token, title, body, tag):
+      nonlocal sent_count, removed_count
+      msg = messaging.Message(
+          token=token,
+          notification=messaging.Notification(title=title, body=body),
+          data={"title": title, "body": body, "tag": tag, "url": "./"},
+          webpush=messaging.WebpushConfig(
+              notification=messaging.WebpushNotification(title=title, body=body, tag=tag)
+          ),
+      )
+      try:
+        messaging.send(msg)
+        sent_count += 1
+        return True
+      except Exception as send_err:
+        err_name = type(send_err).__name__
+        err_str = str(send_err).lower()
+        if (
+            "unregistered" in err_name.lower()
+            or "senderidmismatch" in err_name.lower()
+            or "not found" in err_str
+            or "requested entity was not found" in err_str
+        ):
+          try:
+            subs_ref.child(sub_id).delete()
+            removed_count += 1
+          except Exception:
+            pass
+        else:
+          log_msg("WARN", f"FCM send error ({sub_id}): {err_name}: {send_err}")
+        return False
+
+    for sub_id, sub in list(subs.items()):
+      if not isinstance(sub, dict) or not sub.get("enabled", True):
+        continue
+      token = str(sub.get("token") or "").strip()
+      q = str(sub.get("queue") or "").strip()
+      if not token or q not in ALL_QUEUES:
+        continue
+      try:
+        rem_mins = int(sub.get("remMinutes", 15))
+      except Exception:
+        rem_mins = 15
+      rem_mins = max(5, min(60, rem_mins))
+
+      # 1. Emergency outage started
+      if cur_em_active and not prev_em_active:
+        em_key = f"em_{sub_id}_{em_time.replace(':', '')}"
+        if not day_state.get(em_key):
+          em_body = emergency_state.get("text") or "Графіки тимчасово не діють."
+          if _dispatch(sub_id, token, "🚨 ДТЕК Одеса • Екстрені відключення", em_body, "dtek-emergency"):
+            day_state[em_key] = True
+            state_dirty = True
+
+      # 2. Today's schedule changed for this queue
+      if prev_changed_at and prev_today_norm.get(q) != confirmed_slots.get(q):
+        chg_sig = _slots_hash(confirmed_slots.get(q))
+        chg_key = f"chg_{sub_id}_{q.replace('.', '_')}_{chg_sig}"
+        if not day_state.get(chg_key):
+          summary = slots_to_summary_str(confirmed_slots.get(q))
+          if _dispatch(
+              sub_id,
+              token,
+              f"⚡ Графік змінився • Черга {q}",
+              f"Сьогодні без світла: {summary}",
+              f"dtek-chg-{q}",
+          ):
+            day_state[chg_key] = True
+            state_dirty = True
+
+      # 3. Tomorrow's schedule published or changed for this queue
+      new_tom_q = tomorrow_slots.get(q) if isinstance(tomorrow_slots, dict) else None
+      prev_tom_q = prev_tom_norm.get(q) if isinstance(prev_tom_norm, dict) else None
+      if new_tom_q and new_tom_q != prev_tom_q:
+        tom_sig = _slots_hash(new_tom_q)
+        tom_key = f"tom_{sub_id}_{q.replace('.', '_')}_{tom_sig}"
+        if not day_state.get(tom_key):
+          tom_summary = slots_to_summary_str(new_tom_q)
+          if _dispatch(
+              sub_id,
+              token,
+              f"📅 Графік на завтра • Черга {q}",
+              f"Завтра без світла: {tom_summary}",
+              f"dtek-tom-{q}",
+          ):
+            day_state[tom_key] = True
+            state_dirty = True
+
+      # 4. Upcoming outage / power restore reminder
+      q_states = [0] * 48
+      for s in confirmed_slots.get(q, []):
+        if isinstance(s, int) and 0 <= s < 48:
+          q_states[s] = 1
+      cur_st = q_states[cur_slot]
+      next_slot = None
+      next_st = cur_st
+      for s in range(cur_slot + 1, 48):
+        if q_states[s] != cur_st:
+          next_slot = s
+          next_st = q_states[s]
+          break
+
+      if next_slot is not None:
+        mins_left = next_slot * 30 - now_total_min
+        if 0 < mins_left <= rem_mins + 3:
+          rem_key = f"rem_{sub_id}_{q.replace('.', '_')}_{next_slot}_{next_st}"
+          if not day_state.get(rem_key):
+            target_hm = slot_to_hm(next_slot)
+            if next_st == 1:
+              body_txt = f"Через ~{mins_left} хв планове відключення світла (о {target_hm})."
+            else:
+              body_txt = f"Через ~{mins_left} хв (о {target_hm}) за графіком мають дати світло."
+            if _dispatch(
+                sub_id,
+                token,
+                f"⚡ ДТЕК Одеса • Черга {q}",
+                body_txt,
+                f"dtek-rem-{q}-{next_slot}",
+            ):
+              day_state[rem_key] = True
+              state_dirty = True
+
+    if state_dirty:
+      state_all[today_prefix] = day_state
+      state_root_ref.set(state_all)
+
+    log_msg("INFO", f"FCM push: subs={len(subs)}, sent={sent_count}, removed={removed_count}")
+  except Exception as e:
+    log_msg("WARN", f"FCM push error: {type(e).__name__}: {e}")
+
+
 def run_consensus_parser():
   t0 = time.monotonic()
   now_dt = get_kyiv_now()
@@ -1337,6 +1569,19 @@ def run_consensus_parser():
     json.dump(result, f, ensure_ascii=False, indent=2)
   elapsed = time.monotonic() - t0
   log_msg("INFO", f"Saved schedule.json at {now_str} in {elapsed:.2f}s, active_sources={active_sources}, notices={len(final_notices)}")
+
+  send_fcm_push_notifications(
+      now_dt=now_dt,
+      today_prefix=today_prefix,
+      tomorrow_prefix=tomorrow_prefix,
+      confirmed_slots=confirmed_slots,
+      tomorrow_slots=tomorrow_slots,
+      prev_today_norm=prev_today_norm,
+      prev_tom_norm=prev_tom_norm,
+      prev_changed_at=prev_changed_at,
+      emergency_state=emergency_state,
+      existing_data=existing_data,
+  )
 
 
 if __name__ == "__main__":

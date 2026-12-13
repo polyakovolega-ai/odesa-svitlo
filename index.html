@@ -575,6 +575,17 @@
     input:checked + .slider { background: #f59e0b; }
     input:checked + .slider::before { transform: translateX(20px); }
 
+    .push-status-hint {
+      margin-top: 8px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      line-height: 1.35;
+      min-height: 16px;
+    }
+    .push-status-hint.ok { color: var(--green); font-weight: 600; }
+    .push-status-hint.warn { color: #fbbf24; font-weight: 600; }
+    body.light .push-status-hint.ok { color: #047857; }
+    body.light .push-status-hint.warn { color: #b45309; }
     .test-btn {
       width: 100%; margin-top: 12px; padding: 10px; border-radius: 12px;
       border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
@@ -802,8 +813,6 @@
           <div class="legend-row compact-hide">
             <span class="legend-item"><i class="sq" style="background:var(--green)"></i>Світло є</span>
             <span class="legend-item"><i class="sq" style="background:var(--red)"></i>Відключення</span>
-            <span class="legend-item"><i class="sq" style="background:var(--amber)"></i>Можливе</span>
-            <span class="legend-item"><i class="sq" style="background:var(--nodata)"></i>Немає даних</span>
           </div>
 
           <div class="bar-wrap">
@@ -934,6 +943,7 @@
               <span class="slider"></span>
             </label>
           </div>
+          <div class="push-status-hint" id="pushStatusHint"></div>
           <button class="test-btn" id="testNotifBtn">Перевірити як прийде сповіщення</button>
         </div>
 
@@ -944,7 +954,31 @@
     </div>
   </div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
   <script>
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCQbDwn3u9sSHqA2lOZOycwcKXewpVVVuE",
+      authDomain: "odesa-svitlo.firebaseapp.com",
+      databaseURL: "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "odesa-svitlo",
+      storageBucket: "odesa-svitlo.firebasestorage.app",
+      messagingSenderId: "431378562497",
+      appId: "1:431378562497:web:dac73f9a592853bc838340",
+      measurementId: "G-PHEL9NKZZ1"
+    };
+    const FIREBASE_VAPID_KEY = "BL9OyrsNjV9n0tRYOQlCM4HDcpzXuNii08fIXq-3_sViMnkdkcY-YWH2o5Z7mX7zNJiBZ5sSkhWnxlF1ZGdBdDI";
+    let fcmMessaging = null;
+    let pushSubscribed = false;
+    try {
+      if (typeof firebase !== "undefined" && firebase.apps) {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        if (firebase.messaging && firebase.messaging.isSupported && firebase.messaging.isSupported()) {
+          fcmMessaging = firebase.messaging();
+        }
+      }
+    } catch (_) {}
+
     const FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app";
     const QUEUES = ["1.1","1.2","2.1","2.2","3.1","3.2","4.1","4.2","5.1","5.2","6.1","6.2"];
     const VOTE_WINDOW_MS = 45 * 60 * 1000;
@@ -1143,22 +1177,142 @@
       };
     });
 
+    function setPushStatus(text, cls = "") {
+      const el = document.getElementById("pushStatusHint");
+      if (!el) return;
+      el.className = "push-status-hint" + (cls ? " " + cls : "");
+      el.textContent = text;
+    }
+
+    async function ensureSwRegistration() {
+      if (!("serviceWorker" in navigator)) return null;
+      let reg = await navigator.serviceWorker.getRegistration("./sw.js");
+      if (!reg) {
+        reg = await navigator.serviceWorker.register("./sw.js");
+      }
+      await navigator.serviceWorker.ready;
+      return reg;
+    }
+
+    async function syncPushSubscription(interactive = false) {
+      if (!remEnabled) return false;
+      if (!("Notification" in window)) {
+        setPushStatus("Ваш браузер не підтримує сповіщення.", "warn");
+        return false;
+      }
+      if (Notification.permission === "denied") {
+        setPushStatus("Сповіщення заблоковані в налаштуваннях браузера.", "warn");
+        pushSubscribed = false;
+        return false;
+      }
+      if (Notification.permission !== "granted") {
+        if (!interactive) return false;
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          setPushStatus("Потрібен дозвіл на сповіщення у браузері.", "warn");
+          return false;
+        }
+      }
+      if (!fcmMessaging) {
+        const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+        const isStandalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+        if (isIos && !isStandalone) {
+          setPushStatus("На iPhone додайте сайт на екран «Додому», щоб працювали фонові пуші.", "warn");
+        } else {
+          setPushStatus("Фонові Web Push недоступні в цьому браузері (працюватимуть лише коли відкрито сайт).", "warn");
+        }
+        pushSubscribed = false;
+        return false;
+      }
+
+      try {
+        if (interactive) setPushStatus("Підключаємо фонові Push-сповіщення...");
+        const reg = await ensureSwRegistration();
+        if (!reg) throw new Error("Service Worker unavailable");
+        const token = await fcmMessaging.getToken({
+          vapidKey: FIREBASE_VAPID_KEY,
+          serviceWorkerRegistration: reg
+        });
+        if (!token) throw new Error("Empty FCM token");
+
+        const payload = {
+          token,
+          queue: currentQueue,
+          remMinutes: remMinutes,
+          enabled: true,
+          updatedAt: Date.now()
+        };
+        const res = await fetch(`${FIREBASE_DB_URL}/push_subs/${VOTER_ID}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Firebase DB write failed (" + res.status + ")");
+
+        pushSubscribed = true;
+        try { localStorage.setItem("dtek_fcm_token", token); } catch (_) {}
+        setPushStatus(`✓ Фонові Push активні • Черга ${currentQueue} (за ${remMinutes} хв та при зміні графіка)`, "ok");
+        return true;
+      } catch (err) {
+        pushSubscribed = false;
+        setPushStatus("Не вдалося підключити фонові Push. Перевірте інтернет або правила Firebase.", "warn");
+        return false;
+      }
+    }
+
+    async function disablePushSubscription() {
+      pushSubscribed = false;
+      setPushStatus("Фонові сповіщення вимкнено.");
+      try {
+        await fetch(`${FIREBASE_DB_URL}/push_subs/${VOTER_ID}.json`, { method: "DELETE" });
+      } catch (_) {}
+      try {
+        if (fcmMessaging && typeof fcmMessaging.deleteToken === "function") {
+          await fcmMessaging.deleteToken();
+        }
+      } catch (_) {}
+    }
+
+    if (fcmMessaging) {
+      fcmMessaging.onMessage((payload) => {
+        const n = (payload && payload.notification) || {};
+        const d = (payload && payload.data) || {};
+        const title = n.title || d.title || "ДТЕК Одеса";
+        const body = n.body || d.body || "";
+        if (body) sendBrowserNotification(title, body, d.tag || "dtek-odesa-push");
+      });
+    }
+
     remSelect.onchange = () => {
       remMinutes = parseInt(remSelect.value, 10) || 15;
       remTitle.textContent = `Нагадування за ${remMinutes} хв`;
       notifiedEventKey = "";
       try { localStorage.setItem("dtek_rem_mins", String(remMinutes)); } catch (_) {}
-      checkReminder();
+      if (remEnabled) {
+        syncPushSubscription(false);
+        checkReminder();
+      }
     };
 
     remToggle.onchange = async () => {
-      if (remToggle.checked && "Notification" in window && Notification.permission === "default") {
-        const perm = await Notification.requestPermission();
-        if (perm !== "granted") remToggle.checked = false;
-      }
       remEnabled = remToggle.checked;
+      if (remEnabled) {
+        if ("Notification" in window && Notification.permission === "default") {
+          const perm = await Notification.requestPermission();
+          if (perm !== "granted") {
+            remToggle.checked = false;
+            remEnabled = false;
+            setPushStatus("Дозвіл на сповіщення не надано.", "warn");
+          }
+        }
+      }
       try { localStorage.setItem("dtek_rem_on", remEnabled ? "1" : "0"); } catch (_) {}
-      if (remEnabled) checkReminder();
+      if (remEnabled) {
+        await syncPushSubscription(true);
+        checkReminder();
+      } else {
+        await disablePushSubscription();
+      }
     };
 
     document.getElementById("changeCloseBtn").onclick = () => {
@@ -1203,6 +1357,7 @@
       checkScheduleChanges(false);
       render();
       loadLiveStatus();
+      if (remEnabled) syncPushSubscription(false);
     }
 
     qSelect.onchange = () => setActiveQueue(qSelect.value);
@@ -1773,8 +1928,7 @@
       }
       const entries = Object.entries(scheduleJson.sources);
       const okCount = entries.filter(([, v]) => typeof v === "string" && v.startsWith("ok")).length;
-      const statusLabel = scheduleJson.status ? ` • ${scheduleJson.status}` : "";
-      el.textContent = `Джерел активних: ${okCount}/${entries.length}${statusLabel}`;
+      el.textContent = `Джерел активних: ${okCount}/${entries.length}`;
     }
 
     function getQueueSignature(q) {
@@ -1808,10 +1962,15 @@
               `Для черги ${currentQueue} оновився розклад відключень.`;
             banner.classList.add("show");
 
-            if (remToggle.checked) {
+            if (remToggle.checked && !pushSubscribed) {
+              const todaySum = getQueueIntervalsSummaryText(currentQueue, "today");
+              const tomPart = hasTomorrowScheduleFor(currentQueue)
+                ? ` • Завтра: ${getQueueIntervalsSummaryText(currentQueue, "tomorrow")}`
+                : "";
               sendBrowserNotification(
-                `ДТЕК Одеса • Черга ${currentQueue}`,
-                `Графік відключень для черги ${currentQueue} змінився!`
+                `⚡ Графік змінився • Черга ${currentQueue}`,
+                `Сьогодні: ${todaySum}${tomPart}`,
+                `dtek-chg-${currentQueue}`
               );
             }
           }
@@ -2100,21 +2259,22 @@
       sumEl.textContent = `Черга ${compareQueue}: без світла ${formatDurationHours(offSlots)} (${ivSummary})`;
     }
 
-    function sendBrowserNotification(title, body) {
+    function sendBrowserNotification(title, body, tag = "dtek-odesa-local") {
       if (!("Notification" in window) || Notification.permission !== "granted") return;
+      const opts = { body, tag, renotify: true };
       if (navigator.serviceWorker && navigator.serviceWorker.ready) {
         navigator.serviceWorker.ready
-          .then((reg) => reg.showNotification(title, { body }))
+          .then((reg) => reg.showNotification(title, opts))
           .catch(() => {
-            try { new Notification(title, { body }); } catch (_) {}
+            try { new Notification(title, opts); } catch (_) {}
           });
       } else {
-        try { new Notification(title, { body }); } catch (_) {}
+        try { new Notification(title, opts); } catch (_) {}
       }
     }
 
     function checkReminder() {
-      if (!remToggle.checked) return;
+      if (!remToggle.checked || pushSubscribed) return;
       if (!("Notification" in window) || Notification.permission !== "granted") return;
 
       const now = new Date();
@@ -2473,6 +2633,7 @@
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js").then(reg => {
           reg.update().catch(() => {});
+          if (remEnabled) syncPushSubscription(false);
         }).catch(() => {});
       });
     }
