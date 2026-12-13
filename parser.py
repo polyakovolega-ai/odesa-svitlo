@@ -1,6 +1,9 @@
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+KYIV_TZ = ZoneInfo("Europe/Kyiv")
 import html as html_lib
 import json
 import os
@@ -216,7 +219,7 @@ def log_msg(level, message):
 
 
 def get_kyiv_now():
-  return datetime.now(timezone(timedelta(hours=2)))
+  return datetime.now(KYIV_TZ)
 
 
 def slots_to_hours(slots):
@@ -684,7 +687,7 @@ def parse_tg_datetime(block):
     dt = datetime.fromisoformat(raw_dt)
     if dt.tzinfo is None:
       dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone(timedelta(hours=2)))
+    return dt.astimezone(KYIV_TZ)
   except Exception:
     return None
 
@@ -1140,7 +1143,7 @@ def apply_tg_worker_result(res, votes, no_outage_votes, latest_updates, source_r
 def run_consensus_parser():
   t0 = time.monotonic()
   now_dt = get_kyiv_now()
-  now_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+  now_str = now_dt.isoformat(timespec="seconds")
   today_prefix = now_dt.strftime("%Y-%m-%d")
   tomorrow_prefix = (now_dt.date() + timedelta(days=1)).strftime("%Y-%m-%d")
   cur_hour = now_dt.hour
@@ -1279,8 +1282,32 @@ def run_consensus_parser():
   confirmed_hours_compat = {q: slots_to_hours(confirmed_slots[q]) for q in ALL_QUEUES}
   single_hours_compat = {q: slots_to_hours(single_slots[q]) for q in ALL_QUEUES}
 
+  prev_changed_at = existing_data.get("schedule_changed_at") or existing_data.get("updated_at")
+  prev_today_norm = {
+      q: sorted({s for s in (existing_30m.get(q) if isinstance(existing_30m.get(q), list) else hours_to_slots(existing_queues.get(q, []))) if isinstance(s, int) and 0 <= s < 48})
+      for q in ALL_QUEUES
+  }
+  prev_no_outage_norm = sorted(existing_data.get("no_outage_queues") or []) if isinstance(existing_data.get("no_outage_queues"), list) else []
+  prev_tom_30m_raw = existing_data.get("tomorrow_queues_30m") if isinstance(existing_data.get("tomorrow_queues_30m"), dict) else {}
+  prev_tom_norm = {
+      q: sorted({s for s in prev_tom_30m_raw.get(q, []) if isinstance(s, int) and 0 <= s < 48})
+      for q in ALL_QUEUES if prev_tom_30m_raw.get(q)
+  }
+  prev_tom_date = existing_data.get("tomorrow_date") if prev_tom_norm else None
+  new_tom_date = tomorrow_prefix if tomorrow_slots else None
+
+  schedule_changed = (
+      not prev_changed_at
+      or prev_today_norm != confirmed_slots
+      or prev_no_outage_norm != sorted(no_outage_confirmed)
+      or prev_tom_date != new_tom_date
+      or prev_tom_norm != tomorrow_slots
+  )
+  schedule_changed_at = now_str if schedule_changed else prev_changed_at
+
   result = {
       "updated_at": now_str,
+      "schedule_changed_at": schedule_changed_at,
       "updated_hour": cur_hour,
       "slot_minutes": 30,
       "region": "Odesa",

@@ -586,6 +586,109 @@
     body.compact .compact-restore-bar {
       display: flex;
     }
+
+    .weather-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 14px;
+    }
+    .weather-top {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      margin-bottom: 12px;
+    }
+    .weather-icon-box {
+      width: 52px;
+      height: 52px;
+      border-radius: 15px;
+      flex-shrink: 0;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.7rem;
+      line-height: 1;
+    }
+    .weather-main {
+      min-width: 0;
+      flex: 1;
+    }
+    .weather-temp-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+      line-height: 1.15;
+    }
+    .weather-temp {
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .weather-cond {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .weather-feels {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .weather-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .weather-metric {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 9px 10px;
+      min-width: 0;
+    }
+    .weather-metric-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .weather-metric-val {
+      margin-top: 4px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .weather-metric-val.sea {
+      color: var(--blue);
+    }
+    body.light .weather-metric-val.sea {
+      color: #0284c7;
+    }
+    .weather-metric-sub {
+      font-size: 0.69rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+    @media (max-width: 420px) {
+      .weather-card { padding: 12px; }
+      .weather-icon-box { width: 46px; height: 46px; font-size: 1.5rem; }
+      .weather-temp { font-size: 1.45rem; }
+      .weather-cond { font-size: 0.82rem; }
+      .weather-grid { gap: 6px; }
+      .weather-metric { padding: 8px 8px; border-radius: 12px; }
+      .weather-metric-label { font-size: 0.68rem; }
+      .weather-metric-val { font-size: 0.84rem; }
+    }
   </style>
 </head>
 <body>
@@ -724,12 +827,44 @@
             <span>Всього без світла:</span>
             <strong id="summaryText">0 год</strong>
           </div>
+          <div class="updated-line" id="changedRow">
+            <span>Графік змінено:</span>
+            <span id="scheduleChangedText">перевірка...</span>
+          </div>
           <div class="updated-line" id="updatedRow">
-            <span>Графік оновлено:</span>
+            <span>Перевірено:</span>
             <span id="scheduleUpdatedText">перевірка...</span>
           </div>
           <div class="sources-meta compact-hide" id="sourcesMeta">
             <span id="sourcesSummaryText">Джерела: перевірка...</span>
+          </div>
+        </div>
+
+        <div class="weather-card compact-hide" id="weatherCard">
+          <div class="weather-top">
+            <div class="weather-icon-box" id="weatherIcon">⛅</div>
+            <div class="weather-main">
+              <div class="weather-temp-row">
+                <span class="weather-temp" id="weatherTemp">--°C</span>
+                <span class="weather-cond" id="weatherCond">Одеса • завантаження...</span>
+              </div>
+              <div class="weather-feels" id="weatherFeels">Відчувається як --°C</div>
+            </div>
+          </div>
+          <div class="weather-grid">
+            <div class="weather-metric">
+              <div class="weather-metric-label">💨 Вітер</div>
+              <div class="weather-metric-val" id="weatherWind">-- м/с</div>
+            </div>
+            <div class="weather-metric">
+              <div class="weather-metric-label">🌊 Чорне море</div>
+              <div class="weather-metric-val sea" id="weatherSea">--°C</div>
+              <div class="weather-metric-sub" id="weatherWave"></div>
+            </div>
+            <div class="weather-metric">
+              <div class="weather-metric-label">💧 Вологість</div>
+              <div class="weather-metric-val" id="weatherHumidity">--%</div>
+            </div>
           </div>
         </div>
       </div>
@@ -921,7 +1056,7 @@
           const reg = await navigator.serviceWorker.getRegistration();
           if (reg) await reg.update().catch(() => {});
         }
-        await Promise.all([loadData(true), loadLiveStatus()]);
+        await Promise.all([loadData(true), loadLiveStatus(), loadWeather(true)]);
       } finally {
         setTimeout(() => refreshNowBtn.classList.remove("spinning"), 400);
       }
@@ -1206,7 +1341,7 @@
     function parseUpdatedDate(rawVal) {
       if (!rawVal) return null;
       if (typeof rawVal === "string" && /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(:\d{2})?$/.test(rawVal.trim())) {
-        const isoLike = rawVal.trim().replace(" ", "T") + "+02:00";
+        const isoLike = rawVal.trim().replace(" ", "T");
         const parsed = new Date(isoLike);
         if (!isNaN(parsed.getTime())) return parsed;
       }
@@ -2149,6 +2284,11 @@
         renderHistoryCard();
 
         const freshInfo = getScheduleFreshnessInfo();
+        const changedTextEl = document.getElementById("scheduleChangedText");
+        if (changedTextEl) {
+          const changedRaw = scheduleJson && scheduleJson.schedule_changed_at;
+          changedTextEl.textContent = formatUpdatedDate(changedRaw) || freshInfo.label;
+        }
         const updatedRow = document.getElementById("updatedRow");
         const updatedTextEl = document.getElementById("scheduleUpdatedText");
         if (freshInfo.isStale) {
@@ -2337,14 +2477,133 @@
       });
     }
 
+
+    const WEATHER_CACHE_KEY = "dtek_weather_cache_v1";
+    const WEATHER_TTL_MS = 15 * 60 * 1000;
+
+    function formatSignedTemp(val, decimals = 0) {
+      if (typeof val !== "number" || isNaN(val)) return "--°C";
+      const factor = Math.pow(10, decimals);
+      const rounded = Math.round(val * factor) / factor;
+      const numStr = decimals > 0 ? rounded.toFixed(decimals) : String(Math.round(rounded));
+      return (rounded > 0 ? "+" : "") + numStr + "°C";
+    }
+
+    function describeWmoCode(code, isDay) {
+      if (code === 0) return { icon: isDay ? "☀️" : "🌙", text: "Ясно" };
+      if (code === 1 || code === 2) return { icon: isDay ? "⛅" : "☁️", text: "Мінлива хмарність" };
+      if (code === 3) return { icon: "☁️", text: "Хмарно" };
+      if (code === 45 || code === 48) return { icon: "🌫️", text: "Туман" };
+      if (code >= 51 && code <= 55) return { icon: "🌦️", text: "Мряка" };
+      if (code === 56 || code === 57) return { icon: "🌧️", text: "Крижана мряка" };
+      if (code >= 61 && code <= 65) return { icon: "🌧️", text: "Дощ" };
+      if (code === 66 || code === 67) return { icon: "🌧️", text: "Крижаний дощ" };
+      if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { icon: "❄️", text: "Сніг" };
+      if (code >= 80 && code <= 82) return { icon: "🌧️", text: "Злива" };
+      if (code >= 95 && code <= 99) return { icon: "⛈️", text: "Гроза" };
+      return { icon: "⛅", text: "Хмарно" };
+    }
+
+    function renderWeather(data) {
+      if (!data) return;
+      const iconEl = document.getElementById("weatherIcon");
+      const tempEl = document.getElementById("weatherTemp");
+      const condEl = document.getElementById("weatherCond");
+      const feelsEl = document.getElementById("weatherFeels");
+      const windEl = document.getElementById("weatherWind");
+      const seaEl = document.getElementById("weatherSea");
+      const waveEl = document.getElementById("weatherWave");
+      const humEl = document.getElementById("weatherHumidity");
+      if (!iconEl || !tempEl) return;
+
+      const info = describeWmoCode(data.code, data.isDay !== 0);
+      iconEl.textContent = info.icon;
+      tempEl.textContent = formatSignedTemp(data.temp, 0);
+      condEl.textContent = `Одеса • ${info.text}`;
+      feelsEl.textContent = `Відчувається як ${formatSignedTemp(data.feels, 0)}`;
+      windEl.textContent = typeof data.wind === "number" ? `${data.wind.toFixed(1)} м/с` : "-- м/с";
+      humEl.textContent = typeof data.humidity === "number" ? `${Math.round(data.humidity)}%` : "--%";
+
+      if (typeof data.seaTemp === "number") {
+        seaEl.textContent = formatSignedTemp(data.seaTemp, 1);
+      } else {
+        seaEl.textContent = "—";
+      }
+      if (typeof data.wave === "number") {
+        waveEl.textContent = `хвиля ${data.wave.toFixed(1)} м`;
+      } else {
+        waveEl.textContent = "";
+      }
+    }
+
+    async function loadWeather(forceFresh = false) {
+      let cached = null;
+      try {
+        const raw = localStorage.getItem(WEATHER_CACHE_KEY);
+        if (raw) {
+          cached = JSON.parse(raw);
+          if (cached && cached.data) renderWeather(cached.data);
+        }
+      } catch (_) {}
+
+      if (!forceFresh && cached && typeof cached.ts === "number" && (Date.now() - cached.ts < WEATHER_TTL_MS)) {
+        return;
+      }
+
+      const weatherUrl =
+        "https://api.open-meteo.com/v1/forecast?latitude=46.4825&longitude=30.7233" +
+        "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day" +
+        "&wind_speed_unit=ms&timezone=Europe%2FKyiv";
+      const marineUrl =
+        "https://marine-api.open-meteo.com/v1/marine?latitude=46.45&longitude=30.82" +
+        "&current=sea_surface_temperature,wave_height&timezone=Europe%2FKyiv";
+
+      try {
+        const [wRes, mRes] = await Promise.allSettled([
+          fetch(weatherUrl, { cache: "no-store" }),
+          fetch(marineUrl, { cache: "no-store" })
+        ]);
+
+        let wJson = null;
+        if (wRes.status === "fulfilled" && wRes.value.ok) {
+          wJson = await wRes.value.json();
+        }
+        let mJson = null;
+        if (mRes.status === "fulfilled" && mRes.value.ok) {
+          mJson = await mRes.value.json();
+        }
+
+        const cur = wJson && wJson.current;
+        if (!cur) return;
+
+        const mCur = mJson && mJson.current;
+        const payload = {
+          temp: cur.temperature_2m,
+          feels: cur.apparent_temperature,
+          humidity: cur.relative_humidity_2m,
+          wind: cur.wind_speed_10m,
+          code: cur.weather_code,
+          isDay: cur.is_day,
+          seaTemp: mCur && typeof mCur.sea_surface_temperature === "number" ? mCur.sea_surface_temperature : null,
+          wave: mCur && typeof mCur.wave_height === "number" ? mCur.wave_height : null
+        };
+        renderWeather(payload);
+        try {
+          localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: payload }));
+        } catch (_) {}
+      } catch (_) {}
+    }
+
     renderFavoritesBar();
     render();
     loadData();
     loadLiveStatus();
+    loadWeather();
     setInterval(render, 1000);
     setInterval(checkReminder, 20000);
     setInterval(loadLiveStatus, 30000);
     setInterval(loadData, 60 * 1000);
+    setInterval(() => loadWeather(false), 15 * 60 * 1000);
   </script>
 </body>
 </html>
