@@ -28,15 +28,17 @@ jobs:
 
       - name: Install Tesseract OCR (Ukrainian & Russian)
         run: |
-          sudo apt-get update
+          sudo apt-get update || true
           sudo apt-get install -y tesseract-ocr tesseract-ocr-ukr tesseract-ocr-rus
           if [ -f requirements.txt ]; then
-            pip install -r requirements.txt
+            pip install -r requirements.txt firebase-admin
           else
-            pip install requests beautifulsoup4 pillow pytesseract
+            pip install requests beautifulsoup4 pillow pytesseract firebase-admin
           fi
 
       - name: Run parser
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: python parser.py
 
       - name: Commit and push updated schedule
