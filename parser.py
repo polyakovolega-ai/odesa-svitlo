@@ -411,7 +411,7 @@ def classify_notice(text, default_category=None):
 
   if WATER_NOTICE_RE.search(norm_txt) or (
       REPAIR_WORK_RE.search(norm_txt)
-      and re.search(r"(?:вод|водічк|водичк|водоканал|водопостач|водоснабж|водопровод)", norm_txt, re.I)
+      and re.search(r"\b(?:вод[аиуіоює]|водічк\w*|водичк\w*|водоканал\w*|водопостач\w*|водоснабж\w*|водопровод\w*)\b", norm_txt, re.I)
   ):
     if WATER_ACTION_OR_ADDR_RE.search(norm_txt):
       return "water"
