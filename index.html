@@ -1221,36 +1221,7 @@
         favorites = [currentQueue, ...favorites.filter(q => q !== currentQueue)].slice(0, 4);
       }
       saveFavorites();
-      (function initAndroidAppBanner() {
-      const bannerEl = document.getElementById("androidAppBanner");
-      if (!bannerEl) return;
-      if (window.AndroidBridge) return;
-      try {
-        if (localStorage.getItem("dtek_hide_app_banner") === "1") return;
-      } catch (_) {}
-
-      bannerEl.hidden = false;
-
-      const closeBtn = document.getElementById("closeAndroidBannerBtn");
-      if (closeBtn) {
-        closeBtn.onclick = () => {
-          bannerEl.hidden = true;
-          try { localStorage.setItem("dtek_hide_app_banner", "1"); } catch (_) {}
-        };
-      }
-
-      fetch("https://api.github.com/repos/polyakovolega-ai/odesa-svitlo-app/releases/latest", { cache: "no-store" })
-        .then(res => res.ok ? res.json() : null)
-        .then(data => {
-          const verEl = document.getElementById("androidAppVer");
-          if (data && data.tag_name && verEl) {
-            verEl.textContent = data.tag_name;
-          }
-        })
-        .catch(() => {});
-    })();
-
-    renderFavoritesBar();
+renderFavoritesBar();
     };
 
     liveSpoilerBtn.onclick = () => {
@@ -2847,6 +2818,43 @@
         } catch (_) {}
       } catch (_) {}
     }
+
+    (function initAndroidAppBanner() {
+      const bannerEl = document.getElementById("androidAppBanner");
+      if (!bannerEl) return;
+
+      // Показуємо плашку виключно на пристроях Android (не на iOS і не на ПК)
+      const ua = navigator.userAgent || "";
+      const isAndroid = /Android/i.test(ua);
+      if (!isAndroid) return;
+
+      // Приховуємо всередині самого нативного Android-додатку
+      if (window.AndroidBridge) return;
+
+      try {
+        if (localStorage.getItem("dtek_hide_app_banner") === "1") return;
+      } catch (_) {}
+
+      bannerEl.hidden = false;
+
+      const closeBtn = document.getElementById("closeAndroidBannerBtn");
+      if (closeBtn) {
+        closeBtn.onclick = () => {
+          bannerEl.hidden = true;
+          try { localStorage.setItem("dtek_hide_app_banner", "1"); } catch (_) {}
+        };
+      }
+
+      fetch("https://api.github.com/repos/polyakovolega-ai/odesa-svitlo-app/releases/latest", { cache: "no-store" })
+        .then(res => res.ok ? res.json() : null)
+        .then(data => {
+          const verEl = document.getElementById("androidAppVer");
+          if (data && data.tag_name && verEl) {
+            verEl.textContent = data.tag_name;
+          }
+        })
+        .catch(() => {});
+    })();
 
     renderFavoritesBar();
     render();
