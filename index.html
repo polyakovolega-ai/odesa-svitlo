@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#090d16" />
   <link rel="manifest" href="./manifest.json" />
-  <title>ДТЕК Одеса — Графік відключень</title>
+  <title>Світло Одеса — Графік відключень</title>
   <style>
     :root {
       --bg: #090d16;
@@ -709,7 +709,7 @@
         <div class="logo">⚡</div>
         <div>
           <div class="brand-name">
-            <span>ДТЕК Одеса</span>
+            <span>Світло Одеса</span>
             <span class="offline-pill" id="offlineBadge" hidden>ОФЛАЙН • КЕШ</span>
           </div>
           <div class="brand-date" id="clockSub">завантаження...</div>
@@ -1277,7 +1277,7 @@
       fcmMessaging.onMessage((payload) => {
         const n = (payload && payload.notification) || {};
         const d = (payload && payload.data) || {};
-        const title = n.title || d.title || "ДТЕК Одеса";
+        const title = n.title || d.title || "Світло Одеса";
         const body = n.body || d.body || "";
         if (body) sendBrowserNotification(title, body, d.tag || "dtek-odesa-push");
       });
@@ -2312,7 +2312,7 @@
               ? `О ${targetStr} починається розклад за оновленим графіком (черга ${currentQueue}).`
               : `О ${targetStr} скоро дадуть світло! (черга ${currentQueue})`;
 
-        sendBrowserNotification(`ДТЕК Одеса • За ${remMinutes} хв`, actionText);
+        sendBrowserNotification(`Світло Одеса • За ${remMinutes} хв`, actionText);
       }
     }
 
@@ -2381,7 +2381,7 @@
       const todaySummary = getQueueIntervalsSummaryText(currentQueue, "today");
 
       const lines = [
-        `⚡ ДТЕК Одеса • Черга ${currentQueue}`,
+        `⚡ Світло Одеса • Черга ${currentQueue}`,
         `📅 Сьогодні (${formatDurationHours(todayOffSlots)} без світла): ${todaySummary}`
       ];
 
@@ -2598,7 +2598,7 @@
         const perm = await Notification.requestPermission();
         if (perm === "granted") {
           sendBrowserNotification(
-            "ДТЕК Одеса • Черга " + currentQueue,
+            "Світло Одеса • Черга " + currentQueue,
             `Тестове сповіщення: попередження за ${remMinutes} хв до зміни статусу.`
           );
           return;
