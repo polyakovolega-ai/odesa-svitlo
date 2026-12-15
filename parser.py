@@ -238,6 +238,18 @@ def hours_to_slots(hours):
   return sorted(res)
 
 
+def merge_slots_preserving_past(prev_sls, new_sls, cutoff_slot, preserve_past=True):
+  """Сохраняет уже прошедшие слоты суток (< cutoff_slot) из предыдущего schedule.json,
+  обновляя только текущий и будущие слоты (>= cutoff_slot)."""
+  clean_new = {s for s in (new_sls or []) if isinstance(s, int) and 0 <= s < 48}
+  if not preserve_past or cutoff_slot <= 0:
+    return sorted(clean_new)
+  clean_prev = {s for s in (prev_sls or []) if isinstance(s, int) and 0 <= s < 48}
+  past = {s for s in clean_prev if s < cutoff_slot}
+  future = {s for s in clean_new if s >= cutoff_slot}
+  return sorted(past | future)
+
+
 def _extract_dates_from_text_part(part, norm_part):
   found = []
   for d_str, m_str, _ in DATE_IN_POST_RE.findall(part):
@@ -797,6 +809,7 @@ def extract_intervals_and_no_outage(clean_text):
   norm_text = normalize_hashtags_for_matching(clean_text)
   is_fresh_update = bool(UPDATE_HEADER_RE.search(norm_text))
 
+  listed_outage_queues = set()
   for line in norm_text.splitlines():
     line_s = line.strip()
     if not line_s:
@@ -804,6 +817,8 @@ def extract_intervals_and_no_outage(clean_text):
     if re.search(r"(?:черг[аи]|очеред[ьи])\s+без\s+(?:відключ|отключ)", line_s, re.I):
       for q in re.findall(r"[1-6]\.[12]", line_s):
         explicit_no_outage[q] += 3 if is_fresh_update else 2
+    elif re.match(r"^(?:черги\s+з\s+відключ\w*|очереди\s+с\s+отключ\w*)\s*:", line_s, re.I):
+      listed_outage_queues.update(re.findall(r"[1-6]\.[12]", line_s))
 
   active_block_queues = []
   for line in norm_text.splitlines():
@@ -879,6 +894,13 @@ def extract_intervals_and_no_outage(clean_text):
       elif NO_OUTAGE_RE.search(window):
         for q in q_list:
           explicit_no_outage[q] += 2
+
+  if listed_outage_queues and found_slots:
+    matched_listed = sum(1 for q in listed_outage_queues if found_slots.get(q))
+    if matched_listed >= max(1, (len(listed_outage_queues) + 1) // 2):
+      for q in ALL_QUEUES:
+        if q not in listed_outage_queues and not found_slots.get(q):
+          explicit_no_outage[q] = max(explicit_no_outage[q], 3 if is_fresh_update else 2)
 
   return found_slots, explicit_no_outage
 
@@ -964,10 +986,14 @@ def fetch_tg_source_worker(src, tag, now_dt):
           if is_urgent and e_dt is not None:
             prev_upd = local_updates.get(q)
             if prev_upd is None or e_dt.timestamp() >= prev_upd["ts"]:
-              local_updates[q] = {"ts": e_dt.timestamp(), "slots": set(sls), "source": name}
+              local_updates[q] = {"ts": e_dt.timestamp(), "slots": set(sls), "source": name, "explicit_empty": False}
 
       for q, w in e_no_out.items():
         no_outage_q[q] = max(no_outage_q[q], w)
+        if is_urgent and e_dt is not None and not e_slots.get(q):
+          prev_upd = local_updates.get(q)
+          if prev_upd is None or e_dt.timestamp() >= prev_upd["ts"]:
+            local_updates[q] = {"ts": e_dt.timestamp(), "slots": set(), "source": name, "explicit_empty": True}
 
     matched_q_count = sum(1 for v in parsed_slots.values() if v) + len(no_outage_q)
     return {
@@ -1295,9 +1321,12 @@ def send_fcm_push_notifications(
             day_state[em_key] = True
             state_dirty = True
 
-      # 2. Today's schedule changed for this queue
-      if prev_changed_at and prev_today_norm.get(q) != confirmed_slots.get(q):
-        chg_sig = _slots_hash(confirmed_slots.get(q))
+      # 2. Today's schedule changed for this queue (compare only current & future slots)
+      prev_same_day = bool(isinstance(existing_data, dict) and str(existing_data.get("updated_at", "")).startswith(today_prefix))
+      prev_future_q = [s for s in (prev_today_norm.get(q) or []) if s >= cur_slot]
+      new_future_q = [s for s in (confirmed_slots.get(q) or []) if s >= cur_slot]
+      if prev_changed_at and prev_same_day and prev_future_q != new_future_q:
+        chg_sig = _slots_hash(new_future_q)
         chg_key = f"chg_{sub_id}_{q.replace('.', '_')}_{chg_sig}"
         if not day_state.get(chg_key):
           summary = slots_to_summary_str(confirmed_slots.get(q))
@@ -1437,6 +1466,13 @@ def run_consensus_parser():
             f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket
         )
 
+  cur_slot = now_dt.hour * 2 + (1 if now_dt.minute >= 30 else 0)
+  prev_is_same_day = str(existing_data.get("updated_at", "")).startswith(today_prefix)
+  has_prev_same_day_schedule = prev_is_same_day and any(
+      isinstance(prev_slots_map.get(q), list) and len(prev_slots_map.get(q)) > 0
+      for q in ALL_QUEUES
+  )
+
   confirmed_slots = {}
   single_slots = {}
   no_outage_confirmed = []
@@ -1446,20 +1482,31 @@ def run_consensus_parser():
     single = sorted([s for s, cnt in votes[q].items() if cnt == 1])
     prev_sls = prev_slots_map.get(q)
 
-    if no_outage_votes[q] >= 3 or (no_outage_votes[q] >= 2 and not confirmed):
-      confirmed_slots[q] = []
-      if not confirmed:
-        no_outage_confirmed.append(q)
-    elif q in latest_updates and latest_updates[q]["slots"]:
-      confirmed_slots[q] = sorted(latest_updates[q]["slots"])
+    if q in latest_updates and (latest_updates[q]["slots"] or latest_updates[q].get("explicit_empty")):
+      raw_new_sls = sorted(latest_updates[q]["slots"])
+    elif no_outage_votes[q] >= 3 or (no_outage_votes[q] >= 2 and not confirmed):
+      raw_new_sls = []
     elif confirmed:
-      confirmed_slots[q] = confirmed
+      raw_new_sls = confirmed
     elif single:
-      confirmed_slots[q] = single
+      raw_new_sls = single
     elif isinstance(prev_sls, list):
-      confirmed_slots[q] = sorted({s for s in prev_sls if isinstance(s, int) and 0 <= s < 48})
+      raw_new_sls = sorted({s for s in prev_sls if isinstance(s, int) and 0 <= s < 48})
     else:
-      confirmed_slots[q] = []
+      raw_new_sls = []
+
+    merged_sls = merge_slots_preserving_past(
+        prev_sls,
+        raw_new_sls,
+        cutoff_slot=cur_slot,
+        preserve_past=has_prev_same_day_schedule,
+    )
+    confirmed_slots[q] = merged_sls
+    if not merged_sls and (
+        no_outage_votes[q] >= 2
+        or (q in latest_updates and latest_updates[q].get("explicit_empty"))
+    ):
+      no_outage_confirmed.append(q)
 
     single_slots[q] = single
 
