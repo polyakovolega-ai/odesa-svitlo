@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-15T23:01:28+02:00",
+  "updated_at": "2026-12-15T23:10:59+02:00",
   "schedule_changed_at": "2026-12-15T22:11:01+02:00",
   "updated_hour": 23,
   "slot_minutes": 30,
@@ -15,14 +15,14 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
+    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
     "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
-    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_Sila_GO": "ok (queues_found: 12, no_outage: 6, weight: 3)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_xydessa_live": "ok (notices: 1)",
     "tg_odesacityofficial": "ok (notices: 3)",
     "tg_infoxvodokanal": "ok (notices: 0)",
