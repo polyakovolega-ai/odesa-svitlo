@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-15T17:51:00+02:00",
+  "updated_at": "2026-12-15T18:01:42+02:00",
   "schedule_changed_at": "2026-12-15T08:51:00+02:00",
-  "updated_hour": 17,
+  "updated_hour": 18,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_10_of_11_sources",
@@ -15,27 +15,27 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
     "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны",
     "alerts_energy: пропущен (RemoteDisconnected)",
-    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны",
-    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны"
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны",
+    "backup_tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны"
   ],
   "sources": {
-    "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_Sila_GO": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_odesacityofficial": "ok (notices: 3)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "tg_xydessa_live": "ok (notices: 1)",
+    "tg_xydessa_live": "ok (notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)",
-    "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "backup_tg_odessa_svitlo": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)"
+    "backup_tg_dtek_odessa_info": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_svet_odessaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "backup_tg_odesa_svitlo_svet1": "ok (queues_found: 0, no_outage: 0, weight: 1)"
   },
   "samples": {},
   "queues_30m": {
@@ -483,14 +483,6 @@
       "date": "15.12",
       "time": "17:21",
       "source": "Одеса. Офіційно"
-    },
-    {
-      "category": "transport",
-      "title": "Движение трамваев по маршрутам № 1 и № 7 восстановлено.",
-      "text": "Движение трамваев по маршрутам № 1 и № 7 восстановлено.",
-      "date": "15.12",
-      "time": "17:04",
-      "source": "XYDESSA LIVE"
     },
     {
       "category": "transport",
