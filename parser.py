@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 KYIV_TZ = ZoneInfo("Europe/Kyiv")
 import hashlib
 import html as html_lib
+import io
 import json
 import os
 import re
@@ -298,10 +299,11 @@ def is_post_for_today(text, now_dt, post_dt=None):
   return True
 
 
-def extract_tomorrow_queues_from_entries(entries, now_dt):
+def extract_tomorrow_obs_from_entries(entries, now_dt, source_name="tg", is_secondary=False):
+  """Извлекает последнее текстовое расписание на завтра по каждой очереди (без склейки старых и новых постов)."""
   tomorrow_dt = now_dt.date() + timedelta(days=1)
   tom_d, tom_m = tomorrow_dt.day, tomorrow_dt.month
-  tom_slots = defaultdict(set)
+  tom_obs = {}
 
   for e in entries[-15:]:
     post_dt = e.get("dt")
@@ -313,21 +315,46 @@ def extract_tomorrow_queues_from_entries(entries, now_dt):
     norm_txt = normalize_hashtags_for_matching(txt)
     head_norm = "\n".join(norm_txt.splitlines()[:6])
     has_tom_word = bool(TOMORROW_HEADER_RE.search(head_norm))
-    has_tom_date = False
     explicit_dates = _extract_dates_from_text_part(head_norm, head_norm)
-    if (tom_d, tom_m) in explicit_dates:
-      has_tom_date = True
+    has_tom_date = (tom_d, tom_m) in explicit_dates
     if explicit_dates and not has_tom_date:
       continue
     if not (has_tom_word or has_tom_date):
       continue
 
-    slots_map, _ = extract_intervals_and_no_outage(norm_txt)
+    slots_map, no_out_map = extract_intervals_and_no_outage(norm_txt)
+    e_ts = post_dt.timestamp()
     for q, sls in slots_map.items():
-      if sls:
-        tom_slots[q].update(sls)
+      if sls and q in ALL_QUEUES:
+        prev = tom_obs.get(q)
+        if prev is None or e_ts >= prev["ts"]:
+          tom_obs[q] = {
+              "source": source_name,
+              "ts": e_ts,
+              "slots": set(sls),
+              "no_outage": False,
+              "is_secondary": is_secondary,
+              "origin": "text",
+          }
+    for q, w in no_out_map.items():
+      if q in ALL_QUEUES and not slots_map.get(q):
+        prev = tom_obs.get(q)
+        if prev is None or e_ts >= prev["ts"]:
+          tom_obs[q] = {
+              "source": source_name,
+              "ts": e_ts,
+              "slots": set(),
+              "no_outage": True,
+              "is_secondary": is_secondary,
+              "origin": "text",
+          }
 
-  return {q: sorted(tom_slots[q]) for q in ALL_QUEUES if tom_slots.get(q)}
+  return tom_obs
+
+
+def extract_tomorrow_queues_from_entries(entries, now_dt):
+  obs = extract_tomorrow_obs_from_entries(entries, now_dt)
+  return {q: sorted(o["slots"]) for q, o in obs.items() if o.get("slots")}
 
 
 def is_notice_text_outdated(text, now_dt):
@@ -658,14 +685,15 @@ def fetch_url_text(url, referer=None, timeout=9, retries=2, retry_delay=0.5):
   raise last_err
 
 
-def run_tesseract(img_bytes):
+def run_tesseract(img_bytes, psm="6"):
   try:
-    with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tmp:
+    suffix = ".png" if (img_bytes and img_bytes.startswith(b"\x89PNG")) else ".jpg"
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
       tmp.write(img_bytes)
       tmp_path = tmp.name
     try:
       proc = subprocess.run(
-          ["tesseract", tmp_path, "stdout", "-l", "ukr+rus", "--psm", "6"],
+          ["tesseract", tmp_path, "stdout", "-l", "ukr+rus", "--psm", str(psm)],
           capture_output=True,
           text=True,
           timeout=18,
@@ -678,6 +706,475 @@ def run_tesseract(img_bytes):
   except Exception as e:
     log_msg("WARN", f"OCR error: {type(e).__name__}: {e}")
   return ""
+
+
+
+HEADER_META_LINE_RE = re.compile(
+    r"(?:оновлен\w*|обновлен\w*|дані\s+отримано|данные\s+получены|станом\s+на|по\s+состоянию\s+на)",
+    re.I,
+)
+
+TODAY_WORD_RE = re.compile(r"\b(?:сьогодні|сегодня)\b", re.I)
+
+_PIL_WARNED = False
+
+
+def _find_even_grid_lines(cands, count, min_step, max_step):
+  if len(cands) < count - 2:
+    return None, 1e9, 0
+  best = None
+  best_err = 1e9
+  best_hits = 0
+  n = len(cands)
+  for i in range(n):
+    c_i = cands[i]
+    for j in range(i + 1, n):
+      step = (cands[j] - c_i) / float(count - 1)
+      if step < min_step or step > max_step:
+        continue
+      err = 0.0
+      hits = 0
+      seq = []
+      for k in range(count):
+        target = c_i + k * step
+        closest = min(cands, key=lambda c: abs(c - target))
+        d = abs(closest - target)
+        if d <= 2.6:
+          seq.append(closest)
+          err += d
+          hits += 1
+        else:
+          seq.append(int(round(target)))
+          err += 4.5
+      if hits >= count - 2 and err < best_err:
+        best_err = err
+        best = seq
+        best_hits = hits
+  return best, best_err, best_hits
+
+
+def _detect_thin_lines_1d(gray_bytes, w, h, horizontal=True, y_min=0, y_max=None):
+  if y_max is None:
+    y_max = h
+  if horizontal:
+    n_len = h
+    m_len = w
+    step_m = 2 if m_len > 500 else 1
+    samples_m = (m_len + step_m - 1) // step_m
+    scores = [0.0] * n_len
+    for y in range(2, n_len - 2):
+      row_c = y * w
+      row_p = (y - 2) * w
+      row_n = (y + 2) * w
+      cnt = 0
+      for x in range(0, m_len, step_m):
+        if (gray_bytes[row_p + x] + gray_bytes[row_n + x]) - 2 * gray_bytes[row_c + x] > 8:
+          cnt += 1
+      scores[y] = cnt / float(samples_m)
+  else:
+    n_len = w
+    y0 = max(0, y_min)
+    y1 = min(h, y_max)
+    m_len = y1 - y0
+    if m_len <= 10:
+      return []
+    step_m = 2 if m_len > 300 else 1
+    samples_m = (m_len + step_m - 1) // step_m
+    scores = [0.0] * n_len
+    row_offs = [y * w for y in range(y0, y1, step_m)]
+    for x in range(2, n_len - 2):
+      cnt = 0
+      xm = x - 2
+      xp = x + 2
+      for ro in row_offs:
+        if (gray_bytes[ro + xm] + gray_bytes[ro + xp]) - 2 * gray_bytes[ro + x] > 8:
+          cnt += 1
+      scores[x] = cnt / float(samples_m)
+
+  cands = []
+  i = 2
+  while i < n_len - 2:
+    if scores[i] > 0.22:
+      j = i
+      best_idx = i
+      best_val = scores[i]
+      while j < n_len - 2 and scores[j] > 0.22:
+        if scores[j] > best_val:
+          best_val = scores[j]
+          best_idx = j
+        j += 1
+      cands.append(best_idx)
+      i = j
+    else:
+      i += 1
+  return cands
+
+
+def _crop_header_for_ocr(im, y_cut, invert_dark=False):
+  try:
+    from PIL import Image, ImageOps
+  except ImportError:
+    return b""
+  w, h = im.size
+  crop_h = max(28, min(h, int(y_cut)))
+  if crop_h < 24:
+    return b""
+  hdr = im.crop((0, 0, w, crop_h)).convert("L")
+  if invert_dark:
+    hdr = ImageOps.invert(hdr)
+  if hdr.height < 140:
+    hdr = hdr.resize((hdr.width * 2, hdr.height * 2), Image.BILINEAR)
+  buf = io.BytesIO()
+  hdr.save(buf, format="PNG")
+  return buf.getvalue()
+
+
+def parse_schedule_table_image(img_bytes):
+  """Универсальный пиксельный парсер таблиц графиков 12x24 (на чистом Pillow, без numpy).
+  Поддерживает тёмную тепловую карту («Сила Громади», вкл. приглушённое прошлое),
+  светлые таблицы ДТЕК с молниями и подсветкой, «Одесса как она есть» и таблицы с якорями.
+  """
+  global _PIL_WARNED
+  try:
+    from PIL import Image
+  except ImportError:
+    if not _PIL_WARNED:
+      log_msg("WARN", "Pillow не установлен — пиксельный парсер таблиц пропущен (pip install pillow)")
+      _PIL_WARNED = True
+    return None
+
+  try:
+    im = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+  except Exception:
+    return None
+
+  w, h = im.size
+  if w < 400 or h < 250:
+    return None
+
+  orig_im = im
+  scale_ratio = 1.0
+  if w > 1100:
+    scale_ratio = 1000.0 / w
+    im = im.resize((1000, max(200, int(round(h * scale_ratio)))), Image.BILINEAR)
+    w, h = im.size
+
+  rgb = im.tobytes()
+  gray = im.convert("L").tobytes()
+
+  sample_lums = gray[::16]
+  mean_lum = sum(sample_lums) / float(len(sample_lums) or 1)
+
+  # --- Ветка 1: Тёмная тепловая карта (Сила Громади) ---
+  if mean_lum < 105.0:
+    step_x = 2
+    samples_x = (w + step_x - 1) // step_x
+    grid_ys = []
+    for y in range(h):
+      row_base = y * w * 3
+      cnt = 0
+      for x in range(0, w, step_x):
+        p = row_base + x * 3
+        r, g, b = rgb[p], rgb[p + 1], rgb[p + 2]
+        if (r > g + 22 and r > b + 15 and r > 70) or (g > r + 7 and b - g < 8 and 30 < g < 140):
+          cnt += 1
+      if cnt / float(samples_x) > 0.48:
+        grid_ys.append(y)
+
+    if len(grid_ys) < 120:
+      return None
+    y_top, y_bot = grid_ys[0], grid_ys[-1]
+    gh = y_bot - y_top + 1
+    if gh < h * 0.28 or gh > h * 0.85:
+      return None
+
+    step_y = 2
+    samples_y = (gh + step_y - 1) // step_y
+    grid_xs = []
+    for x in range(w):
+      cnt = 0
+      x3 = x * 3
+      for y in range(y_top, y_bot + 1, step_y):
+        p = y * w * 3 + x3
+        r, g, b = rgb[p], rgb[p + 1], rgb[p + 2]
+        if (r > g + 22 and r > b + 15 and r > 70) or (g > r + 7 and b - g < 8 and 30 < g < 140):
+          cnt += 1
+      if cnt / float(samples_y) > 0.48:
+        grid_xs.append(x)
+
+    if len(grid_xs) < 200:
+      return None
+    x_left, x_right = grid_xs[0], grid_xs[-1]
+    gw = x_right - x_left + 1
+    if gw < w * 0.42:
+      return None
+    aspect = gw / float(gh)
+    if not (0.85 <= aspect <= 2.6):
+      return None
+
+    row_h = gh / 12.0
+    slot_w = gw / 48.0
+    valid_cells = 0
+    total_cells = 12 * 48
+    slots_map = {}
+    no_outage = []
+
+    for qi, q in enumerate(ALL_QUEUES):
+      cy0 = int(y_top + (qi + 0.25) * row_h)
+      cy1 = max(cy0 + 1, int(y_top + (qi + 0.75) * row_h))
+      q_off = []
+      for s in range(48):
+        cx0 = int(x_left + (s + 0.25) * slot_w)
+        cx1 = max(cx0 + 1, int(x_left + (s + 0.75) * slot_w))
+        n_pix = 0
+        n_red = 0
+        n_green = 0
+        for y in range(cy0, cy1):
+          rb = y * w * 3
+          for x in range(cx0, cx1):
+            p = rb + x * 3
+            r, g, b = rgb[p], rgb[p + 1], rgb[p + 2]
+            n_pix += 1
+            if r > g + 22 and r > b + 15 and r > 70:
+              n_red += 1
+            elif g > r + 7 and b - g < 8 and 30 < g < 140:
+              n_green += 1
+        if n_pix > 0:
+          red_frac = n_red / float(n_pix)
+          green_frac = n_green / float(n_pix)
+          if red_frac > 0.35 or green_frac > 0.35:
+            valid_cells += 1
+          if red_frac > 0.35:
+            q_off.append(s)
+      slots_map[q] = q_off
+      if not q_off:
+        no_outage.append(q)
+
+    if valid_cells / float(total_cells) < 0.85:
+      return None
+
+    # Отрезаем полоску цифр «00 01 02 ... 24» прямо над сеткой, оставляя шапку с датой
+    header_cut = max(40, int(y_top - row_h * 0.72))
+    orig_cut = int(round(header_cut / scale_ratio))
+    return {
+        "slots": slots_map,
+        "no_outage": no_outage,
+        "kind": "dark_heatmap",
+        "y_top": orig_cut,
+        "header_bytes": _crop_header_for_ocr(orig_im, orig_cut, invert_dark=True),
+    }
+
+  # --- Ветка 2: Светлые таблицы с сеткой 12x24 (ДТЕК / Одесса как она есть / Якоря) ---
+  cands_y = _detect_thin_lines_1d(gray, w, h, horizontal=True)
+  y_seq, y_err, y_hits = _find_even_grid_lines(cands_y, 13, max(16.0, h * 0.03), h * 0.085)
+  if not y_seq or y_hits < 11 or y_err > 18.0:
+    return None
+
+  y0, y1 = y_seq[0], y_seq[-1]
+  if (y1 - y0) < h * 0.42:
+    return None
+
+  cands_x = _detect_thin_lines_1d(gray, w, h, horizontal=False, y_min=y0, y_max=y1)
+  x_seq, x_err, x_hits = _find_even_grid_lines(cands_x, 25, max(14.0, w * 0.022), w * 0.048)
+  if not x_seq or x_hits < 22 or x_err > 28.0:
+    return None
+
+  if (x_seq[-1] - x_seq[0]) < w * 0.62:
+    return None
+
+  slots_map = {}
+  no_outage = []
+  clean_light_cells = 0
+
+  for qi, q in enumerate(ALL_QUEUES):
+    r0 = min(h - 1, y_seq[qi] + 3)
+    r1 = max(r0 + 1, y_seq[qi + 1] - 3)
+    ch = r1 - r0
+    q_off = []
+
+    for hr in range(24):
+      c0 = min(w - 1, x_seq[hr] + 3)
+      c1 = max(c0 + 1, x_seq[hr + 1] - 3)
+      cw = c1 - c0
+      n_pix = 0
+      n_dark = 0
+      n_light = 0
+      n_yellow = 0
+      yellow_y_sum = 0
+
+      sw = max(3, int(cw * 0.28))
+      l_bg_sum = 0
+      l_bg_cnt = 0
+      r_bg_sum = 0
+      r_bg_cnt = 0
+
+      for y in range(r0, r1):
+        rb = y * w * 3
+        dy = y - r0
+        for x in range(c0, c1):
+          p = rb + x * 3
+          r, g, b = rgb[p], rgb[p + 1], rgb[p + 2]
+          n_pix += 1
+          is_d = r < 115 and g < 115 and b < 115
+          is_y = r > 185 and g > 155 and b < 125
+          if is_d:
+            n_dark += 1
+          elif is_y:
+            n_yellow += 1
+            yellow_y_sum += dy
+          else:
+            lum = (r + g + b) // 3
+            if lum > 175:
+              n_light += 1
+            dx = x - c0
+            if dx < sw:
+              l_bg_sum += lum
+              l_bg_cnt += 1
+            elif dx >= cw - sw:
+              r_bg_sum += lum
+              r_bg_cnt += 1
+
+      if n_pix == 0:
+        continue
+      if (n_light + n_dark + n_yellow) / float(n_pix) > 0.72:
+        clean_light_cells += 1
+
+      dark_frac = n_dark / float(n_pix)
+      if dark_frac < 0.025:
+        continue
+      if dark_frac > 0.55:
+        return None
+
+      if n_yellow < 6:
+        q_off.extend([hr * 2, hr * 2 + 1])
+      else:
+        l_lum = (l_bg_sum / float(l_bg_cnt)) if l_bg_cnt > 0 else 255.0
+        r_lum = (r_bg_sum / float(r_bg_cnt)) if r_bg_cnt > 0 else 255.0
+        if abs(l_lum - r_lum) >= 6.0:
+          q_off.append(hr * 2 if l_lum < r_lum else hr * 2 + 1)
+        else:
+          mean_y = yellow_y_sum / float(n_yellow)
+          q_off.append(hr * 2 if mean_y > (ch / 2.0) else hr * 2 + 1)
+
+    slots_map[q] = q_off
+    if not q_off:
+      no_outage.append(q)
+
+  if clean_light_cells < 240:
+    return None
+
+  est_row_h = (y1 - y0) / 12.0
+  # Ищем верхнюю границу таблицы (над строкой «00-01 .. 23-24»), чтобы в шапку попал только заголовок с датой
+  top_border_cands = [cy for cy in cands_y if (y0 - est_row_h * 2.4) <= cy <= (y0 - est_row_h * 0.9)]
+  if top_border_cands:
+    header_cut = max(32, top_border_cands[-1] - 1)
+  else:
+    header_cut = max(36, int(y0 - est_row_h * 1.35))
+  orig_cut = int(round(header_cut / scale_ratio))
+  return {
+      "slots": slots_map,
+      "no_outage": no_outage,
+      "kind": "light_grid",
+      "y_top": orig_cut,
+      "header_bytes": _crop_header_for_ocr(orig_im, orig_cut, invert_dark=False),
+  }
+
+
+def _extract_primary_dates_ignoring_meta(text):
+  """Извлекает даты из текста/шапки, по возможности игнорируя строки вида «Оновлено 15.12 22:00»."""
+  if not text:
+    return []
+  primary_lines = []
+  all_lines = []
+  for ln in text.splitlines():
+    s = ln.strip()
+    if not s:
+      continue
+    all_lines.append(s)
+    if not HEADER_META_LINE_RE.search(normalize_hashtags_for_matching(s)):
+      primary_lines.append(s)
+
+  if primary_lines:
+    part = "\n".join(primary_lines)
+    dates = _extract_dates_from_text_part(part, normalize_hashtags_for_matching(part))
+    if dates:
+      return dates
+
+  full_part = "\n".join(all_lines)
+  return _extract_dates_from_text_part(full_part, normalize_hashtags_for_matching(full_part))
+
+
+def resolve_image_schedule_day(post_text, post_dt, now_dt, header_bytes=b"", header_ocr_text=None):
+  """Определяет целевой день для картинки с графиком: 'today', 'tomorrow' или 'ignore'.
+  Порядок: 1) подпись поста -> 2) OCR только верхней шапки картинки -> 3) защитный фильтр по времени.
+  """
+  today_date = now_dt.date()
+  tomorrow_date = today_date + timedelta(days=1)
+  yesterday_date = today_date - timedelta(days=1)
+  today_dm = (today_date.day, today_date.month)
+  tomorrow_dm = (tomorrow_date.day, tomorrow_date.month)
+
+  age_hours = None
+  if post_dt is not None:
+    age_hours = (now_dt - post_dt).total_seconds() / 3600.0
+    if age_hours > 20 or age_hours < -2:
+      return "ignore"
+    if post_dt.date() < yesterday_date:
+      return "ignore"
+
+  is_post_yesterday = post_dt is not None and post_dt.date() == yesterday_date
+  if is_post_yesterday and age_hours is not None and age_hours > 15:
+    return "ignore"
+
+  # 1. Быстрая проверка по тексту поста
+  head = "\n".join((post_text or "").splitlines()[:8])
+  norm_head = normalize_hashtags_for_matching(head)
+  text_dates = _extract_primary_dates_ignoring_meta(head)
+  has_tom_word = bool(TOMORROW_HEADER_RE.search(norm_head))
+  has_today_word = bool(TODAY_WORD_RE.search(norm_head))
+
+  if not is_post_yesterday:
+    if tomorrow_dm in text_dates:
+      return "tomorrow"
+    if today_dm in text_dates:
+      return "today"
+    if text_dates:
+      return "ignore"
+    if has_tom_word and not has_today_word:
+      return "tomorrow"
+    if has_today_word and not has_tom_word:
+      return "today"
+  else:
+    if today_dm in text_dates:
+      return "today"
+    if text_dates:
+      return "ignore"
+    if has_tom_word:
+      return "today"
+
+  # 2. OCR только верхней шапки картинки (подвал «Обновлено вчера» отрезан)
+  hdr_txt = header_ocr_text
+  if hdr_txt is None and header_bytes:
+    hdr_txt = run_tesseract(header_bytes, psm="6")
+  if hdr_txt:
+    norm_hdr = normalize_hashtags_for_matching(hdr_txt)
+    hdr_dates = _extract_primary_dates_ignoring_meta(hdr_txt)
+    # Если в шапке всё же попали обе даты (прогноз на завтра + дата обновления сегодня), прогноз всегда позже
+    if tomorrow_dm in hdr_dates:
+      return "tomorrow" if not is_post_yesterday else "ignore"
+    if today_dm in hdr_dates:
+      return "today"
+    if hdr_dates:
+      return "ignore"
+    if TOMORROW_HEADER_RE.search(norm_hdr):
+      return "today" if is_post_yesterday else "tomorrow"
+
+  # 3. Защита: вечерняя картинка без распознанной даты (после 18:00) не должна перезаписывать «сегодня»
+  if is_post_yesterday:
+    return "ignore"
+  if post_dt is not None and post_dt.hour >= 18:
+    return "ignore"
+  return "today"
 
 
 def fetch_image_bytes(img_url):
@@ -908,6 +1405,7 @@ def extract_intervals_and_no_outage(clean_text):
 def fetch_tg_source_worker(src, tag, now_dt):
   name = src["name"]
   url = src["url"]
+  is_backup = str(tag).upper() == "BACKUP"
   local_notices = []
   local_emergency = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
   try:
@@ -919,109 +1417,197 @@ def fetch_tg_source_worker(src, tag, now_dt):
       collect_notice_from_entry(e, pretty_src, local_notices, now_dt)
 
     local_emergency = evaluate_emergency_status(entries, now_dt, local_emergency)
-    local_tomorrow = extract_tomorrow_queues_from_entries(entries, now_dt)
+    tomorrow_obs = extract_tomorrow_obs_from_entries(entries, now_dt, source_name=name, is_secondary=is_backup)
 
-    today_entries = [e for e in entries if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))]
-    light_entries = [
-        e for e in today_entries
-        if LIGHT_RE.search(normalize_hashtags_for_matching(e["text"]))
-        or (e["images"] and len((e["text"] or "").strip()) <= 260)
-    ]
-    if not light_entries:
-      light_entries = [e for e in today_entries if e["images"]][-2:]
-    else:
-      light_entries = light_entries[-3:]
-
-    parsed_slots = defaultdict(set)
-    no_outage_q = defaultdict(int)
-    local_updates = {}
-    text_snippets = []
-    max_weight = 1
-    is_backup = str(tag).upper() == "BACKUP"
-
-    for e in light_entries:
+    recent_candidates = []
+    for e in entries[-18:]:
       e_dt = e.get("dt")
+      if e_dt is not None:
+        age_h = (now_dt - e_dt).total_seconds() / 3600.0
+        if age_h > 20 or age_h < -2:
+          continue
+      e_txt = e.get("text") or ""
+      norm_t = normalize_hashtags_for_matching(e_txt)
+      is_light_or_img = (
+          bool(LIGHT_RE.search(norm_t))
+          or bool(TOMORROW_HEADER_RE.search(norm_t))
+          or (bool(e.get("images")) and len(e_txt.strip()) <= 280)
+      )
+      if is_light_or_img:
+        recent_candidates.append(e)
+
+    # Ограничиваем число постов с картинками, чтобы парсер оставался быстрым
+    today_text_entries = [
+        e for e in recent_candidates
+        if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))
+    ][-4:]
+    img_only_candidates = [
+        e for e in recent_candidates
+        if e.get("images") and e not in today_text_entries
+    ][-3:]
+    work_entries = []
+    seen_entry_ids = set()
+    for e in entries:
+      if (e in today_text_entries or e in img_only_candidates) and id(e) not in seen_entry_ids:
+        seen_entry_ids.add(id(e))
+        work_entries.append(e)
+
+    today_obs = {}
+    text_snippets = []
+    img_downloads = 0
+    img_tables_parsed = 0
+
+    for e in work_entries:
+      e_dt = e.get("dt")
+      e_ts = e_dt.timestamp() if e_dt is not None else 0.0
       e_text = e["text"]
-      norm_e_text = normalize_hashtags_for_matching(e_text)
-      if e_text:
-        text_snippets.append(e_text)
+      text_is_for_today = is_post_for_today(e_text, now_dt, post_dt=e_dt)
 
       e_slots, e_no_out = extract_intervals_and_no_outage(e_text)
       has_text_schedule = bool(e_slots or e_no_out)
       parsed_from_image = False
+      is_full_table_image = False
+      target_day = "today" if text_is_for_today else "ignore"
 
-      if not has_text_schedule and e["images"] and not is_backup:
+      if has_text_schedule:
+        if text_is_for_today and e_text:
+          text_snippets.append(e_text)
+        if not text_is_for_today:
+          # Текстовые прогнозы на завтра уже разобраны в extract_tomorrow_obs_from_entries
+          continue
+      elif e.get("images") and img_downloads < 4:
         for img_url in e["images"][:1]:
           try:
+            img_downloads += 1
             img_bytes = fetch_image_bytes(img_url)
-            g_sls, g_no_out = parse_image_with_gemini(img_bytes, post_text=e_text, now_dt=now_dt)
-            if g_sls is not None:
+            # 1) Быстрый и точный пиксельный парсер таблиц 12x24 (Pillow)
+            table_res = parse_schedule_table_image(img_bytes)
+            if table_res is not None:
+              target_day = resolve_image_schedule_day(
+                  e_text, e_dt, now_dt, header_bytes=table_res.get("header_bytes", b"")
+              )
+              if target_day == "ignore":
+                continue
               parsed_from_image = True
-              for q, sls in g_sls.items():
-                e_slots[q].update(sls)
-              for q, w in (g_no_out or {}).items():
-                e_no_out[q] += w
-            else:
-              ocr_txt = run_tesseract(img_bytes)
-              if ocr_txt:
-                text_snippets.append(ocr_txt)
-                ocr_s, ocr_no = extract_intervals_and_no_outage(ocr_txt)
-                if ocr_s or ocr_no:
-                  parsed_from_image = True
-                for q, sls in ocr_s.items():
+              is_full_table_image = True
+              img_tables_parsed += 1
+              for q, sls in (table_res.get("slots") or {}).items():
+                if sls:
                   e_slots[q].update(sls)
-                for q, w in ocr_no.items():
+              for q in (table_res.get("no_outage") or []):
+                e_no_out[q] = max(e_no_out[q], 2)
+              if target_day == "today" and e_text:
+                text_snippets.append(e_text)
+            elif text_is_for_today and not is_backup:
+              # 2) Запасной путь для нетабличных скриншотов текста: Gemini -> Tesseract
+              g_sls, g_no_out = parse_image_with_gemini(img_bytes, post_text=e_text, now_dt=now_dt)
+              if g_sls is not None:
+                parsed_from_image = True
+                target_day = "today"
+                for q, sls in g_sls.items():
+                  e_slots[q].update(sls)
+                for q, w in (g_no_out or {}).items():
                   e_no_out[q] += w
+              else:
+                ocr_txt = run_tesseract(img_bytes)
+                if ocr_txt:
+                  text_snippets.append(ocr_txt)
+                  ocr_s, ocr_no = extract_intervals_and_no_outage(ocr_txt)
+                  if ocr_s or ocr_no:
+                    parsed_from_image = True
+                    target_day = "today"
+                  for q, sls in ocr_s.items():
+                    e_slots[q].update(sls)
+                  for q, w in ocr_no.items():
+                    e_no_out[q] += w
           except Exception:
             continue
 
-      has_update_kw = bool(UPDATE_HEADER_RE.search(norm_e_text))
-      is_urgent = (has_update_kw or (parsed_from_image and bool(LIGHT_RE.search(norm_e_text)))) and not is_backup
-      if is_urgent:
-        max_weight = max(max_weight, 3)
+      origin = "image" if parsed_from_image else "text"
 
-      for q, sls in e_slots.items():
-        if sls:
-          parsed_slots[q].update(sls)
-          if is_urgent and e_dt is not None:
-            prev_upd = local_updates.get(q)
-            if prev_upd is None or e_dt.timestamp() >= prev_upd["ts"]:
-              local_updates[q] = {"ts": e_dt.timestamp(), "slots": set(sls), "source": name, "explicit_empty": False}
+      if target_day == "tomorrow" and parsed_from_image:
+        for q in ALL_QUEUES:
+          sls = set(e_slots.get(q) or [])
+          is_no_out = bool(not sls and e_no_out.get(q))
+          if not sls and not is_no_out:
+            continue
+          prev = tomorrow_obs.get(q)
+          if prev is None or e_ts >= prev["ts"]:
+            tomorrow_obs[q] = {
+                "source": name,
+                "ts": e_ts,
+                "slots": sls,
+                "no_outage": is_no_out,
+                "is_secondary": is_backup,
+                "origin": origin,
+            }
+        continue
 
-      for q, w in e_no_out.items():
-        no_outage_q[q] = max(no_outage_q[q], w)
-        if is_urgent and e_dt is not None and not e_slots.get(q):
-          prev_upd = local_updates.get(q)
-          if prev_upd is None or e_dt.timestamp() >= prev_upd["ts"]:
-            local_updates[q] = {"ts": e_dt.timestamp(), "slots": set(), "source": name, "explicit_empty": True}
+      if target_day != "today":
+        continue
 
-    matched_q_count = sum(1 for v in parsed_slots.values() if v) + len(no_outage_q)
+      # Внутри одного канала более свежий пост ЗАМЕНЯЕТ старый по каждой очереди (а не склеивает их),
+      # при этом для текстовых обновлений аккуратно сохраняются утренние слоты до времени поста.
+      post_cutoff = (e_dt.hour * 2 + (1 if e_dt.minute >= 30 else 0)) if (e_dt is not None and e_dt.date() == now_dt.date()) else 0
+
+      for q in ALL_QUEUES:
+        sls = set(e_slots.get(q) or [])
+        is_no_out = bool(not sls and e_no_out.get(q))
+        if not sls and not is_no_out:
+          continue
+        prev = today_obs.get(q)
+        if prev is not None and e_ts > 0 and prev["ts"] > 0 and e_ts < prev["ts"]:
+          continue
+        final_sls = set(sls)
+        if (
+            prev is not None
+            and not is_full_table_image
+            and post_cutoff > 0
+            and prev.get("slots")
+            and not any(s < post_cutoff for s in final_sls)
+        ):
+          past_from_prev = {s for s in prev["slots"] if s < post_cutoff}
+          if past_from_prev:
+            final_sls |= past_from_prev
+        today_obs[q] = {
+            "source": name,
+            "ts": e_ts,
+            "slots": final_sls,
+            "no_outage": bool(is_no_out and not final_sls),
+            "is_secondary": is_backup,
+            "origin": origin,
+        }
+
+    matched_q_count = len(today_obs)
+    tomorrow_q_count = len(tomorrow_obs)
     return {
         "ok": True,
         "name": name,
         "tag": tag,
-        "parsed_slots": parsed_slots,
-        "no_outage_q": no_outage_q,
-        "local_updates": local_updates,
-        "max_weight": max_weight,
+        "today_obs": today_obs,
+        "tomorrow_obs": tomorrow_obs,
+        "img_tables_parsed": img_tables_parsed,
         "matched_q_count": matched_q_count,
+        "tomorrow_q_count": tomorrow_q_count,
         "sample": "\n".join(text_snippets)[:500] if name in ("tg_Sila_GO", "tg_xydessa") and text_snippets else "",
         "notices": local_notices,
         "emergency": local_emergency,
-        "tomorrow": local_tomorrow,
     }
   except Exception as e:
     return {
         "ok": False,
         "name": name,
         "tag": tag,
+        "today_obs": {},
+        "tomorrow_obs": {},
+        "img_tables_parsed": 0,
+        "matched_q_count": 0,
+        "tomorrow_q_count": 0,
         "err": f"{type(e).__name__}: {e}",
         "err_short": f"err: {type(e).__name__}",
         "notices": local_notices,
         "emergency": local_emergency,
-        "tomorrow": {},
     }
-
 
 def fetch_notices_only_worker(src, now_dt):
   """Забирает только городские оповещения (вода, газ, транспорт, адресные ремонты), не касаясь графиков."""
@@ -1123,14 +1709,135 @@ def load_previous_same_day_slots(today_prefix, existing_data=None):
     return {}
 
 
-def apply_tg_worker_result(res, votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket):
+CONSENSUS_FRESHNESS_WINDOW_SEC = 45 * 60  # 45 хв — вікно свіжості між каналами
+CONSENSUS_NEW_WAVE_GAP_SEC = 25 * 60      # 25 хв — поріг нової хвилі оновлення при розбіжності 2 джерел
+
+
+def resolve_consensus_for_queue(
+    obs_list,
+    freshness_window_sec=CONSENSUS_FRESHNESS_WINDOW_SEC,
+    new_wave_gap_sec=CONSENSUS_NEW_WAVE_GAP_SEC,
+):
+  """Честное голосование между каналами (1 канал = 1 голос) с окном свежести.
+  Возвращает (confirmed_slots, single_hints, explicit_no_outage, active_sources_count).
+  """
+  if not obs_list:
+    return [], [], False, 0
+
+  # Не более 1 голоса от каждого источника (берём самый свежий)
+  by_source = {}
+  for o in obs_list:
+    src_name = o.get("source") or ""
+    prev = by_source.get(src_name)
+    if prev is None or (o.get("ts") or 0.0) >= (prev.get("ts") or 0.0):
+      by_source[src_name] = o
+  deduped = list(by_source.values())
+
+  # Фильтр свежести: отбрасываем посты старше самого свежего более чем на freshness_window_sec.
+  # Источники без метки времени (например alerts.energy) присоединяются к свежей группе как 1 голос,
+  # не вытесняя телеграм-каналы.
+  timed = [o for o in deduped if (o.get("ts") or 0.0) > 0.0]
+  if timed:
+    max_ts = max(o["ts"] for o in timed)
+    active = [
+        o for o in deduped
+        if (o.get("ts") or 0.0) <= 0.0 or o["ts"] >= (max_ts - freshness_window_sec)
+    ]
+  else:
+    active = deduped
+
+  n = len(active)
+  if n == 0:
+    return [], [], False, 0
+
+  if n == 1:
+    o = active[0]
+    sls = sorted({s for s in (o.get("slots") or []) if isinstance(s, int) and 0 <= s < 48})
+    return sls, [], bool(o.get("no_outage") and not sls), 1
+
+  slot_counts = defaultdict(int)
+  no_outage_count = 0
+  for o in active:
+    clean = {s for s in (o.get("slots") or []) if isinstance(s, int) and 0 <= s < 48}
+    if o.get("no_outage") and not clean:
+      no_outage_count += 1
+    for s in clean:
+      slot_counts[s] += 1
+
+  single_hints = sorted(s for s, cnt in slot_counts.items() if cnt == 1)
+
+  # Ровно 2 свежих источника
+  if n == 2:
+    a, b = active[0], active[1]
+    sls_a = sorted({s for s in (a.get("slots") or []) if isinstance(s, int) and 0 <= s < 48})
+    sls_b = sorted({s for s in (b.get("slots") or []) if isinstance(s, int) and 0 <= s < 48})
+    if sls_a == sls_b:
+      return sls_a, [], bool(no_outage_count == 2 and not sls_a), 2
+
+    # Если один источник основной, а второй вспомогательный (backup / alerts.energy без времени) — приоритет у основного
+    if bool(a.get("is_secondary")) != bool(b.get("is_secondary")):
+      prim = a if not a.get("is_secondary") else b
+      prim_sls = sorted({s for s in (prim.get("slots") or []) if isinstance(s, int) and 0 <= s < 48})
+      return prim_sls, single_hints, bool(prim.get("no_outage") and not prim_sls), 2
+
+    # Если разница между 2 основными каналами >= 25 мин — более свежий уже получил новую волну ДТЕК
+    ta = a.get("ts") or 0.0
+    tb = b.get("ts") or 0.0
+    if ta > 0.0 and tb > 0.0 and abs(ta - tb) >= new_wave_gap_sec:
+      newer = a if ta >= tb else b
+      newer_sls = sorted({s for s in (newer.get("slots") or []) if isinstance(s, int) and 0 <= s < 48})
+      return newer_sls, single_hints, bool(newer.get("no_outage") and not newer_sls), 2
+
+    # Иначе оба поста из одной волны (< 25 мин) — берём пересечение, где совпали оба канала
+    agreed = sorted(s for s, cnt in slot_counts.items() if cnt >= 2)
+    if agreed:
+      return agreed, single_hints, False, 2
+
+    # Полное расхождение (например один канал «без відключень», другой со слотами) — берём более свежий
+    newer = a if ta >= tb else b
+    newer_sls = sorted({s for s in (newer.get("slots") or []) if isinstance(s, int) and 0 <= s < 48})
+    return newer_sls, single_hints, bool(newer.get("no_outage") and not newer_sls), 2
+
+  # 3 и более свежих источников: строгое большинство (>= (n // 2) + 1)
+  majority = (n // 2) + 1
+  if no_outage_count >= majority:
+    return [], single_hints, True, n
+
+  confirmed = sorted(s for s, cnt in slot_counts.items() if cnt >= majority)
+  if confirmed:
+    return confirmed, single_hints, False, n
+
+  # На случай чётного количества (например 2 против 2 из 4 источников)
+  if n >= 4:
+    half_agreed = sorted(s for s, cnt in slot_counts.items() if cnt >= 2)
+    if half_agreed:
+      return half_agreed, single_hints, False, n
+
+  if no_outage_count >= 2:
+    return [], single_hints, True, n
+
+  # Крайний случай полного 3-стороннего расхождения без пересечений — берём самый свежий основной источник
+  active_sorted = sorted(
+      active,
+      key=lambda o: (0 if not o.get("is_secondary") else 1, -(o.get("ts") or 0.0)),
+  )
+  best_o = active_sorted[0]
+  best_sls = sorted({s for s in (best_o.get("slots") or []) if isinstance(s, int) and 0 <= s < 48})
+  return best_sls, single_hints, bool(best_o.get("no_outage") and not best_sls), n
+
+
+def apply_tg_worker_result(
+    res,
+    today_obs_by_q,
+    tomorrow_obs_by_q,
+    source_reports,
+    samples,
+    warnings,
+    notices_bucket,
+    emergency_state,
+):
   name = res["name"]
   notices_bucket.extend(res.get("notices") or [])
-
-  tom_map = res.get("tomorrow") or {}
-  for q, sls in tom_map.items():
-    if q in ALL_QUEUES and sls:
-      tomorrow_bucket[q].update(sls)
 
   em = res.get("emergency") or {}
   if em.get("ts", 0.0) > emergency_state.get("ts", 0.0):
@@ -1142,31 +1849,27 @@ def apply_tg_worker_result(res, votes, no_outage_votes, latest_updates, source_r
     warnings.append(f"{name}: {res['err_short']} ({res['err']})")
     return 0
 
-  matched_q_count = res["matched_q_count"]
-  max_weight = res["max_weight"]
-  no_outage_q = res["no_outage_q"]
-  parsed_slots = res["parsed_slots"]
+  today_obs = res.get("today_obs") or {}
+  tomorrow_obs = res.get("tomorrow_obs") or {}
+  matched_q_count = len(today_obs)
+  tom_q_count = len(tomorrow_obs)
+  img_cnt = int(res.get("img_tables_parsed") or 0)
 
-  if res["sample"]:
+  if res.get("sample"):
     samples[name] = res["sample"]
 
-  source_reports[name] = f"ok (queues_found: {matched_q_count}, no_outage: {len(no_outage_q)}, weight: {max_weight})"
-  if matched_q_count == 0:
+  source_reports[name] = f"ok (today_q: {matched_q_count}, tom_q: {tom_q_count}, img_tables: {img_cnt})"
+  if matched_q_count == 0 and tom_q_count == 0:
     warnings.append(f"{name}: источник ответил, но очереди/интервалы не распознаны")
 
-  for q, sls in parsed_slots.items():
-    for s in sls:
-      votes[q][s] += max_weight
-  for q, w in no_outage_q.items():
-    no_outage_votes[q] += w
-  for q, upd in res["local_updates"].items():
-    prev_upd = latest_updates.get(q)
-    if prev_upd is None or upd["ts"] >= prev_upd["ts"]:
-      latest_updates[q] = upd
+  for q, obs in today_obs.items():
+    if q in ALL_QUEUES:
+      today_obs_by_q[q].append(obs)
+  for q, obs in tomorrow_obs.items():
+    if q in ALL_QUEUES:
+      tomorrow_obs_by_q[q].append(obs)
 
   return matched_q_count
-
-
 
 FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app"
 
@@ -1420,25 +2123,28 @@ def run_consensus_parser():
       if isinstance(prev_tom_q, dict):
         prev_slots_map = {q: hours_to_slots(hrs) for q, hrs in prev_tom_q.items() if isinstance(hrs, list)}
 
-  votes = {q: defaultdict(int) for q in ALL_QUEUES}
-  no_outage_votes = defaultdict(int)
-  latest_updates = {}
+  today_obs_by_q = {q: [] for q in ALL_QUEUES}
+  tomorrow_obs_by_q = {q: [] for q in ALL_QUEUES}
   source_reports = {}
   samples = {}
   warnings = []
   notices_bucket = []
-  tomorrow_bucket = defaultdict(set)
   emergency_state = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
   total_matched = 0
+  primary_today_sources = 0
 
   with ThreadPoolExecutor(max_workers=6) as pool:
     tg_futs = [pool.submit(fetch_tg_source_worker, src, "PRIMARY", now_dt) for src in TG_SOURCES]
     notice_futs = [pool.submit(fetch_notices_only_worker, nsrc, now_dt) for nsrc in NOTICES_TG_SOURCES]
 
     for f in as_completed(tg_futs):
-      total_matched += apply_tg_worker_result(
-          f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket
+      wres = f.result()
+      m_cnt = apply_tg_worker_result(
+          wres, today_obs_by_q, tomorrow_obs_by_q, source_reports, samples, warnings, notices_bucket, emergency_state
       )
+      total_matched += m_cnt
+      if m_cnt > 0:
+        primary_today_sources += 1
 
     for f in as_completed(notice_futs):
       nres = f.result()
@@ -1451,19 +2157,25 @@ def run_consensus_parser():
 
   alerts_tomorrow = collect_alerts_energy_fast(source_reports, warnings, now_dt)
   for q, sls in alerts_tomorrow.items():
-    if sls:
-      tomorrow_bucket[q].update(sls)
+    if q in ALL_QUEUES and sls:
+      tomorrow_obs_by_q[q].append({
+          "source": "alerts_energy",
+          "ts": None,
+          "slots": set(sls),
+          "no_outage": False,
+          "is_secondary": True,
+          "origin": "web",
+      })
 
-  recognized_queues_count = sum(
-      1 for q in ALL_QUEUES if len(votes[q]) > 0 or no_outage_votes[q] > 0
-  )
+  recognized_queues_count = sum(1 for q in ALL_QUEUES if len(today_obs_by_q[q]) > 0)
 
-  if total_matched == 0 or recognized_queues_count < 6:
+  # Если основных источников с графиком на сегодня меньше 2 (или мало очередей), подключаем резервные каналы для сверки
+  if total_matched == 0 or recognized_queues_count < 6 or primary_today_sources < 2:
     with ThreadPoolExecutor(max_workers=4) as pool:
       b_futs = [pool.submit(fetch_tg_source_worker, bsrc, "BACKUP", now_dt) for bsrc in BACKUP_TG_SOURCES]
       for f in as_completed(b_futs):
         total_matched += apply_tg_worker_result(
-            f.result(), votes, no_outage_votes, latest_updates, source_reports, samples, warnings, notices_bucket, emergency_state, tomorrow_bucket
+            f.result(), today_obs_by_q, tomorrow_obs_by_q, source_reports, samples, warnings, notices_bucket, emergency_state
         )
 
   cur_slot = now_dt.hour * 2 + (1 if now_dt.minute >= 30 else 0)
@@ -1478,22 +2190,18 @@ def run_consensus_parser():
   no_outage_confirmed = []
 
   for q in ALL_QUEUES:
-    confirmed = sorted([s for s, cnt in votes[q].items() if cnt >= 2])
-    single = sorted([s for s, cnt in votes[q].items() if cnt == 1])
     prev_sls = prev_slots_map.get(q)
-
-    if q in latest_updates and (latest_updates[q]["slots"] or latest_updates[q].get("explicit_empty")):
-      raw_new_sls = sorted(latest_updates[q]["slots"])
-    elif no_outage_votes[q] >= 3 or (no_outage_votes[q] >= 2 and not confirmed):
-      raw_new_sls = []
-    elif confirmed:
-      raw_new_sls = confirmed
-    elif single:
-      raw_new_sls = single
+    obs_q = today_obs_by_q.get(q) or []
+    if obs_q:
+      raw_new_sls, single, is_explicit_no_out, _ = resolve_consensus_for_queue(obs_q)
     elif isinstance(prev_sls, list):
       raw_new_sls = sorted({s for s in prev_sls if isinstance(s, int) and 0 <= s < 48})
+      single = []
+      is_explicit_no_out = False
     else:
       raw_new_sls = []
+      single = []
+      is_explicit_no_out = False
 
     merged_sls = merge_slots_preserving_past(
         prev_sls,
@@ -1502,12 +2210,8 @@ def run_consensus_parser():
         preserve_past=has_prev_same_day_schedule,
     )
     confirmed_slots[q] = merged_sls
-    if not merged_sls and (
-        no_outage_votes[q] >= 2
-        or (q in latest_updates and latest_updates[q].get("explicit_empty"))
-    ):
+    if not merged_sls and is_explicit_no_out:
       no_outage_confirmed.append(q)
-
     single_slots[q] = single
 
   existing_30m = existing_data.get("queues_30m") if isinstance(existing_data.get("queues_30m"), dict) else {}
@@ -1532,7 +2236,15 @@ def run_consensus_parser():
     if isinstance(existing_data.get("no_outage_queues"), list):
       no_outage_confirmed = existing_data["no_outage_queues"]
 
-  tomorrow_slots = {q: sorted(tomorrow_bucket[q]) for q in ALL_QUEUES if tomorrow_bucket.get(q)}
+  # Консенсусное голосование по графику на завтра (без слепой склейки каналов)
+  tomorrow_slots = {}
+  for q in ALL_QUEUES:
+    tom_obs_q = tomorrow_obs_by_q.get(q) or []
+    if tom_obs_q:
+      tom_sls, _, _, _ = resolve_consensus_for_queue(tom_obs_q)
+      if tom_sls:
+        tomorrow_slots[q] = tom_sls
+
   if (
       not tomorrow_slots
       and now_dt.hour >= 16
