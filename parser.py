@@ -593,21 +593,57 @@ def evaluate_emergency_status(entries, now_dt, current_best):
   return best
 
 
-def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
+_GEMINI_CACHE_LOCK = threading.Lock()
+_GEMINI_IMG_CACHE = {}
+_GEMINI_MAX_CALLS_PER_RUN = 6
+_GEMINI_CALLS_USED = 0
+
+
+def reset_gemini_run_budget(max_calls=6):
+  global _GEMINI_CALLS_USED, _GEMINI_MAX_CALLS_PER_RUN
+  with _GEMINI_CACHE_LOCK:
+    _GEMINI_CALLS_USED = 0
+    _GEMINI_MAX_CALLS_PER_RUN = max(1, int(max_calls))
+
+
+def parse_image_with_gemini(img_bytes, post_text="", now_dt=None, post_dt=None):
+  global _GEMINI_CALLS_USED
   api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-  if not api_key:
-    return None, None
+  if not api_key or not img_bytes:
+    return None, None, None
   try:
     import base64
     if now_dt is None:
       now_dt = get_kyiv_now()
+
+    img_hash = hashlib.sha256(img_bytes).hexdigest()
+    with _GEMINI_CACHE_LOCK:
+      if img_hash in _GEMINI_IMG_CACHE:
+        cached = _GEMINI_IMG_CACHE[img_hash]
+        return (
+            {q: set(sls) for q, sls in (cached.get("slots") or {}).items()},
+            defaultdict(int, cached.get("no_outage") or {}),
+            cached.get("target_day"),
+        )
+      if _GEMINI_CALLS_USED >= _GEMINI_MAX_CALLS_PER_RUN:
+        return None, None, None
+      _GEMINI_CALLS_USED += 1
+
     b64_img = base64.b64encode(img_bytes).decode("ascii")
+    today_str = now_dt.strftime("%Y-%m-%d")
+    tom_str = (now_dt.date() + timedelta(days=1)).strftime("%Y-%m-%d")
+    post_dt_str = post_dt.strftime("%Y-%m-%d %H:%M") if post_dt is not None else "unknown"
+
     prompt = (
-        "Ты парсер графиков отключений света для Одессы (ДТЕК). "
-        f"Текущая дата: {now_dt.strftime('%Y-%m-%d')}. "
-        "Определи для очередей 1.1, 1.2, 2.1, 2.2, 3.1, 3.2, 4.1, 4.2, 5.1, 5.2, 6.1, 6.2 "
-        "точные интервалы гарантированного отключения света в формате HH:MM-HH:MM (с точностью до 30 минут, например 17:30-21:30). "
-        'Отвечай СТРОГО JSON вида: {"queues": {"1.1": ["06:00-09:30", "17:30-21:00"]}, "no_outage": ["3.1"]}'
+        "Ты умный аналитик-парсер графиков отключений света для Одессы (ДТЕК). "
+        f"Текущая дата и время (Киев): {now_dt.strftime('%Y-%m-%d %H:%M')}. Сегодня: {today_str}, завтра: {tom_str}. "
+        f"Время публикации поста: {post_dt_str}. "
+        "Определи: 1) Является ли изображение графиком отключений по очередям 1.1..6.2 (или текстовым расписанием/таблицей с любыми значками, якорями, молниями, отметками, легендой или половинками часа). "
+        'Если это НЕ график отключений (мем, новость, реклама, фото места/транспорта), верни {"is_schedule": false}. '
+        "2) К какому дню относится сам график ('today', 'tomorrow' или 'other'), игнорируя мелкие подписи об обновлении. "
+        "3) Для очередей 1.1, 1.2, 2.1, 2.2, 3.1, 3.2, 4.1, 4.2, 5.1, 5.2, 6.1, 6.2 определи точные интервалы гарантированного отключения света "
+        "в формате HH:MM-HH:MM (с точностью до 30 минут, например 17:30-21:30). Учитывай легенду, значки молний/якорей и половины часа. "
+        'Отвечай СТРОГО JSON вида: {"is_schedule": true, "day": "today", "queues": {"1.1": ["06:00-09:30", "17:30-21:00"]}, "no_outage": ["3.1"]}'
     )
     if post_text:
       prompt += f"\nТекст поста: {post_text[:400]}"
@@ -617,19 +653,34 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(req, timeout=18) as resp:
+    with urllib.request.urlopen(req, timeout=16) as resp:
       raw_resp = json.loads(resp.read().decode("utf-8"))
     candidates = raw_resp.get("candidates") or []
     if not candidates:
-      return None, None
+      return None, None, None
     parts = ((candidates[0].get("content") or {}).get("parts")) or []
     text_out = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
     if not text_out:
-      return None, None
+      return None, None, None
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text_out, flags=re.I | re.S).strip()
     parsed = json.loads(cleaned)
     if not isinstance(parsed, dict):
-      return None, None
+      return None, None, None
+    if parsed.get("is_schedule") is False:
+      with _GEMINI_CACHE_LOCK:
+        _GEMINI_IMG_CACHE[img_hash] = {"slots": {}, "no_outage": {}, "target_day": "ignore"}
+      return None, None, "ignore"
+
+    raw_day = str(parsed.get("day") or "").strip().lower()
+    if raw_day in ("tomorrow", "завтра", tom_str):
+      resolved_day = "tomorrow"
+    elif raw_day in ("today", "сегодня", "сьогодні", today_str):
+      resolved_day = "today"
+    elif raw_day in ("other", "past", "yesterday", "ignore"):
+      resolved_day = "ignore"
+    else:
+      resolved_day = None
+
     found_slots = defaultdict(set)
     explicit_no_outage = defaultdict(int)
     q_map = parsed.get("queues")
@@ -650,11 +701,20 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None):
       for q in no_out:
         if q in ALL_QUEUES:
           explicit_no_outage[q] += 1
-    return found_slots, explicit_no_outage
+
+    if not found_slots and not explicit_no_outage and resolved_day is None:
+      return None, None, None
+
+    with _GEMINI_CACHE_LOCK:
+      _GEMINI_IMG_CACHE[img_hash] = {
+          "slots": {q: sorted(sls) for q, sls in found_slots.items()},
+          "no_outage": dict(explicit_no_outage),
+          "target_day": resolved_day,
+      }
+    return found_slots, explicit_no_outage, resolved_day
   except Exception as e:
     log_msg("WARN", f"Gemini fallback error: {type(e).__name__}: {e}")
-    return None, None
-
+    return None, None, None
 
 def fetch_url_text(url, referer=None, timeout=9, retries=2, retry_delay=0.5):
   headers = {
@@ -1513,17 +1573,32 @@ def fetch_tg_source_worker(src, tag, now_dt):
                   e_no_out[q] = max(e_no_out[q], 2)
                 if target_day == "today" and e_text:
                   text_snippets.append(e_text)
-              elif text_is_for_today and not is_backup:
-                # 2) Запасной путь для нетабличных скриншотов текста: Gemini -> Tesseract
-                g_sls, g_no_out = parse_image_with_gemini(img_bytes, post_text=e_text, now_dt=now_dt)
-                if g_sls is not None:
+              else:
+                # 2) Запасной путь для нестандартных графиков/скриншотов: Gemini -> Tesseract
+                post_fresh_enough = True
+                if e_dt is not None:
+                  age_h_img = (now_dt - e_dt).total_seconds() / 3600.0
+                  post_fresh_enough = (-2.0 <= age_h_img <= 20.0)
+                g_sls, g_no_out, g_day = (None, None, None)
+                if post_fresh_enough:
+                  g_sls, g_no_out, g_day = parse_image_with_gemini(
+                      img_bytes, post_text=e_text, now_dt=now_dt, post_dt=e_dt
+                  )
+                if g_day == "ignore":
+                  target_day = "ignore"
+                  continue
+                if g_sls is not None and (g_sls or g_no_out):
+                  chosen_day = g_day or resolve_image_schedule_day(e_text, e_dt, now_dt)
+                  if chosen_day == "ignore":
+                    target_day = "ignore"
+                    continue
                   parsed_from_image = True
-                  target_day = "today"
+                  target_day = chosen_day
                   for q, sls in g_sls.items():
                     e_slots[q].update(sls)
                   for q, w in (g_no_out or {}).items():
                     e_no_out[q] += w
-                else:
+                elif text_is_for_today and not is_backup:
                   ocr_txt = run_tesseract(img_bytes)
                   if ocr_txt:
                     text_snippets.append(ocr_txt)
@@ -2035,36 +2110,16 @@ def send_fcm_push_notifications(
       if not isinstance(sub, dict) or not sub.get("enabled", True):
         continue
       token = str(sub.get("token") or "").strip()
-      if not token:
+      q = str(sub.get("queue") or "").strip()
+      if not token or q not in ALL_QUEUES:
         continue
-
-      raw_queues = sub.get("queues")
-      target_queues = []
-      if isinstance(raw_queues, list):
-        for item in raw_queues:
-          q_item = str(item or "").strip()
-          if q_item in ALL_QUEUES and q_item not in target_queues:
-            target_queues.append(q_item)
-      elif isinstance(raw_queues, str):
-        for part in raw_queues.split(","):
-          q_item = part.strip()
-          if q_item in ALL_QUEUES and q_item not in target_queues:
-            target_queues.append(q_item)
-
-      primary_q = str(sub.get("queue") or "").strip()
-      if primary_q in ALL_QUEUES and primary_q not in target_queues:
-        target_queues.insert(0, primary_q)
-
-      if not target_queues:
-        continue
-
       try:
         rem_mins = int(sub.get("remMinutes", 15))
       except Exception:
         rem_mins = 15
       rem_mins = max(5, min(60, rem_mins))
 
-      # 1. Emergency outage started (once per subscriber)
+      # 1. Emergency outage started
       if cur_em_active and not prev_em_active:
         em_key = f"em_{sub_id}_{em_time.replace(':', '')}"
         if not day_state.get(em_key):
@@ -2073,80 +2128,76 @@ def send_fcm_push_notifications(
             day_state[em_key] = True
             state_dirty = True
 
+      # 2. Today's schedule changed for this queue (compare only current & future slots)
       prev_same_day = bool(isinstance(existing_data, dict) and str(existing_data.get("updated_at", "")).startswith(today_prefix))
+      prev_future_q = [s for s in (prev_today_norm.get(q) or []) if s >= cur_slot]
+      new_future_q = [s for s in (confirmed_slots.get(q) or []) if s >= cur_slot]
+      if prev_changed_at and prev_same_day and prev_future_q != new_future_q:
+        chg_sig = _slots_hash(new_future_q)
+        chg_key = f"chg_{sub_id}_{q.replace('.', '_')}_{chg_sig}"
+        if not day_state.get(chg_key):
+          summary = slots_to_summary_str(confirmed_slots.get(q))
+          if _dispatch(
+              sub_id,
+              token,
+              f"⚡ Графік змінився • Черга {q}",
+              f"Сьогодні без світла: {summary}",
+              f"dtek-chg-{q}",
+          ):
+            day_state[chg_key] = True
+            state_dirty = True
 
-      for q in target_queues:
-        q_slug = q.replace(".", "_")
+      # 3. Tomorrow's schedule published or changed for this queue
+      new_tom_q = tomorrow_slots.get(q) if isinstance(tomorrow_slots, dict) else None
+      prev_tom_q = prev_tom_norm.get(q) if isinstance(prev_tom_norm, dict) else None
+      if new_tom_q and new_tom_q != prev_tom_q:
+        tom_sig = _slots_hash(new_tom_q)
+        tom_key = f"tom_{sub_id}_{q.replace('.', '_')}_{tom_sig}"
+        if not day_state.get(tom_key):
+          tom_summary = slots_to_summary_str(new_tom_q)
+          if _dispatch(
+              sub_id,
+              token,
+              f"📅 Графік на завтра • Черга {q}",
+              f"Завтра без світла: {tom_summary}",
+              f"dtek-tom-{q}",
+          ):
+            day_state[tom_key] = True
+            state_dirty = True
 
-        # 2. Today's schedule changed for this queue (compare only current & future slots)
-        prev_future_q = [s for s in (prev_today_norm.get(q) or []) if s >= cur_slot]
-        new_future_q = [s for s in (confirmed_slots.get(q) or []) if s >= cur_slot]
-        if prev_changed_at and prev_same_day and prev_future_q != new_future_q:
-          chg_sig = _slots_hash(new_future_q)
-          chg_key = f"chg_{sub_id}_{q_slug}_{chg_sig}"
-          if not day_state.get(chg_key):
-            summary = slots_to_summary_str(confirmed_slots.get(q))
+      # 4. Upcoming outage / power restore reminder
+      q_states = [0] * 48
+      for s in confirmed_slots.get(q, []):
+        if isinstance(s, int) and 0 <= s < 48:
+          q_states[s] = 1
+      cur_st = q_states[cur_slot]
+      next_slot = None
+      next_st = cur_st
+      for s in range(cur_slot + 1, 48):
+        if q_states[s] != cur_st:
+          next_slot = s
+          next_st = q_states[s]
+          break
+
+      if next_slot is not None:
+        mins_left = next_slot * 30 - now_total_min
+        if 0 < mins_left <= rem_mins + 3:
+          rem_key = f"rem_{sub_id}_{q.replace('.', '_')}_{next_slot}_{next_st}"
+          if not day_state.get(rem_key):
+            target_hm = slot_to_hm(next_slot)
+            if next_st == 1:
+              body_txt = f"Через ~{mins_left} хв планове відключення світла (о {target_hm})."
+            else:
+              body_txt = f"Через ~{mins_left} хв (о {target_hm}) за графіком мають дати світло."
             if _dispatch(
                 sub_id,
                 token,
-                f"⚡ Графік змінився • Черга {q}",
-                f"Сьогодні без світла: {summary}",
-                f"dtek-chg-{q}",
+                f"⚡ ДТЕК Одеса • Черга {q}",
+                body_txt,
+                f"dtek-rem-{q}-{next_slot}",
             ):
-              day_state[chg_key] = True
+              day_state[rem_key] = True
               state_dirty = True
-
-        # 3. Tomorrow's schedule published or changed for this queue
-        new_tom_q = tomorrow_slots.get(q) if isinstance(tomorrow_slots, dict) else None
-        prev_tom_q = prev_tom_norm.get(q) if isinstance(prev_tom_norm, dict) else None
-        if new_tom_q and new_tom_q != prev_tom_q:
-          tom_sig = _slots_hash(new_tom_q)
-          tom_key = f"tom_{sub_id}_{q_slug}_{tom_sig}"
-          if not day_state.get(tom_key):
-            tom_summary = slots_to_summary_str(new_tom_q)
-            if _dispatch(
-                sub_id,
-                token,
-                f"📅 Графік на завтра • Черга {q}",
-                f"Завтра без світла: {tom_summary}",
-                f"dtek-tom-{q}",
-            ):
-              day_state[tom_key] = True
-              state_dirty = True
-
-        # 4. Upcoming outage / power restore reminder
-        q_states = [0] * 48
-        for s in confirmed_slots.get(q, []):
-          if isinstance(s, int) and 0 <= s < 48:
-            q_states[s] = 1
-        cur_st = q_states[cur_slot]
-        next_slot = None
-        next_st = cur_st
-        for s in range(cur_slot + 1, 48):
-          if q_states[s] != cur_st:
-            next_slot = s
-            next_st = q_states[s]
-            break
-
-        if next_slot is not None:
-          mins_left = next_slot * 30 - now_total_min
-          if 0 < mins_left <= rem_mins + 3:
-            rem_key = f"rem_{sub_id}_{q_slug}_{next_slot}_{next_st}"
-            if not day_state.get(rem_key):
-              target_hm = slot_to_hm(next_slot)
-              if next_st == 1:
-                body_txt = f"Через ~{mins_left} хв планове відключення світла (о {target_hm})."
-              else:
-                body_txt = f"Через ~{mins_left} хв (о {target_hm}) за графіком мають дати світло."
-              if _dispatch(
-                  sub_id,
-                  token,
-                  f"⚡ ДТЕК Одеса • Черга {q}",
-                  body_txt,
-                  f"dtek-rem-{q}-{next_slot}",
-              ):
-                day_state[rem_key] = True
-                state_dirty = True
 
     if state_dirty:
       state_all[today_prefix] = day_state
@@ -2159,6 +2210,7 @@ def send_fcm_push_notifications(
 
 def run_consensus_parser():
   t0 = time.monotonic()
+  reset_gemini_run_budget(max_calls=6)
   now_dt = get_kyiv_now()
   now_str = now_dt.isoformat(timespec="seconds")
   today_prefix = now_dt.strftime("%Y-%m-%d")
