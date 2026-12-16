@@ -1,205 +1,3 @@
-<!DOCTYPE html>
-<html lang="uk">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#090d16" />
-  <link rel="manifest" href="./manifest.json" />
-  <title>Світло Одеса — Графік відключень</title>
-  <style>
-    :root {
-      --bg: #090d16;
-      --panel: #111827;
-      --panel-2: #161f33;
-      --border: rgba(148, 163, 184, 0.14);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --green: #10b981;
-      --red: #ef4444;
-      --amber: #f59e0b;
-      --blue: #38bdf8;
-      --nodata: rgba(148, 163, 184, 0.25);
-    }
-    body.light {
-      --bg: #f1f5f9;
-      --panel: #ffffff;
-      --panel-2: #f8fafc;
-      --border: rgba(15, 23, 42, 0.12);
-      --text: #0f172a;
-      --muted: #475569;
-      --nodata: rgba(100, 116, 139, 0.24);
-    }
-    * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    body {
-      margin: 0; padding: 14px 12px 36px; background: var(--bg); color: var(--text);
-      display: flex; justify-content: center; min-height: 100vh;
-    }
-    [hidden] { display: none !important; }
-    .app {
-      width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 14px;
-      transition: max-width 0.2s ease;
-    }
-
-    @media (min-width: 780px) {
-      body { padding: 20px 18px 44px; }
-      .app { max-width: 900px; }
-      .grid-wide {
-        display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; align-items: start;
-      }
-      .col-stack { display: flex; flex-direction: column; gap: 14px; }
-    }
-
-    body.compact .app { max-width: 400px; gap: 10px; }
-    body.compact .card { padding: 11px 12px; border-radius: 16px; }
-    body.compact .hero { padding: 13px; border-radius: 18px; }
-    body.compact .hero-title { font-size: 1.25rem; }
-    body.compact .timer-val { font-size: 1.65rem; }
-    body.compact .timer-val.is-text { font-size: 1.05rem; }
-    body.compact .compact-hide { display: none !important; }
-
-    .topbar {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 10px 12px;
-    }
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
-    .brand > div { min-width: 0; }
-    .logo {
-      width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
-      background: radial-gradient(circle at 30% 30%, #334155, #0f172a);
-      border: 1px solid rgba(245, 158, 11, 0.45);
-      display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fbbf24;
-    }
-    .brand-name { font-size: 1rem; font-weight: 800; line-height: 1.15; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .brand-date { font-size: 0.72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .offline-pill {
-      font-size: 0.65rem; font-weight: 800; padding: 2px 7px; border-radius: 999px;
-      background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45);
-    }
-    body.light .offline-pill { color: #b45309; }
-
-    .top-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-    .icon-btn {
-      width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.92rem;
-      display: flex; align-items: center; justify-content: center;
-      transition: transform 0.25s ease;
-    }
-    .icon-btn.spinning {
-      animation: spin360 0.6s linear infinite;
-    }
-    @keyframes spin360 {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-    .queue-pill {
-      background: #f59e0b; color: #111827; border: none; border-radius: 11px;
-      padding: 8px 10px; font-weight: 800; font-size: 0.85rem; cursor: pointer;
-    }
-
-    .app-promo-banner {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.11), var(--panel) 62%);
-      border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 16px; padding: 10px 12px;
-    }
-    body.light .app-promo-banner {
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), var(--panel) 65%);
-      border-color: rgba(217, 119, 6, 0.38);
-    }
-    .app-promo-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
-    .app-promo-icon {
-      width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
-      background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.35);
-      display: flex; align-items: center; justify-content: center; font-size: 1.15rem;
-    }
-    .app-promo-info { min-width: 0; flex: 1; }
-    .app-promo-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
-    .app-promo-tag {
-      font-size: 0.62rem; font-weight: 800; letter-spacing: 0.03em; padding: 2px 6px; border-radius: 999px;
-      background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.42);
-    }
-    body.light .app-promo-tag { color: #b45309; }
-    .app-promo-ver { font-size: 0.68rem; font-weight: 700; color: var(--muted); }
-    .app-promo-title { font-size: 0.86rem; font-weight: 800; line-height: 1.2; color: var(--text); }
-    .app-promo-desc { font-size: 0.72rem; color: var(--muted); line-height: 1.3; margin-top: 2px; }
-    .app-promo-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-    .app-promo-btn {
-      background: #f59e0b; color: #111827; text-decoration: none; border-radius: 10px;
-      padding: 8px 11px; font-size: 0.78rem; font-weight: 800; white-space: nowrap;
-      display: inline-flex; align-items: center; justify-content: center;
-    }
-    .app-promo-btn:active { transform: scale(0.98); }
-    .app-promo-close {
-      background: transparent; border: none; color: var(--muted); cursor: pointer;
-      width: 28px; height: 28px; border-radius: 8px; font-size: 0.85rem;
-      display: flex; align-items: center; justify-content: center;
-    }
-    @media (max-width: 420px) {
-      .app-promo-banner { padding: 9px 10px; gap: 8px; }
-      .app-promo-icon { width: 34px; height: 34px; font-size: 1.05rem; }
-      .app-promo-title { font-size: 0.82rem; }
-      .app-promo-desc { font-size: 0.69rem; }
-      .app-promo-btn { padding: 7px 9px; font-size: 0.74rem; }
-      .app-promo-close { width: 24px; height: 24px; }
-    }
-
-    @media (max-width: 420px) {
-      .topbar { padding: 8px 10px; gap: 6px; }
-      .brand { gap: 8px; }
-      .logo { width: 32px; height: 32px; font-size: 0.9rem; }
-      .brand-name { font-size: 0.92rem; }
-      .brand-date { font-size: 0.68rem; }
-      .top-right { gap: 4px; }
-      .icon-btn { width: 30px; height: 30px; font-size: 0.85rem; }
-      .queue-pill { padding: 6px 8px; font-size: 0.8rem; }
-    }
-
-
-    .fav-chip {
-      display: inline-flex; align-items: center; gap: 5px;
-    }
-    .fav-dot {
-      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
-      background: var(--muted);
-    }
-    .fav-dot.on { background: var(--green); }
-    .fav-dot.off { background: var(--red); }
-    .fav-dot.maybe { background: var(--amber); }
-
-    .hero-carousel {
-      display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
-      scroll-behavior: smooth; scrollbar-width: none; -ms-overflow-style: none;
-      border-radius: 22px;
-    }
-    .hero-carousel::-webkit-scrollbar { display: none; }
-    .hero-slide {
-      flex: 0 0 100%; width: 100%; min-width: 100%;
-      scroll-snap-align: start; scroll-snap-stop: always;
-    }
-    .carousel-dots {
-      display: flex; justify-content: center; align-items: center; gap: 6px;
-      margin-top: 8px;
-    }
-    .carousel-dot {
-      width: 7px; height: 7px; border-radius: 999px; border: none; padding: 0;
-      background: var(--nodata); cursor: pointer; transition: width 0.2s ease, background 0.2s ease;
-    }
-    .carousel-dot.active {
-      width: 20px; background: #f59e0b;
-    }
-
-    .mq-panel {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
-      padding: 12px; display: flex; flex-direction: column; gap: 10px;
-    }
-    .mq-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-    }
-    .mq-title { font-size: 0.86rem; font-weight: 800; }
-    .mq-sub { font-size: 0.72rem; color: var(--muted); }
-    .mq-bulk-btns { display: flex; gap: 6px; }
-    .mq-grid {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-    }
     .mq-cell {
       border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
       border-radius: 11px; padding: 7px 6px; font-size: 0.78rem; font-weight: 800;
@@ -218,8 +16,15 @@
     }
 
     .fav-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      display: flex; flex-direction: column; gap: 0;
       background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 8px 11px;
+    }
+    .fav-bar-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; width: 100%;
+    }
+    .mq-drawer {
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 10px;
     }
     .fav-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .fav-empty { font-size: 0.74rem; color: var(--muted); }
@@ -851,10 +656,26 @@
     </div>
 
     <div class="fav-bar compact-hide" id="favBar">
-      <div class="fav-chips" id="favChips"></div>
-      <div class="fav-actions">
-        <button type="button" class="fav-star-btn" id="toggleCompareBtn" title="Порівняти з іншою чергою">⇄ Порівняти</button>
-        <button type="button" class="fav-star-btn" id="toggleFavBtn" title="Закріпити чергу">☆ В обране</button>
+      <div class="fav-bar-row">
+        <div class="fav-chips" id="favChips"></div>
+        <div class="fav-actions">
+          <button type="button" class="fav-star-btn" id="toggleCompareBtn" title="Порівняти з іншою чергою">⇄ Порівняти</button>
+          <button type="button" class="fav-star-btn" id="toggleMqDrawerBtn" aria-expanded="false" title="Вибрати черги для свайпу та сповіщень">✓ Обрані (1) ▾</button>
+        </div>
+      </div>
+      <div class="mq-drawer" id="mqDrawer" hidden>
+        <div class="mq-head">
+          <div>
+            <div class="mq-title">Обрані черги для свайпу та сповіщень</div>
+            <div class="mq-sub" id="mqSummaryLabel">Обрано: 1 з 12 • свайпайте картку нижче</div>
+          </div>
+          <div class="mq-bulk-btns">
+            <button type="button" class="mini-action-btn" id="mqSelectAllBtn">Усі 12</button>
+            <button type="button" class="mini-action-btn" id="mqOnlyHomeBtn">Тільки одна</button>
+            <button type="button" class="mini-action-btn" id="mqDoneBtn">Готово</button>
+          </div>
+        </div>
+        <div class="mq-grid" id="mqGrid"></div>
       </div>
     </div>
 
@@ -882,19 +703,7 @@
           <div id="carouselDots" class="carousel-dots" hidden></div>
         </div>
 
-        <div class="mq-panel compact-hide" id="multiQueuePanel">
-          <div class="mq-head">
-            <div>
-              <div class="mq-title">Обрані черги для свайпу та сповіщень</div>
-              <div class="mq-sub" id="mqSummaryLabel">🏠 — основна • можна обрати будь-які групи</div>
-            </div>
-            <div class="mq-bulk-btns">
-              <button type="button" class="mini-action-btn" id="mqSelectAllBtn">Усі 12</button>
-              <button type="button" class="mini-action-btn" id="mqOnlyHomeBtn">Тільки домашня</button>
-            </div>
-          </div>
-          <div class="mq-grid" id="mqGrid"></div>
-        </div>
+
 
         <div class="card compact-hide">
           <button type="button" class="live-spoiler-btn" id="liveSpoilerBtn" aria-expanded="false">
@@ -1574,9 +1383,19 @@
       if (remEnabled) syncPushSubscription(false);
     };
 
+    function setMqDrawerOpen(open) {
+      const drawer = document.getElementById("mqDrawer");
+      const toggleBtn = document.getElementById("toggleMqDrawerBtn");
+      if (!drawer || !toggleBtn) return;
+      drawer.hidden = !open;
+      toggleBtn.setAttribute("aria-expanded", String(open));
+      renderFavoritesBar();
+    }
+
     function renderFavoritesBar() {
       const chipsEl = document.getElementById("favChips");
-      const starBtn = document.getElementById("toggleFavBtn");
+      const drawerBtn = document.getElementById("toggleMqDrawerBtn");
+      const drawerEl = document.getElementById("mqDrawer");
       chipsEl.innerHTML = "";
 
       watchedQueues.forEach(q => {
@@ -1589,17 +1408,20 @@
         chipsEl.appendChild(btn);
       });
 
-      const isWatched = watchedQueues.includes(currentQueue);
-      starBtn.classList.toggle("starred", isWatched);
-      starBtn.textContent = isWatched ? `✓ В обраних (${watchedQueues.length})` : "+ Додати чергу";
+      if (drawerBtn) {
+        const isOpen = drawerEl && !drawerEl.hidden;
+        drawerBtn.classList.toggle("starred", true);
+        drawerBtn.textContent = `✓ Обрані (${watchedQueues.length}) ${isOpen ? "▴" : "▾"}`;
+      }
     }
 
-    document.getElementById("toggleFavBtn").onclick = () => {
-      if (!watchedQueues.includes(currentQueue)) {
-        toggleWatchedQueue(currentQueue);
-      } else if (watchedQueues.length > 1) {
-        toggleWatchedQueue(currentQueue);
-      }
+    document.getElementById("toggleMqDrawerBtn").onclick = () => {
+      const drawerEl = document.getElementById("mqDrawer");
+      setMqDrawerOpen(drawerEl ? drawerEl.hidden : true);
+    };
+
+    document.getElementById("mqDoneBtn").onclick = () => {
+      setMqDrawerOpen(false);
     };
 
     liveSpoilerBtn.onclick = () => {
