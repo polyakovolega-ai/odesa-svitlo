@@ -1420,31 +1420,36 @@ def fetch_tg_source_worker(src, tag, now_dt):
     tomorrow_obs = extract_tomorrow_obs_from_entries(entries, now_dt, source_name=name, is_secondary=is_backup)
 
     recent_candidates = []
-    for e in entries[-35:]:
+    img_photo_candidates = []
+    for e in entries[-40:]:
       e_dt = e.get("dt")
       if e_dt is not None:
         age_h = (now_dt - e_dt).total_seconds() / 3600.0
-        if age_h > 20 or age_h < -2:
+        if age_h > 24 or age_h < -2:
           continue
       e_txt = e.get("text") or ""
       norm_t = normalize_hashtags_for_matching(e_txt)
+      has_imgs = bool(e.get("images"))
       is_light_or_img = (
           bool(LIGHT_RE.search(norm_t))
           or bool(TOMORROW_HEADER_RE.search(norm_t))
-          or (bool(e.get("images")) and len(e_txt.strip()) <= 280)
+          or has_imgs
       )
       if is_light_or_img:
         recent_candidates.append(e)
+      # Посты с фото берутся независимо от длины подписи (кроме явного бытового/оффтоп мусора),
+      # а целевой день ('today' / 'tomorrow' / 'ignore') определится по тексту или шапке таблицы
+      if has_imgs and not OFFTOPIC_NOTICE_RE.search(norm_t):
+        img_photo_candidates.append(e)
 
-    # Ограничиваем число постов с картинками, чтобы парсер оставался быстрым
     today_text_entries = [
         e for e in recent_candidates
         if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))
     ][-6:]
     img_only_candidates = [
-        e for e in recent_candidates
-        if e.get("images") and e not in today_text_entries
-    ][-5:]
+        e for e in img_photo_candidates
+        if e not in today_text_entries
+    ][-6:]
     work_entries = []
     seen_entry_ids = set()
     for e in entries:
