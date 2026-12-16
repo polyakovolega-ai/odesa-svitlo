@@ -19,13 +19,15 @@ ALERTS_BASE = "https://alerts.energy/odeska-oblast/dtek-oblenergo"
 
 TG_SOURCES = [
     {"name": "tg_Sila_GO", "url": "https://t.me/s/Sila_GO"},
+    {"name": "tg_svet_odessaa", "url": "https://t.me/s/svet_odessaa"},
+    {"name": "tg_odesa_svitlo_svet1", "url": "https://t.me/s/odesa_svitlo_svet1"},
     {"name": "tg_xydessa", "url": "https://t.me/s/xydessa"},
-    {"name": "tg_svet_odesaa", "url": "https://t.me/s/svet_odesaa"},
+    {"name": "tg_xydessa_live", "url": "https://t.me/s/xydessa_live"},
 ]
 
 BACKUP_TG_SOURCES = [
-    {"name": "backup_tg_svet_odessaa", "url": "https://t.me/s/svet_odessaa"},
-    {"name": "backup_tg_odesa_svitlo_svet1", "url": "https://t.me/s/odesa_svitlo_svet1"},
+    {"name": "backup_tg_svet_odessa", "url": "https://t.me/s/svet_odessa"},
+    {"name": "backup_tg_odesa_svitlo", "url": "https://t.me/s/odesa_svitlo"},
     {"name": "backup_tg_dtek_odessa_info", "url": "https://t.me/s/dtek_odesa_info"},
     {"name": "backup_tg_odessa_svitlo", "url": "https://t.me/s/odessa_svitlo"},
 ]
@@ -1225,7 +1227,7 @@ def extract_tg_entries(raw_html):
       flags=re.S | re.I,
   )
   entries = []
-  for block in msg_blocks[-45:]:
+  for block in msg_blocks[-60:]:
     post_dt = parse_tg_datetime(block)
     raw_msg_html = extract_tg_message_text_html(block)
     txt = ""
@@ -1421,7 +1423,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
 
     recent_candidates = []
     img_photo_candidates = []
-    for e in entries[-40:]:
+    for e in entries[-55:]:
       e_dt = e.get("dt")
       if e_dt is not None:
         age_h = (now_dt - e_dt).total_seconds() / 3600.0
@@ -1437,11 +1439,10 @@ def fetch_tg_source_worker(src, tag, now_dt):
       )
       if is_light_or_img:
         recent_candidates.append(e)
-      # Посты с фото берутся независимо от длины подписи (кроме явного бытового/оффтоп мусора),
-      # а целевой день ('today' / 'tomorrow' / 'ignore') определится по тексту или шапке таблицы
       if has_imgs and not OFFTOPIC_NOTICE_RE.search(norm_t):
         img_photo_candidates.append(e)
 
+    # Ограничиваем число постов с картинками, чтобы парсер оставался быстрым
     today_text_entries = [
         e for e in recent_candidates
         if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))
@@ -1449,7 +1450,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
     img_only_candidates = [
         e for e in img_photo_candidates
         if e not in today_text_entries
-    ][-6:]
+    ][-8:]
     work_entries = []
     seen_entry_ids = set()
     for e in entries:
@@ -1484,7 +1485,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
           continue
       elif e.get("images"):
         img_urls_seen += len(e["images"])
-        if img_downloads < 6:
+        if img_downloads < 8:
           for img_url in e["images"][:1]:
             try:
               img_downloads += 1
