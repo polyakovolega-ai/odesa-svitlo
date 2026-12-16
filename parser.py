@@ -1456,6 +1456,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
     text_snippets = []
     img_downloads = 0
     img_tables_parsed = 0
+    img_urls_seen = 0
     img_issues = []
 
     for e in work_entries:
@@ -1476,55 +1477,57 @@ def fetch_tg_source_worker(src, tag, now_dt):
         if not text_is_for_today:
           # Текстовые прогнозы на завтра уже разобраны в extract_tomorrow_obs_from_entries
           continue
-      elif e.get("images") and img_downloads < 6:
-        for img_url in e["images"][:1]:
-          try:
-            img_downloads += 1
-            img_bytes = fetch_image_bytes(img_url)
-            # 1) Быстрый и точный пиксельный парсер таблиц 12x24 (Pillow)
-            table_res = parse_schedule_table_image(img_bytes)
-            if table_res is not None:
-              target_day = resolve_image_schedule_day(
-                  e_text, e_dt, now_dt, header_bytes=table_res.get("header_bytes", b"")
-              )
-              if target_day == "ignore":
-                continue
-              parsed_from_image = True
-              is_full_table_image = True
-              img_tables_parsed += 1
-              for q, sls in (table_res.get("slots") or {}).items():
-                if sls:
-                  e_slots[q].update(sls)
-              for q in (table_res.get("no_outage") or []):
-                e_no_out[q] = max(e_no_out[q], 2)
-              if target_day == "today" and e_text:
-                text_snippets.append(e_text)
-            elif text_is_for_today and not is_backup:
-              # 2) Запасной путь для нетабличных скриншотов текста: Gemini -> Tesseract
-              g_sls, g_no_out = parse_image_with_gemini(img_bytes, post_text=e_text, now_dt=now_dt)
-              if g_sls is not None:
+      elif e.get("images"):
+        img_urls_seen += len(e["images"])
+        if img_downloads < 6:
+          for img_url in e["images"][:1]:
+            try:
+              img_downloads += 1
+              img_bytes = fetch_image_bytes(img_url)
+              # 1) Быстрый и точный пиксельный парсер таблиц 12x24 (Pillow)
+              table_res = parse_schedule_table_image(img_bytes)
+              if table_res is not None:
+                target_day = resolve_image_schedule_day(
+                    e_text, e_dt, now_dt, header_bytes=table_res.get("header_bytes", b"")
+                )
+                if target_day == "ignore":
+                  continue
                 parsed_from_image = True
-                target_day = "today"
-                for q, sls in g_sls.items():
-                  e_slots[q].update(sls)
-                for q, w in (g_no_out or {}).items():
-                  e_no_out[q] += w
-              else:
-                ocr_txt = run_tesseract(img_bytes)
-                if ocr_txt:
-                  text_snippets.append(ocr_txt)
-                  ocr_s, ocr_no = extract_intervals_and_no_outage(ocr_txt)
-                  if ocr_s or ocr_no:
-                    parsed_from_image = True
-                    target_day = "today"
-                  for q, sls in ocr_s.items():
+                is_full_table_image = True
+                img_tables_parsed += 1
+                for q, sls in (table_res.get("slots") or {}).items():
+                  if sls:
                     e_slots[q].update(sls)
-                  for q, w in ocr_no.items():
+                for q in (table_res.get("no_outage") or []):
+                  e_no_out[q] = max(e_no_out[q], 2)
+                if target_day == "today" and e_text:
+                  text_snippets.append(e_text)
+              elif text_is_for_today and not is_backup:
+                # 2) Запасной путь для нетабличных скриншотов текста: Gemini -> Tesseract
+                g_sls, g_no_out = parse_image_with_gemini(img_bytes, post_text=e_text, now_dt=now_dt)
+                if g_sls is not None:
+                  parsed_from_image = True
+                  target_day = "today"
+                  for q, sls in g_sls.items():
+                    e_slots[q].update(sls)
+                  for q, w in (g_no_out or {}).items():
                     e_no_out[q] += w
-          except Exception as img_err:
-            if len(img_issues) < 3:
-              img_issues.append(f"img_err: {type(img_err).__name__}")
-            continue
+                else:
+                  ocr_txt = run_tesseract(img_bytes)
+                  if ocr_txt:
+                    text_snippets.append(ocr_txt)
+                    ocr_s, ocr_no = extract_intervals_and_no_outage(ocr_txt)
+                    if ocr_s or ocr_no:
+                      parsed_from_image = True
+                      target_day = "today"
+                    for q, sls in ocr_s.items():
+                      e_slots[q].update(sls)
+                    for q, w in ocr_no.items():
+                      e_no_out[q] += w
+            except Exception as img_err:
+              if len(img_issues) < 3:
+                img_issues.append(f"img_err: {type(img_err).__name__}")
+              continue
 
       origin = "image" if parsed_from_image else "text"
 
@@ -1590,6 +1593,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
         "today_obs": today_obs,
         "tomorrow_obs": tomorrow_obs,
         "img_tables_parsed": img_tables_parsed,
+        "img_urls_seen": img_urls_seen,
         "img_issues": img_issues,
         "matched_q_count": matched_q_count,
         "tomorrow_q_count": tomorrow_q_count,
@@ -1605,6 +1609,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
         "today_obs": {},
         "tomorrow_obs": {},
         "img_tables_parsed": 0,
+        "img_urls_seen": 0,
         "img_issues": [],
         "matched_q_count": 0,
         "tomorrow_q_count": 0,
@@ -1863,9 +1868,16 @@ def apply_tg_worker_result(
   if res.get("sample"):
     samples[name] = res["sample"]
 
-  source_reports[name] = f"ok (today_q: {matched_q_count}, tom_q: {tom_q_count}, img_tables: {img_cnt})"
+  imgs_seen = int(res.get("img_urls_seen") or 0)
+  source_reports[name] = f"ok (today_q: {matched_q_count}, tom_q: {tom_q_count}, img_tables: {img_cnt}/{imgs_seen})"
   if matched_q_count == 0 and tom_q_count == 0:
-    extra_note = f" ({', '.join(res.get('img_issues')[:2])})" if res.get("img_issues") else ""
+    notes_diag = []
+    if imgs_seen > 0 and img_cnt == 0:
+      notes_diag.append(f"imgs={imgs_seen}, tables=0")
+    elif imgs_seen == 0:
+      notes_diag.append("imgs=0")
+    notes_diag.extend((res.get("img_issues") or [])[:2])
+    extra_note = f" ({', '.join(notes_diag)})" if notes_diag else ""
     warnings.append(f"{name}: источник ответил, но очереди/интервалы не распознаны{extra_note}")
 
   for q, obs in today_obs.items():
