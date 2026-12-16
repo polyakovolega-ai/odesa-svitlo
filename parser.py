@@ -1240,12 +1240,17 @@ def extract_tg_entries(raw_html):
       txt = re.sub(r"\n\s*\n+", "\n", txt).strip()
 
     img_urls = []
-    for style_m in re.finditer(
-        r'class="tgme_widget_message_photo_wrap"[^>]*style="[^"]*background-image:\s*url\([\'\"]([^\'\"]+)[\'\"]\)',
+    for tag_m in re.finditer(
+        r'<a\b[^>]*class="[^"]*tgme_widget_message_(?:photo_wrap|grouped_layer)[^"]*"[^>]*>',
         block,
         flags=re.I,
     ):
-      img_urls.append(html_lib.unescape(style_m.group(1)))
+      tag_str = tag_m.group(0)
+      url_m = re.search(r"background-image:\s*url\([\x27\x22]?([^\x27\x22\)]+)[\x27\x22\)]?", tag_str, flags=re.I)
+      if url_m:
+        u = html_lib.unescape(url_m.group(1)).strip().strip("\x27\x22").strip()
+        if u and u not in img_urls:
+          img_urls.append(u)
 
     if txt or img_urls:
       entries.append({"text": txt, "images": img_urls, "dt": post_dt})
