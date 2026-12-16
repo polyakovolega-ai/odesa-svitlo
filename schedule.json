@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-17T01:31:16+02:00",
+  "updated_at": "2026-12-17T01:41:03+02:00",
   "schedule_changed_at": "2026-12-17T00:00:12+02:00",
   "updated_hour": 1,
   "slot_minutes": 30,
@@ -21,10 +21,10 @@
   ],
   "sources": {
     "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/1)",
-    "tg_xydessa_live": "ok (notices: 2)",
+    "tg_xydessa_live": "ok (notices: 1)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/8)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/9)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/8)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
@@ -521,14 +521,6 @@
       "text": "Отключения воды:\nЛЮСТДОРФСЬКА ДОРОГА ВУЛ., С.Шелухіна,Наукова,частково\nОТКЛЮЧЕНИЕ: 16.12.2026  10:50\nВКЛЮЧЕНИЕ: 16.12.2026  23:55\nБІЛЬШОВИК Ж/М,\nОТКЛЮЧЕНИЕ: 16.12.2026  23:00\nВКЛЮЧЕНИЕ: 17.12.2026  05:00",
       "date": "16.12",
       "time": "23:18",
-      "source": "xydessa_live"
-    },
-    {
-      "category": "power",
-      "title": "17 декабря с 08:00 до 17:00 для проведения плановых ремонтов в части Приморского района Одессы будет отсутствовать...",
-      "text": "17 декабря с 08:00 до 17:00 для проведения плановых ремонтов в части Приморского района Одессы будет отсутствовать свет. Сроки могут быть удлинены из-за тревоги.",
-      "date": "16.12",
-      "time": "18:45",
       "source": "xydessa_live"
     },
     {
