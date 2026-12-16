@@ -2035,16 +2035,36 @@ def send_fcm_push_notifications(
       if not isinstance(sub, dict) or not sub.get("enabled", True):
         continue
       token = str(sub.get("token") or "").strip()
-      q = str(sub.get("queue") or "").strip()
-      if not token or q not in ALL_QUEUES:
+      if not token:
         continue
+
+      raw_queues = sub.get("queues")
+      target_queues = []
+      if isinstance(raw_queues, list):
+        for item in raw_queues:
+          q_item = str(item or "").strip()
+          if q_item in ALL_QUEUES and q_item not in target_queues:
+            target_queues.append(q_item)
+      elif isinstance(raw_queues, str):
+        for part in raw_queues.split(","):
+          q_item = part.strip()
+          if q_item in ALL_QUEUES and q_item not in target_queues:
+            target_queues.append(q_item)
+
+      primary_q = str(sub.get("queue") or "").strip()
+      if primary_q in ALL_QUEUES and primary_q not in target_queues:
+        target_queues.insert(0, primary_q)
+
+      if not target_queues:
+        continue
+
       try:
         rem_mins = int(sub.get("remMinutes", 15))
       except Exception:
         rem_mins = 15
       rem_mins = max(5, min(60, rem_mins))
 
-      # 1. Emergency outage started
+      # 1. Emergency outage started (once per subscriber)
       if cur_em_active and not prev_em_active:
         em_key = f"em_{sub_id}_{em_time.replace(':', '')}"
         if not day_state.get(em_key):
@@ -2053,76 +2073,80 @@ def send_fcm_push_notifications(
             day_state[em_key] = True
             state_dirty = True
 
-      # 2. Today's schedule changed for this queue (compare only current & future slots)
       prev_same_day = bool(isinstance(existing_data, dict) and str(existing_data.get("updated_at", "")).startswith(today_prefix))
-      prev_future_q = [s for s in (prev_today_norm.get(q) or []) if s >= cur_slot]
-      new_future_q = [s for s in (confirmed_slots.get(q) or []) if s >= cur_slot]
-      if prev_changed_at and prev_same_day and prev_future_q != new_future_q:
-        chg_sig = _slots_hash(new_future_q)
-        chg_key = f"chg_{sub_id}_{q.replace('.', '_')}_{chg_sig}"
-        if not day_state.get(chg_key):
-          summary = slots_to_summary_str(confirmed_slots.get(q))
-          if _dispatch(
-              sub_id,
-              token,
-              f"⚡ Графік змінився • Черга {q}",
-              f"Сьогодні без світла: {summary}",
-              f"dtek-chg-{q}",
-          ):
-            day_state[chg_key] = True
-            state_dirty = True
 
-      # 3. Tomorrow's schedule published or changed for this queue
-      new_tom_q = tomorrow_slots.get(q) if isinstance(tomorrow_slots, dict) else None
-      prev_tom_q = prev_tom_norm.get(q) if isinstance(prev_tom_norm, dict) else None
-      if new_tom_q and new_tom_q != prev_tom_q:
-        tom_sig = _slots_hash(new_tom_q)
-        tom_key = f"tom_{sub_id}_{q.replace('.', '_')}_{tom_sig}"
-        if not day_state.get(tom_key):
-          tom_summary = slots_to_summary_str(new_tom_q)
-          if _dispatch(
-              sub_id,
-              token,
-              f"📅 Графік на завтра • Черга {q}",
-              f"Завтра без світла: {tom_summary}",
-              f"dtek-tom-{q}",
-          ):
-            day_state[tom_key] = True
-            state_dirty = True
+      for q in target_queues:
+        q_slug = q.replace(".", "_")
 
-      # 4. Upcoming outage / power restore reminder
-      q_states = [0] * 48
-      for s in confirmed_slots.get(q, []):
-        if isinstance(s, int) and 0 <= s < 48:
-          q_states[s] = 1
-      cur_st = q_states[cur_slot]
-      next_slot = None
-      next_st = cur_st
-      for s in range(cur_slot + 1, 48):
-        if q_states[s] != cur_st:
-          next_slot = s
-          next_st = q_states[s]
-          break
-
-      if next_slot is not None:
-        mins_left = next_slot * 30 - now_total_min
-        if 0 < mins_left <= rem_mins + 3:
-          rem_key = f"rem_{sub_id}_{q.replace('.', '_')}_{next_slot}_{next_st}"
-          if not day_state.get(rem_key):
-            target_hm = slot_to_hm(next_slot)
-            if next_st == 1:
-              body_txt = f"Через ~{mins_left} хв планове відключення світла (о {target_hm})."
-            else:
-              body_txt = f"Через ~{mins_left} хв (о {target_hm}) за графіком мають дати світло."
+        # 2. Today's schedule changed for this queue (compare only current & future slots)
+        prev_future_q = [s for s in (prev_today_norm.get(q) or []) if s >= cur_slot]
+        new_future_q = [s for s in (confirmed_slots.get(q) or []) if s >= cur_slot]
+        if prev_changed_at and prev_same_day and prev_future_q != new_future_q:
+          chg_sig = _slots_hash(new_future_q)
+          chg_key = f"chg_{sub_id}_{q_slug}_{chg_sig}"
+          if not day_state.get(chg_key):
+            summary = slots_to_summary_str(confirmed_slots.get(q))
             if _dispatch(
                 sub_id,
                 token,
-                f"⚡ ДТЕК Одеса • Черга {q}",
-                body_txt,
-                f"dtek-rem-{q}-{next_slot}",
+                f"⚡ Графік змінився • Черга {q}",
+                f"Сьогодні без світла: {summary}",
+                f"dtek-chg-{q}",
             ):
-              day_state[rem_key] = True
+              day_state[chg_key] = True
               state_dirty = True
+
+        # 3. Tomorrow's schedule published or changed for this queue
+        new_tom_q = tomorrow_slots.get(q) if isinstance(tomorrow_slots, dict) else None
+        prev_tom_q = prev_tom_norm.get(q) if isinstance(prev_tom_norm, dict) else None
+        if new_tom_q and new_tom_q != prev_tom_q:
+          tom_sig = _slots_hash(new_tom_q)
+          tom_key = f"tom_{sub_id}_{q_slug}_{tom_sig}"
+          if not day_state.get(tom_key):
+            tom_summary = slots_to_summary_str(new_tom_q)
+            if _dispatch(
+                sub_id,
+                token,
+                f"📅 Графік на завтра • Черга {q}",
+                f"Завтра без світла: {tom_summary}",
+                f"dtek-tom-{q}",
+            ):
+              day_state[tom_key] = True
+              state_dirty = True
+
+        # 4. Upcoming outage / power restore reminder
+        q_states = [0] * 48
+        for s in confirmed_slots.get(q, []):
+          if isinstance(s, int) and 0 <= s < 48:
+            q_states[s] = 1
+        cur_st = q_states[cur_slot]
+        next_slot = None
+        next_st = cur_st
+        for s in range(cur_slot + 1, 48):
+          if q_states[s] != cur_st:
+            next_slot = s
+            next_st = q_states[s]
+            break
+
+        if next_slot is not None:
+          mins_left = next_slot * 30 - now_total_min
+          if 0 < mins_left <= rem_mins + 3:
+            rem_key = f"rem_{sub_id}_{q_slug}_{next_slot}_{next_st}"
+            if not day_state.get(rem_key):
+              target_hm = slot_to_hm(next_slot)
+              if next_st == 1:
+                body_txt = f"Через ~{mins_left} хв планове відключення світла (о {target_hm})."
+              else:
+                body_txt = f"Через ~{mins_left} хв (о {target_hm}) за графіком мають дати світло."
+              if _dispatch(
+                  sub_id,
+                  token,
+                  f"⚡ ДТЕК Одеса • Черга {q}",
+                  body_txt,
+                  f"dtek-rem-{q}-{next_slot}",
+              ):
+                day_state[rem_key] = True
+                state_dirty = True
 
     if state_dirty:
       state_all[today_prefix] = day_state
