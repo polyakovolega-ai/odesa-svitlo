@@ -1225,7 +1225,7 @@ def extract_tg_entries(raw_html):
       flags=re.S | re.I,
   )
   entries = []
-  for block in msg_blocks[-25:]:
+  for block in msg_blocks[-45:]:
     post_dt = parse_tg_datetime(block)
     raw_msg_html = extract_tg_message_text_html(block)
     txt = ""
@@ -1420,7 +1420,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
     tomorrow_obs = extract_tomorrow_obs_from_entries(entries, now_dt, source_name=name, is_secondary=is_backup)
 
     recent_candidates = []
-    for e in entries[-18:]:
+    for e in entries[-35:]:
       e_dt = e.get("dt")
       if e_dt is not None:
         age_h = (now_dt - e_dt).total_seconds() / 3600.0
@@ -1440,11 +1440,11 @@ def fetch_tg_source_worker(src, tag, now_dt):
     today_text_entries = [
         e for e in recent_candidates
         if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))
-    ][-4:]
+    ][-6:]
     img_only_candidates = [
         e for e in recent_candidates
         if e.get("images") and e not in today_text_entries
-    ][-3:]
+    ][-5:]
     work_entries = []
     seen_entry_ids = set()
     for e in entries:
@@ -1456,6 +1456,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
     text_snippets = []
     img_downloads = 0
     img_tables_parsed = 0
+    img_issues = []
 
     for e in work_entries:
       e_dt = e.get("dt")
@@ -1475,7 +1476,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
         if not text_is_for_today:
           # Текстовые прогнозы на завтра уже разобраны в extract_tomorrow_obs_from_entries
           continue
-      elif e.get("images") and img_downloads < 4:
+      elif e.get("images") and img_downloads < 6:
         for img_url in e["images"][:1]:
           try:
             img_downloads += 1
@@ -1520,7 +1521,9 @@ def fetch_tg_source_worker(src, tag, now_dt):
                     e_slots[q].update(sls)
                   for q, w in ocr_no.items():
                     e_no_out[q] += w
-          except Exception:
+          except Exception as img_err:
+            if len(img_issues) < 3:
+              img_issues.append(f"img_err: {type(img_err).__name__}")
             continue
 
       origin = "image" if parsed_from_image else "text"
@@ -1587,6 +1590,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
         "today_obs": today_obs,
         "tomorrow_obs": tomorrow_obs,
         "img_tables_parsed": img_tables_parsed,
+        "img_issues": img_issues,
         "matched_q_count": matched_q_count,
         "tomorrow_q_count": tomorrow_q_count,
         "sample": "\n".join(text_snippets)[:500] if name in ("tg_Sila_GO", "tg_xydessa") and text_snippets else "",
@@ -1601,6 +1605,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
         "today_obs": {},
         "tomorrow_obs": {},
         "img_tables_parsed": 0,
+        "img_issues": [],
         "matched_q_count": 0,
         "tomorrow_q_count": 0,
         "err": f"{type(e).__name__}: {e}",
@@ -1619,7 +1624,7 @@ def fetch_notices_only_worker(src, now_dt):
   try:
     raw_html = fetch_url_text(url, referer="https://t.me/", timeout=9, retries=2, retry_delay=0.4)
     entries = extract_tg_entries(raw_html)
-    for e in entries[-20:]:
+    for e in entries[-35:]:
       collect_notice_from_entry(e, label, bucket, now_dt, default_category=default_cat)
     return {"ok": True, "name": name, "notices": bucket}
   except Exception as e:
@@ -1860,7 +1865,8 @@ def apply_tg_worker_result(
 
   source_reports[name] = f"ok (today_q: {matched_q_count}, tom_q: {tom_q_count}, img_tables: {img_cnt})"
   if matched_q_count == 0 and tom_q_count == 0:
-    warnings.append(f"{name}: источник ответил, но очереди/интервалы не распознаны")
+    extra_note = f" ({', '.join(res.get('img_issues')[:2])})" if res.get("img_issues") else ""
+    warnings.append(f"{name}: источник ответил, но очереди/интервалы не распознаны{extra_note}")
 
   for q, obs in today_obs.items():
     if q in ALL_QUEUES:
