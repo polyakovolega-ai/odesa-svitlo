@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16T09:01:58+02:00",
+  "updated_at": "2026-12-16T09:10:59+02:00",
   "schedule_changed_at": "2026-12-16T08:11:06+02:00",
   "updated_hour": 9,
   "slot_minutes": 30,
@@ -15,16 +15,16 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
-    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны"
+    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны"
   ],
   "sources": {
     "tg_Sila_GO": "ok (queues_found: 12, no_outage: 0, weight: 3)",
-    "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
+    "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
     "tg_odesacityofficial": "ok (notices: 3)",
+    "tg_xydessa_live": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "tg_xydessa_live": "ok (notices: 1)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
@@ -539,14 +539,6 @@
     "6.2": []
   },
   "notices": [
-    {
-      "category": "power",
-      "title": "16 декабря с 08:00 до 17:00 в части Пересыпского района будет отсутствовать электроснабжение для проведения...",
-      "text": "16 декабря с 08:00 до 17:00 в части Пересыпского района будет отсутствовать электроснабжение для проведения плановых ремонтных работ. В Одесском районе возможны кратковременные отключения – до 1 часа. Сроки могут быть увеличены из-за тревоги.",
-      "date": "15.12",
-      "time": "21:23",
-      "source": "XYDESSA LIVE"
-    },
     {
       "category": "transport",
       "title": "Одеса. Офіційно pinned « 🚋 Шановні пасажири!",
