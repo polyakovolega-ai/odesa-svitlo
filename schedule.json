@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16T10:20:58+02:00",
+  "updated_at": "2026-12-16T10:31:26+02:00",
   "schedule_changed_at": "2026-12-16T09:21:14+02:00",
   "updated_hour": 10,
   "slot_minutes": 30,
@@ -15,15 +15,15 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны",
-    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны"
+    "tg_svet_odesaa: источник ответил, но очереди/интервалы не распознаны",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны"
   ],
   "sources": {
+    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 3)",
     "tg_Sila_GO": "ok (queues_found: 12, no_outage: 0, weight: 3)",
     "tg_xydessa": "ok (queues_found: 0, no_outage: 0, weight: 1)",
-    "tg_svet_odesaa": "ok (queues_found: 0, no_outage: 0, weight: 3)",
-    "tg_xydessa_live": "ok (notices: 0)",
     "tg_odesacityofficial": "ok (notices: 1)",
+    "tg_xydessa_live": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
@@ -548,10 +548,10 @@
   "notices": [
     {
       "category": "transport",
-      "title": "Одеса. Офіційно pinned « 🚋 Шановні пасажири!",
-      "text": "Одеса. Офіційно pinned « 🚋 Шановні пасажири! Рух трамваїв за маршрутом № 1 та № 7 відновлено. UPD: Робота автобусів за соціальним автобусним маршрутом «Пересипський міст - вул. 28-ї бригади» достроково прининено. 👉 Офіційні новини Одеси ▶️ YouTube-канал Одеси ⚡️ Офіційний сайт… »",
-      "date": "15.12",
-      "time": "17:21",
+      "title": "Тимчасові зміни в русі трамвая № 1",
+      "text": "Тимчасові зміни в русі трамвая № 1\nШановні пасажири!\nУ зв’язку з роботами ДТЕК трамвай № 1 тимчасово курсує за скороченим маршрутом «вул. Чорноморського козацтва — вул. 28-ї бригади» .\nОфіційні новини Одеси\n▶️ YouTube-канал Одеси\nОфіційний сайт Одеси",
+      "date": "16.12",
+      "time": "10:27",
       "source": "Одеса. Офіційно"
     }
   ]
