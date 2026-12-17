@@ -987,31 +987,6 @@
       </div>
     </div>
 
-    <div class="fav-bar compact-hide" id="favBar">
-      <div class="fav-bar-row">
-        <div class="fav-chips" id="favChips"></div>
-        <div class="fav-actions">
-          <button type="button" class="fav-star-btn" id="toggleCompareBtn" title="Порівняти з іншою чергою">⇄ Порівняти</button>
-          <button type="button" class="fav-star-btn" id="toggleMqDrawerBtn" aria-expanded="false" title="Вибрати черги для свайпу та сповіщень">✓ Обрані (1) ▾</button>
-          <button type="button" class="fav-star-btn" id="collapseFavBarBtn" title="Сховати панель черг">✕</button>
-        </div>
-      </div>
-      <div class="mq-drawer" id="mqDrawer" hidden>
-        <div class="mq-head">
-          <div>
-            <div class="mq-title">Обрані черги для свайпу та сповіщень</div>
-            <div class="mq-sub" id="mqSummaryLabel">Обрано: 1 з 12 • свайпайте картку нижче</div>
-          </div>
-          <div class="mq-bulk-btns">
-            <button type="button" class="mini-action-btn" id="mqSelectAllBtn">Усі 12</button>
-            <button type="button" class="mini-action-btn" id="mqOnlyHomeBtn">Тільки одна</button>
-            <button type="button" class="mini-action-btn" id="mqDoneBtn">Готово</button>
-          </div>
-        </div>
-        <div class="mq-grid" id="mqGrid"></div>
-      </div>
-    </div>
-
     <div class="emergency-banner" id="emergencyBanner">
       <div class="emergency-icon">🚨</div>
       <div class="emergency-body">
@@ -1032,9 +1007,6 @@
     <div class="grid-wide">
       <div class="col-stack">
         <div>
-          <div class="fav-reopen-strip compact-hide" id="favReopenStrip" hidden>
-            <button type="button" class="fav-reopen-btn" id="reopenFavBarBtn" title="Показати панель черг та вибір">☰ Черги (1)</button>
-          </div>
           <div id="heroCarousel" class="hero-carousel" aria-label="Картки обраних черг"></div>
           <div id="carouselDots" class="carousel-dots" hidden></div>
         </div>
@@ -1406,6 +1378,21 @@
       renderNoticesCard();
     };
 
+    function updateQueueDotIndicators() {
+      // Keep carousel dots and popover up to date
+      updateCarouselDots();
+    }
+
+    function renderMultiQueueGrid() {}
+    function setMqDrawerOpen(open) {}
+    function renderFavoritesBar() {
+      updateQueueDotIndicators();
+    }
+    function setFavBarCollapsed(collapsed) {
+      favBarCollapsed = Boolean(collapsed);
+      try { localStorage.setItem("dtek_fav_collapsed", favBarCollapsed ? "1" : "0"); } catch (_) {}
+    }
+
     function saveWatchedQueues() {
       if (!watchedQueues.length) watchedQueues = [currentQueue];
       if (!watchedQueues.includes(currentQueue)) watchedQueues.unshift(currentQueue);
@@ -1668,115 +1655,7 @@
       return now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0);
     }
 
-    function renderMultiQueueGrid() {
-      const grid = document.getElementById("mqGrid");
-      const sumEl = document.getElementById("mqSummaryLabel");
-      if (!grid) return;
-      if (sumEl) {
-        sumEl.textContent = `Обрано: ${watchedQueues.length} з 12 • свайпайте картку зверху`;
-      }
-      grid.innerHTML = "";
-      QUEUES.forEach(q => {
-        const checked = watchedQueues.includes(q);
-        const isHome = q === currentQueue;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "mq-cell" + (checked ? " checked" : "") + (isHome ? " is-home" : "");
-        btn.setAttribute("aria-pressed", String(checked));
-        const homeMark = isHome ? `<span class="mq-home-badge" title="Активна черга">★</span>` : "";
-        const checkMark = checked ? `✓ ` : "";
-        btn.innerHTML = `${homeMark}<span>${checkMark}${q}</span>`;
-        btn.onclick = () => {
-          if (!checked) {
-            toggleWatchedQueue(q);
-            setActiveQueue(q);
-          } else if (!isHome) {
-            toggleWatchedQueue(q);
-          } else {
-            // If clicking active queue, jump to it or allow toggle if others exist
-            if (watchedQueues.length > 1) toggleWatchedQueue(q);
-          }
-        };
-        grid.appendChild(btn);
-      });
-    }
 
-    document.getElementById("mqSelectAllBtn").onclick = () => {
-      watchedQueues = [...QUEUES];
-      saveWatchedQueues();
-      renderFavoritesBar();
-      renderMultiQueueGrid();
-      buildHeroCarousel(true);
-      if (remEnabled) syncPushSubscription(false);
-    };
-
-    document.getElementById("mqOnlyHomeBtn").onclick = () => {
-      watchedQueues = [currentQueue];
-      saveWatchedQueues();
-      renderFavoritesBar();
-      renderMultiQueueGrid();
-      buildHeroCarousel(true);
-      if (remEnabled) syncPushSubscription(false);
-    };
-
-    function setMqDrawerOpen(open) {
-      const drawer = document.getElementById("mqDrawer");
-      const toggleBtn = document.getElementById("toggleMqDrawerBtn");
-      if (!drawer || !toggleBtn) return;
-      drawer.hidden = !open;
-      toggleBtn.setAttribute("aria-expanded", String(open));
-      renderFavoritesBar();
-    }
-
-    function renderFavoritesBar() {
-      const chipsEl = document.getElementById("favChips");
-      const drawerBtn = document.getElementById("toggleMqDrawerBtn");
-      const drawerEl = document.getElementById("mqDrawer");
-      chipsEl.innerHTML = "";
-
-      watchedQueues.forEach(q => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "fav-chip" + (q === currentQueue ? " active" : "");
-        const dotCls = getLiveDotClassForQueue(q);
-        btn.innerHTML = `<span class="fav-dot ${dotCls}"></span><span>${q}</span>`;
-        btn.onclick = () => setActiveQueue(q);
-        chipsEl.appendChild(btn);
-      });
-
-      if (drawerBtn) {
-        const isOpen = drawerEl && !drawerEl.hidden;
-        drawerBtn.classList.toggle("starred", true);
-        drawerBtn.textContent = `✓ Обрані (${watchedQueues.length}) ${isOpen ? "▴" : "▾"}`;
-      }
-      const barEl = document.getElementById("favBar");
-      const reopenStrip = document.getElementById("favReopenStrip");
-      const reopenBtn = document.getElementById("reopenFavBarBtn");
-      if (barEl) barEl.classList.toggle("is-collapsed", favBarCollapsed);
-      if (reopenStrip) reopenStrip.hidden = !favBarCollapsed;
-      if (reopenBtn) reopenBtn.textContent = `☰ Черги (${watchedQueues.length})`;
-    }
-
-    function setFavBarCollapsed(collapsed) {
-      favBarCollapsed = Boolean(collapsed);
-      if (favBarCollapsed) {
-        setMqDrawerOpen(false);
-      }
-      try { localStorage.setItem("dtek_fav_collapsed", favBarCollapsed ? "1" : "0"); } catch (_) {}
-      renderFavoritesBar();
-    }
-
-    document.getElementById("collapseFavBarBtn").onclick = () => setFavBarCollapsed(true);
-    document.getElementById("reopenFavBarBtn").onclick = () => setFavBarCollapsed(false);
-
-    document.getElementById("toggleMqDrawerBtn").onclick = () => {
-      const drawerEl = document.getElementById("mqDrawer");
-      setMqDrawerOpen(drawerEl ? drawerEl.hidden : true);
-    };
-
-    document.getElementById("mqDoneBtn").onclick = () => {
-      setMqDrawerOpen(false);
-    };
 
     liveSpoilerBtn.onclick = () => {
       const isOpen = liveSpoilerBtn.getAttribute("aria-expanded") === "true";
