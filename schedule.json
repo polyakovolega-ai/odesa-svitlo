@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-17T12:55:05+02:00",
+  "updated_at": "2026-12-17T13:02:17+02:00",
   "schedule_changed_at": "2026-12-17T12:31:21+02:00",
-  "updated_hour": 12,
+  "updated_hour": 13,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_7_of_8_sources",
@@ -19,15 +19,15 @@
     "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/1)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 3/8)",
     "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/14)",
-    "tg_xydessa_live": "ok (notices: 2)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/10)",
+    "tg_xydessa_live": "ok (notices: 2)",
     "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
     "tg_Sila_GO": ") Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =\n💡 Одеса та область · 🕒 12:24\nОновлено графіки відключень на сьогодні, 17.12\nЧерги з відключеннями: усі 12\nЗміни для черг: 1.2, 6.1, 6.2\n1.1: 11:00–18:30, 21:30–24:00 (10 год)\n1.2: 11:00–18:30, 21:30–24:00 (10 год)\n2.1: 11:00–18:30, 21:30–24:00 (10 год)\n2.2: 11:00–18:30, 21:30–24:00 (10 год)\n3.1: 14:30–22:00 (7,5 год)\n3.2: 14:30–22:00 ",
-    "tg_xydessa": "⚡ График отключений света на: 17 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\n| у“\nых -\n| -"
+    "tg_xydessa": "⚡ График отключений света на: 17 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\n| у“"
   },
   "queues_30m": {
     "1.1": [
