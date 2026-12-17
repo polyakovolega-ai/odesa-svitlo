@@ -241,18 +241,6 @@
       .queue-pill { padding: 6px 8px; font-size: 0.8rem; }
     }
 
-
-    .fav-chip {
-      display: inline-flex; align-items: center; gap: 5px;
-    }
-    .fav-dot {
-      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
-      background: var(--muted);
-    }
-    .fav-dot.on { background: var(--green); }
-    .fav-dot.off { background: var(--red); }
-    .fav-dot.maybe { background: var(--amber); }
-
     .hero-carousel {
       display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
       scroll-behavior: smooth; scrollbar-width: none; -ms-overflow-style: none;
@@ -274,81 +262,6 @@
     .carousel-dot.active {
       width: 20px; background: #f59e0b;
     }
-
-    .mq-panel {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
-      padding: 12px; display: flex; flex-direction: column; gap: 10px;
-    }
-    .mq-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-    }
-    .mq-title { font-size: 0.86rem; font-weight: 800; }
-    .mq-sub { font-size: 0.72rem; color: var(--muted); }
-    .mq-bulk-btns { display: flex; gap: 6px; }
-    .mq-grid {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-    }
-    .mq-cell {
-      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
-      border-radius: 11px; padding: 7px 6px; font-size: 0.78rem; font-weight: 800;
-      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
-      transition: background 0.15s, border-color 0.15s;
-    }
-    .mq-cell.checked {
-      background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.55); color: #fbbf24;
-    }
-    body.light .mq-cell.checked { color: #b45309; }
-    .mq-cell.is-home {
-      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.55);
-    }
-    .mq-home-badge {
-      font-size: 0.65rem; line-height: 1;
-    }
-
-    .fav-bar {
-      display: flex; flex-direction: column; gap: 0;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 8px 11px;
-    }
-    .fav-bar.is-collapsed {
-      display: none !important;
-    }
-    .fav-reopen-strip {
-      display: flex; justify-content: flex-end; align-items: center; gap: 6px;
-      margin-bottom: -6px;
-    }
-    .fav-reopen-btn {
-      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
-      border-radius: 999px; padding: 3px 9px; font-size: 0.69rem; font-weight: 700;
-      cursor: pointer; opacity: 0.78; transition: opacity 0.15s, color 0.15s;
-    }
-    .fav-reopen-btn:hover, .fav-reopen-btn:focus {
-      opacity: 1; color: var(--text);
-    }
-    .fav-bar-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; width: 100%;
-    }
-    .mq-drawer {
-      margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
-      display: flex; flex-direction: column; gap: 10px;
-    }
-    .fav-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .fav-empty { font-size: 0.74rem; color: var(--muted); }
-    .fav-chip {
-      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
-      border-radius: 10px; padding: 5px 9px; font-size: 0.76rem; font-weight: 700; cursor: pointer;
-    }
-    .fav-chip.active {
-      background: rgba(245, 158, 11, 0.18); color: #fbbf24; border-color: rgba(245, 158, 11, 0.45);
-    }
-    body.light .fav-chip.active { color: #b45309; }
-    .fav-actions { display: flex; align-items: center; gap: 6px; }
-    .fav-star-btn {
-      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
-      border-radius: 10px; padding: 5px 9px; font-size: 0.75rem; font-weight: 700; cursor: pointer;
-    }
-    .fav-star-btn.starred { color: #fbbf24; border-color: rgba(245, 158, 11, 0.45); }
-    body.light .fav-star-btn.starred { color: #b45309; }
-    .fav-star-btn.cmp-active { color: var(--blue); border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.12); }
 
     .emergency-banner {
       display: none; align-items: flex-start; gap: 10px;
@@ -1011,8 +924,6 @@
           <div id="carouselDots" class="carousel-dots" hidden></div>
         </div>
 
-
-
         <div class="card compact-hide">
           <button type="button" class="live-spoiler-btn" id="liveSpoilerBtn" aria-expanded="false">
             <span class="live-spoiler-left">
@@ -1311,15 +1222,17 @@
     function applyCompareState(enabled) {
       compareEnabled = Boolean(enabled);
       compareWrap.hidden = !compareEnabled;
-      toggleCompareBtn.classList.toggle("cmp-active", compareEnabled);
+      if (toggleCompareBtn) toggleCompareBtn.classList.toggle("cmp-active", compareEnabled);
       try { localStorage.setItem("dtek_cmp_on", compareEnabled ? "1" : "0"); } catch (_) {}
     }
     applyCompareState(compareEnabled);
 
-    toggleCompareBtn.onclick = () => {
-      syncCompareControls(compareQueue, !compareEnabled);
-      render();
-    };
+    if (toggleCompareBtn) {
+      toggleCompareBtn.onclick = () => {
+        syncCompareControls(compareQueue, !compareEnabled);
+        render();
+      };
+    }
 
     function applyCompactMode(enabled) {
       compactMode = Boolean(enabled);
@@ -1379,7 +1292,6 @@
     };
 
     function updateQueueDotIndicators() {
-      // Keep carousel dots and popover up to date
       updateCarouselDots();
     }
 
@@ -1655,8 +1567,6 @@
       return now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0);
     }
 
-
-
     liveSpoilerBtn.onclick = () => {
       const isOpen = liveSpoilerBtn.getAttribute("aria-expanded") === "true";
       liveSpoilerBtn.setAttribute("aria-expanded", String(!isOpen));
@@ -1849,7 +1759,7 @@
       if (typeof nextEnabled === "boolean") {
         compareEnabled = nextEnabled;
         compareWrap.hidden = !compareEnabled;
-        toggleCompareBtn.classList.toggle("cmp-active", compareEnabled);
+        if (toggleCompareBtn) toggleCompareBtn.classList.toggle("cmp-active", compareEnabled);
         try { localStorage.setItem("dtek_cmp_on", compareEnabled ? "1" : "0"); } catch (_) {}
       }
       cmpSelect.value = compareQueue;
@@ -2014,12 +1924,11 @@
       if (changed && remEnabled) syncPushSubscription(false);
     }
 
-
     const themeBtnEl = document.getElementById("themeBtn");
     const themeMetaEl = document.querySelector('meta[name="theme-color"]');
     const sysLightMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
     const sysDarkMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-    let themePref = "auto"; // "auto" | "light" | "dark"
+    let themePref = "auto";
 
     function detectSystemLight() {
       try {
@@ -2790,30 +2699,14 @@
       return getRawSlotsFor(q, "tomorrow").length > 0;
     }
 
-    function getScheduleUpdateHourToday() {
-      if (!scheduleJson) return null;
-      const now = new Date();
-      const dt = parseUpdatedDate(scheduleJson.updated_at);
-      if (dt && dt.getDate() === now.getDate() && dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear()) {
-        return dt.getHours();
-      }
-      if (typeof scheduleJson.updated_hour === "number") {
-        return scheduleJson.updated_hour;
-      }
-      return null;
-    }
-
     function buildTodayStatesFor(q = currentQueue) {
       const arr = new Array(48).fill(0);
       const offSlots = getRawSlotsFor(q, "today");
-
       offSlots.forEach(s => { arr[s] = 1; });
-
       const maybeSlots = getMaybeSlotsFor(q, "today");
       maybeSlots.forEach(s => {
         if (arr[s] === 0) arr[s] = 2;
       });
-
       return arr;
     }
 
@@ -2832,7 +2725,6 @@
       return buildTodayStatesFor(q);
     }
 
-    function buildTodayStates() { return buildTodayStatesFor(currentQueue); }
     function buildDayStates() { return buildDayStatesFor(currentQueue); }
 
     function groupIntervals(states) {
@@ -2869,28 +2761,6 @@
         seg.appendChild(leftHalf);
         seg.appendChild(rightHalf);
         container.appendChild(seg);
-      }
-    }
-
-    function renderNextGuaranteedWindow(todayStates, curSlot) {
-      const el = document.getElementById("nextWindowText");
-      const ivs = groupIntervals(todayStates);
-      const greenIvs = ivs.filter(iv => iv.state === 0 && iv.end > curSlot);
-      if (!greenIvs.length) {
-        el.textContent = "до кінця доби не очікується";
-        return;
-      }
-      const first = greenIvs[0];
-      if (curSlot >= first.start && curSlot < first.end) {
-        const remSlots = first.end - curSlot;
-        const nextGreen = greenIvs[1];
-        if (nextGreen) {
-          el.textContent = `зараз до ${slotToTime(first.end)} (${formatDurationHours(remSlots)}), далі ${slotToTime(nextGreen.start)}–${slotToTime(nextGreen.end)}`;
-        } else {
-          el.textContent = `зараз до ${slotToTime(first.end)} (ще ~${formatDurationHours(remSlots)})`;
-        }
-      } else {
-        el.textContent = `з ${slotToTime(first.start)} до ${slotToTime(first.end)} (${formatDurationHours(first.len)})`;
       }
     }
 
@@ -3149,7 +3019,6 @@
         }
 
         renderCompareBar();
-
         renderHeroCarousel(now, curH, curM, curSlot);
 
         const btnTomEl = document.getElementById("btnTomorrow");
@@ -3209,7 +3078,6 @@
         }).catch(() => {});
       });
     }
-
 
     const WEATHER_CACHE_KEY = "dtek_weather_cache_v1";
     const WEATHER_TTL_MS = 15 * 60 * 1000;
@@ -3331,12 +3199,10 @@
       const bannerEl = document.getElementById("androidAppBanner");
       if (!bannerEl) return;
 
-      // Показуємо плашку виключно на пристроях Android (не на iOS і не на ПК)
       const ua = navigator.userAgent || "";
       const isAndroid = /Android/i.test(ua);
       if (!isAndroid) return;
 
-      // Приховуємо всередині самого нативного Android-додатку
       if (window.AndroidBridge) return;
 
       try {
