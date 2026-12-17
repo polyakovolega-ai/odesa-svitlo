@@ -221,6 +221,21 @@
       display: flex; flex-direction: column; gap: 0;
       background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 8px 11px;
     }
+    .fav-bar.is-collapsed {
+      display: none !important;
+    }
+    .fav-reopen-strip {
+      display: flex; justify-content: flex-end; align-items: center; gap: 6px;
+      margin-bottom: -6px;
+    }
+    .fav-reopen-btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+      border-radius: 999px; padding: 3px 9px; font-size: 0.69rem; font-weight: 700;
+      cursor: pointer; opacity: 0.78; transition: opacity 0.15s, color 0.15s;
+    }
+    .fav-reopen-btn:hover, .fav-reopen-btn:focus {
+      opacity: 1; color: var(--text);
+    }
     .fav-bar-row {
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; width: 100%;
     }
@@ -863,6 +878,7 @@
         <div class="fav-actions">
           <button type="button" class="fav-star-btn" id="toggleCompareBtn" title="Порівняти з іншою чергою">⇄ Порівняти</button>
           <button type="button" class="fav-star-btn" id="toggleMqDrawerBtn" aria-expanded="false" title="Вибрати черги для свайпу та сповіщень">✓ Обрані (1) ▾</button>
+          <button type="button" class="fav-star-btn" id="collapseFavBarBtn" title="Сховати панель черг">✕</button>
         </div>
       </div>
       <div class="mq-drawer" id="mqDrawer" hidden>
@@ -901,6 +917,9 @@
     <div class="grid-wide">
       <div class="col-stack">
         <div>
+          <div class="fav-reopen-strip compact-hide" id="favReopenStrip" hidden>
+            <button type="button" class="fav-reopen-btn" id="reopenFavBarBtn" title="Показати панель черг та вибір">☰ Черги (1)</button>
+          </div>
           <div id="heroCarousel" class="hero-carousel" aria-label="Картки обраних черг"></div>
           <div id="carouselDots" class="carousel-dots" hidden></div>
         </div>
@@ -1120,6 +1139,7 @@
 
     let currentQueue = "2.1";
     let watchedQueues = ["2.1"];
+    let favBarCollapsed = false;
     let compareEnabled = false;
     let compareQueue = "1.1";
     let streetQuery = "";
@@ -1178,6 +1198,7 @@
       }
       remEnabled = localStorage.getItem("dtek_rem_on") === "1";
       compactMode = localStorage.getItem("dtek_compact") === "1";
+      favBarCollapsed = localStorage.getItem("dtek_fav_collapsed") === "1";
       if (!QUEUES.includes(currentQueue)) currentQueue = "2.1";
       const savedFavs = JSON.parse(localStorage.getItem("dtek_favs") || "null");
       if (Array.isArray(savedFavs)) {
@@ -1613,7 +1634,25 @@
         drawerBtn.classList.toggle("starred", true);
         drawerBtn.textContent = `✓ Обрані (${watchedQueues.length}) ${isOpen ? "▴" : "▾"}`;
       }
+      const barEl = document.getElementById("favBar");
+      const reopenStrip = document.getElementById("favReopenStrip");
+      const reopenBtn = document.getElementById("reopenFavBarBtn");
+      if (barEl) barEl.classList.toggle("is-collapsed", favBarCollapsed);
+      if (reopenStrip) reopenStrip.hidden = !favBarCollapsed;
+      if (reopenBtn) reopenBtn.textContent = `☰ Черги (${watchedQueues.length})`;
     }
+
+    function setFavBarCollapsed(collapsed) {
+      favBarCollapsed = Boolean(collapsed);
+      if (favBarCollapsed) {
+        setMqDrawerOpen(false);
+      }
+      try { localStorage.setItem("dtek_fav_collapsed", favBarCollapsed ? "1" : "0"); } catch (_) {}
+      renderFavoritesBar();
+    }
+
+    document.getElementById("collapseFavBarBtn").onclick = () => setFavBarCollapsed(true);
+    document.getElementById("reopenFavBarBtn").onclick = () => setFavBarCollapsed(false);
 
     document.getElementById("toggleMqDrawerBtn").onclick = () => {
       const drawerEl = document.getElementById("mqDrawer");
