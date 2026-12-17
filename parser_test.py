@@ -636,7 +636,7 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None, post_dt=None):
     post_dt_str = post_dt.strftime("%Y-%m-%d %H:%M") if post_dt is not None else "unknown"
 
     prompt = (
-        "Ты умный аналитик-парсер графиков отключений света для Одессы (ДТЕК). "
+        "Ты умный аналитик-парсер графиков отключений света для Одессы. "
         f"Текущая дата и время (Киев): {now_dt.strftime('%Y-%m-%d %H:%M')}. Сегодня: {today_str}, завтра: {tom_str}. "
         f"Время публикации поста: {post_dt_str}. "
         "Определи: 1) Является ли изображение графиком отключений по очередям 1.1..6.2 (или текстовым расписанием/таблицей с любыми значками, якорями, молниями, отметками, легендой или половинками часа). "
@@ -2125,7 +2125,7 @@ def send_fcm_push_notifications(
         em_key = f"em_{sub_id}_{em_time.replace(':', '')}"
         if not day_state.get(em_key):
           em_body = emergency_state.get("text") or "Графіки тимчасово не діють."
-          if _dispatch(sub_id, token, "🚨 ДТЕК Одеса • Екстрені відключення", em_body, "dtek-emergency"):
+          if _dispatch(sub_id, token, "🚨 Світло Одеса • Екстрені відключення", em_body, "dtek-emergency"):
             day_state[em_key] = True
             state_dirty = True
 
@@ -2193,7 +2193,7 @@ def send_fcm_push_notifications(
             if _dispatch(
                 sub_id,
                 token,
-                f"⚡ ДТЕК Одеса • Черга {q}",
+                f"⚡ Світло Одеса • Черга {q}",
                 body_txt,
                 f"dtek-rem-{q}-{next_slot}",
             ):
