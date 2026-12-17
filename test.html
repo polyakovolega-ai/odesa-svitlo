@@ -1295,8 +1295,11 @@
       }
       saveWatchedQueues();
       renderMultiQueueGrid();
-    buildHeroCarousel(true);
-    renderFavoritesBar();
+      buildHeroCarousel(true);
+      renderFavoritesBar();
+      if (remEnabled) syncPushSubscription(false);
+    }
+
     function computeQueueStatusView(q, now, curH, curM, curSlot) {
       const todayStates = buildTodayStatesFor(q);
       const curState = todayStates[curSlot];
@@ -1516,11 +1519,6 @@
       }, { passive: true });
       window.addEventListener("resize", () => scrollCarouselToQueue(currentQueue, true));
     })();
-
-      renderMultiQueueGrid();
-      buildHeroCarousel(true);
-      if (remEnabled) syncPushSubscription(false);
-    }
 
     function getLiveDotClassForQueue(q) {
       const st = buildTodayStatesFor(q)[getCurrentSlotIndex()];
@@ -3029,7 +3027,7 @@
     async function loadData(forceFresh = false) {
       try {
         const bust = Date.now() + (forceFresh ? "-" + Math.random().toString(36).slice(2, 6) : "");
-        const res = await fetch("./schedule.json?t=" + bust, {
+        const res = await fetch("./schedule_test.json?t=" + bust, {
           cache: "no-store",
           headers: { "Cache-Control": "no-cache" }
         });
