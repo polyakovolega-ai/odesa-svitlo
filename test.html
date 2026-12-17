@@ -91,9 +91,97 @@
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
+    .top-queue-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
     .queue-pill {
       background: #f59e0b; color: #111827; border: none; border-radius: 11px;
       padding: 8px 10px; font-weight: 800; font-size: 0.85rem; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    }
+    .q-popover {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(390px, calc(100vw - 24px));
+      background: var(--panel);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .q-pop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .q-pop-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+    .q-pop-sub {
+      font-size: 0.71rem;
+      color: var(--muted);
+    }
+    .q-pop-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .q-pop-cell {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 9px 6px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.14s, border-color 0.14s, transform 0.08s;
+    }
+    .q-pop-cell:active {
+      transform: scale(0.97);
+    }
+    .q-pop-cell.is-active {
+      background: #f59e0b;
+      color: #111827;
+      border-color: #f59e0b;
+    }
+    .q-pop-cell.is-watched:not(.is-active) {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fbbf24;
+    }
+    body.light .q-pop-cell.is-watched:not(.is-active) {
+      color: #b45309;
+    }
+    .q-pop-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .q-pop-compare {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--muted);
     }
 
     .app-promo-banner {
@@ -850,7 +938,34 @@
       <div class="top-right">
         <button class="icon-btn" id="refreshNowBtn" title="Оновити дані зараз">↻</button>
         <button class="icon-btn" id="themeBtn" title="Тема">☀</button>
-        <select id="queueSelect" class="queue-pill" aria-label="Черга"></select>
+        <div class="top-queue-wrap" id="topQueueWrap">
+          <button type="button" class="queue-pill" id="queueMenuBtn" aria-expanded="false" aria-haspopup="true">
+            <span id="queueMenuLabel">Черга 2.1</span>
+            <span>▾</span>
+          </button>
+          <div class="q-popover" id="queuePopover" hidden>
+            <div class="q-pop-head">
+              <div>
+                <div class="q-pop-title">Оберіть чергу та обрані</div>
+                <div class="q-pop-sub" id="qPopHint">Клік — активна • ✓ — кілька для свайпу</div>
+              </div>
+              <button type="button" class="mini-action-btn" id="qPopCloseBtn">✕</button>
+            </div>
+            <div class="q-pop-grid" id="qPopGrid"></div>
+            <div class="q-pop-actions">
+              <button type="button" class="mini-action-btn" id="qPopToggleWatchBtn">☆ Додати в обрані</button>
+              <button type="button" class="mini-action-btn" id="qPopAllBtn">Усі 12</button>
+              <button type="button" class="mini-action-btn" id="qPopSingleBtn">Лише поточна</button>
+            </div>
+            <div class="q-pop-compare">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:var(--text);">
+                <input type="checkbox" id="qPopCompareCheck" />
+                <span>⇄ Порівняти з:</span>
+              </label>
+              <select id="qPopCompareSelect" class="compare-select" aria-label="Черга для порівняння у меню"></select>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1230,7 +1345,7 @@
     applyCompareState(compareEnabled);
 
     toggleCompareBtn.onclick = () => {
-      applyCompareState(!compareEnabled);
+      syncCompareControls(compareQueue, !compareEnabled);
       render();
     };
 
@@ -1824,27 +1939,149 @@
       document.getElementById("changeBanner").classList.remove("show");
     };
 
-    const qSelect = document.getElementById("queueSelect");
+    const queueMenuBtn = document.getElementById("queueMenuBtn");
+    const queueMenuLabel = document.getElementById("queueMenuLabel");
+    const queuePopover = document.getElementById("queuePopover");
+    const qPopGrid = document.getElementById("qPopGrid");
+    const qPopToggleWatchBtn = document.getElementById("qPopToggleWatchBtn");
+    const qPopCompareCheck = document.getElementById("qPopCompareCheck");
+    const qPopCompareSelect = document.getElementById("qPopCompareSelect");
     const cmpSelect = document.getElementById("compareQueueSelect");
-    QUEUES.forEach(q => {
-      const opt = document.createElement("option");
-      opt.value = q;
-      opt.textContent = "Черга " + q;
-      if (q === currentQueue) opt.selected = true;
-      qSelect.appendChild(opt);
 
+    QUEUES.forEach(q => {
       const cOpt = document.createElement("option");
       cOpt.value = q;
       cOpt.textContent = "Черга " + q;
       if (q === compareQueue) cOpt.selected = true;
       cmpSelect.appendChild(cOpt);
+
+      const pOpt = document.createElement("option");
+      pOpt.value = q;
+      pOpt.textContent = "Черга " + q;
+      if (q === compareQueue) pOpt.selected = true;
+      qPopCompareSelect.appendChild(pOpt);
     });
 
+    function syncCompareControls(nextQ, nextEnabled) {
+      if (typeof nextQ === "string" && QUEUES.includes(nextQ)) {
+        compareQueue = nextQ;
+        try { localStorage.setItem("dtek_cmp_q", compareQueue); } catch (_) {}
+      }
+      if (typeof nextEnabled === "boolean") {
+        compareEnabled = nextEnabled;
+        compareWrap.hidden = !compareEnabled;
+        toggleCompareBtn.classList.toggle("cmp-active", compareEnabled);
+        try { localStorage.setItem("dtek_cmp_on", compareEnabled ? "1" : "0"); } catch (_) {}
+      }
+      cmpSelect.value = compareQueue;
+      qPopCompareSelect.value = compareQueue;
+      qPopCompareCheck.checked = compareEnabled;
+    }
+    syncCompareControls(compareQueue, compareEnabled);
+
     cmpSelect.onchange = () => {
-      compareQueue = cmpSelect.value;
-      try { localStorage.setItem("dtek_cmp_q", compareQueue); } catch (_) {}
+      syncCompareControls(cmpSelect.value, compareEnabled);
       render();
     };
+    qPopCompareSelect.onchange = () => {
+      syncCompareControls(qPopCompareSelect.value, true);
+      render();
+    };
+    qPopCompareCheck.onchange = () => {
+      syncCompareControls(qPopCompareSelect.value, qPopCompareCheck.checked);
+      render();
+    };
+
+    function renderQueuePopover() {
+      if (queueMenuLabel) queueMenuLabel.textContent = "Черга " + currentQueue;
+      if (!qPopGrid) return;
+      qPopGrid.innerHTML = "";
+      QUEUES.forEach(q => {
+        const isAct = q === currentQueue;
+        const isW = watchedQueues.includes(q);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "q-pop-cell" + (isAct ? " is-active" : "") + (isW ? " is-watched" : "");
+        const mark = isW ? (isAct ? "★ " : "✓ ") : "";
+        btn.textContent = `${mark}${q}`;
+        btn.onclick = () => {
+          if (!watchedQueues.includes(q)) {
+            watchedQueues = QUEUES.filter(item => watchedQueues.includes(item) || item === q);
+            saveWatchedQueues();
+            renderMultiQueueGrid();
+            buildHeroCarousel(true);
+            renderFavoritesBar();
+            if (remEnabled) syncPushSubscription(false);
+          }
+          setActiveQueue(q, false);
+          renderQueuePopover();
+        };
+        qPopGrid.appendChild(btn);
+      });
+
+      if (qPopToggleWatchBtn) {
+        const curWatched = watchedQueues.includes(currentQueue);
+        qPopToggleWatchBtn.textContent = curWatched ? "★ В обраних (прибрати)" : "☆ Додати в обрані";
+        qPopToggleWatchBtn.disabled = curWatched && watchedQueues.length <= 1;
+        qPopToggleWatchBtn.onclick = () => {
+          toggleWatchedQueue(currentQueue);
+          renderQueuePopover();
+        };
+      }
+      qPopCompareCheck.checked = compareEnabled;
+      qPopCompareSelect.value = compareQueue;
+    }
+
+    function setQueuePopoverOpen(open) {
+      if (!queuePopover || !queueMenuBtn) return;
+      queuePopover.hidden = !open;
+      queueMenuBtn.setAttribute("aria-expanded", String(open));
+      if (open) renderQueuePopover();
+    }
+
+    if (queueMenuBtn) {
+      queueMenuBtn.onclick = (e) => {
+        e.stopPropagation();
+        setQueuePopoverOpen(queuePopover ? queuePopover.hidden : true);
+      };
+    }
+    const qPopCloseBtn = document.getElementById("qPopCloseBtn");
+    if (qPopCloseBtn) qPopCloseBtn.onclick = () => setQueuePopoverOpen(false);
+
+    const qPopAllBtn = document.getElementById("qPopAllBtn");
+    if (qPopAllBtn) {
+      qPopAllBtn.onclick = () => {
+        watchedQueues = [...QUEUES];
+        saveWatchedQueues();
+        renderFavoritesBar();
+        renderMultiQueueGrid();
+        buildHeroCarousel(true);
+        renderQueuePopover();
+        if (remEnabled) syncPushSubscription(false);
+      };
+    }
+
+    const qPopSingleBtn = document.getElementById("qPopSingleBtn");
+    if (qPopSingleBtn) {
+      qPopSingleBtn.onclick = () => {
+        watchedQueues = [currentQueue];
+        saveWatchedQueues();
+        renderFavoritesBar();
+        renderMultiQueueGrid();
+        buildHeroCarousel(true);
+        renderQueuePopover();
+        if (remEnabled) syncPushSubscription(false);
+      };
+    }
+
+    document.addEventListener("click", (e) => {
+      if (queuePopover && !queuePopover.hidden) {
+        const wrap = document.getElementById("topQueueWrap");
+        if (wrap && !wrap.contains(e.target)) {
+          setQueuePopoverOpen(false);
+        }
+      }
+    });
 
     function scrollCarouselToQueue(q, instant = false) {
       const carousel = document.getElementById("heroCarousel");
@@ -1874,7 +2111,8 @@
       } else {
         try { localStorage.setItem("dtek_q", currentQueue); } catch (_) {}
       }
-      qSelect.value = q;
+      if (queueMenuLabel) queueMenuLabel.textContent = "Черга " + q;
+      renderQueuePopover();
       if (changed) {
         notifiedEventKey = "";
         rawVotesMap = null;
