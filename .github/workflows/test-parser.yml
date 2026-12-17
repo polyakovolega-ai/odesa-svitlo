@@ -38,5 +38,6 @@ jobs:
             echo "No changes in schedule_test.json"
           else
             git commit -m "chore: update schedule_test.json via manual test workflow"
+            git pull --rebase --autostash origin main
             git push
           fi
