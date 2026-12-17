@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-17T11:51:02+02:00",
-  "schedule_changed_at": "2026-12-17T10:40:54+02:00",
-  "updated_hour": 11,
+  "updated_at": "2026-12-17T12:01:31+02:00",
+  "schedule_changed_at": "2026-12-17T12:01:31+02:00",
+  "updated_hour": 12,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_7_of_8_sources",
@@ -18,8 +18,8 @@
   "sources": {
     "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/1)",
     "tg_xydessa_live": "ok (notices: 1)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/7)",
     "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/15)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/7)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/9)",
     "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
@@ -264,6 +264,8 @@
       25,
       26,
       27,
+      28,
+      29,
       36,
       37,
       38,
@@ -291,6 +293,8 @@
       25,
       26,
       27,
+      28,
+      29,
       36,
       37,
       38,
@@ -314,7 +318,9 @@
       24,
       25,
       26,
-      27
+      27,
+      28,
+      29
     ],
     "6.2": [
       15,
@@ -473,6 +479,7 @@
       11,
       12,
       13,
+      14,
       18,
       19,
       20,
@@ -488,6 +495,7 @@
       11,
       12,
       13,
+      14,
       18,
       19,
       20,
@@ -501,7 +509,8 @@
       10,
       11,
       12,
-      13
+      13,
+      14
     ],
     "6.2": [
       7,
@@ -528,9 +537,7 @@
     "5.1": [],
     "5.2": [],
     "6.1": [],
-    "6.2": [
-      23
-    ]
+    "6.2": []
   },
   "single_source_hints": {
     "1.1": [],
@@ -544,9 +551,7 @@
     "5.1": [],
     "5.2": [],
     "6.1": [],
-    "6.2": [
-      11
-    ]
+    "6.2": []
   },
   "notices": [
     {
