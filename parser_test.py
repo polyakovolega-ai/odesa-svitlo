@@ -2209,6 +2209,221 @@ def send_fcm_push_notifications(
     log_msg("WARN", f"FCM push error: {type(e).__name__}: {e}")
 
 
+
+OEM_SHUTDOWNS_URL = "https://www.dtek-oem.com.ua/ua/shutdowns"
+OEM_AJAX_URL = "https://www.dtek-oem.com.ua/ua/ajax"
+
+# Anchor addresses for Odesa queues (can be overridden via env OEM_QUEUE_ADDRESSES_JSON)
+OEM_DEFAULT_QUEUE_ADDRESSES = {
+    "2.1": {"city": "м. Одеса", "street": "вул. Брюсова", "house": "11"},
+}
+
+
+def _extract_oem_schedule_obj(raw_html):
+  """Tries to extract a structured schedule JSON object embedded in OEM shutdowns HTML."""
+  if not raw_html:
+    return None
+  for pat in (
+      r"DisconSchedule\.fact\s*=\s*(\{.*?\})\s*;",
+      r'"fact"\s*:\s*(\{\s*"data"\s*:.*?\})\s*[,;]',
+  ):
+    m = re.search(pat, raw_html, flags=re.S)
+    if not m:
+      continue
+    candidate = m.group(1)
+    try:
+      obj = json.loads(candidate)
+      if isinstance(obj, dict):
+        return obj
+    except Exception:
+      continue
+  return None
+
+
+def _parse_oem_day_hours_to_30m(day_map):
+  """Converts OEM hour map (e.g. {"00-01": "yes", "07-08": "no", "18-19": "first", "21-22": "second"})
+  into 30-minute off-slots (0..47)."""
+  if not isinstance(day_map, dict):
+    return []
+  off = set()
+  for k, val in day_map.items():
+    km = re.match(r"^\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*$", str(k))
+    if not km:
+      continue
+    h1 = int(km.group(1))
+    if not (0 <= h1 < 24):
+      continue
+    st = str(val or "").strip().lower()
+    if st in ("no", "off", "0", "outage", "true"):
+      off.add(h1 * 2)
+      off.add(h1 * 2 + 1)
+    elif st in ("first", "1st", "half1", "start"):
+      off.add(h1 * 2)
+    elif st in ("second", "2nd", "half2", "end"):
+      off.add(h1 * 2 + 1)
+  return sorted(off)
+
+
+def _fetch_oem_single_address(addr_cfg, timeout=8):
+  """Queries OEM AJAX endpoint for a single address and parses queue + today/tomorrow 30m slots."""
+  city = addr_cfg.get("city") or "м. Одеса"
+  street = addr_cfg.get("street") or ""
+  house = addr_cfg.get("house") or ""
+  if not street or not house:
+    return None
+
+  import urllib.parse
+  form_data = urllib.parse.urlencode({
+      "method": "getHomeDiscon",
+      "city": city,
+      "street": street,
+      "house": house,
+  }).encode("utf-8")
+
+  headers = {
+      "User-Agent": (
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+          " AppleWebKit/537.36 (KHTML, like Gecko)"
+          " Chrome/125.0.0.0 Safari/537.36"
+      ),
+      "Accept": "application/json, text/javascript, */*; q=0.01",
+      "Accept-Language": "uk-UA,uk;q=0.9,ru;q=0.8",
+      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+      "X-Requested-With": "XMLHttpRequest",
+      "Referer": OEM_SHUTDOWNS_URL,
+      "Origin": "https://www.dtek-oem.com.ua",
+      "Connection": "close",
+  }
+  req = urllib.request.Request(OEM_AJAX_URL, data=form_data, headers=headers, method="POST")
+  with urllib.request.urlopen(req, timeout=timeout) as resp:
+    raw = resp.read().decode("utf-8", errors="ignore")
+  payload = json.loads(raw)
+  if not isinstance(payload, dict):
+    return None
+
+  # Try to detect queue like "2.1" or "GPV2.1"
+  blob = json.dumps(payload, ensure_ascii=False)
+  qm = re.search(r"\b([1-6]\.[12])\b", blob)
+  q_code = qm.group(1) if qm else None
+
+  today_slots = []
+  tom_slots = []
+  data_node = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+  if isinstance(data_node, dict):
+    for _, day_val in data_node.items():
+      if isinstance(day_val, dict):
+        # Check if keys look like hour slots ("00-01", "07-08", ...)
+        hour_keys = [hk for hk in day_val.keys() if re.match(r"^\s*\d{1,2}\s*[-–—]\s*\d{1,2}\s*$", str(hk))]
+        if len(hour_keys) >= 6:
+          parsed_sls = _parse_oem_day_hours_to_30m(day_val)
+          if not today_slots:
+            today_slots = parsed_sls
+          elif not tom_slots and parsed_sls:
+            tom_slots = parsed_sls
+
+  return {"queue": q_code, "today_slots": today_slots, "tomorrow_slots": tom_slots}
+
+
+def collect_dtek_oem_schedules(source_reports, warnings, now_dt):
+  """Checks dtek-oem.com.ua/ua/shutdowns for direct embedded schedule data or configured queue addresses.
+  Safely skips/warns if WAF/Cloudflare blocks automated requests or no structured schedule is returned."""
+  today_obs = {}
+  tom_obs = {}
+  probe_note = []
+
+  try:
+    page_html = fetch_url_text(OEM_SHUTDOWNS_URL, referer="https://www.dtek-oem.com.ua/ua", timeout=8, retries=1, retry_delay=0.3)
+    fact_obj = _extract_oem_schedule_obj(page_html)
+    if isinstance(fact_obj, dict):
+      data_map = fact_obj.get("data") if isinstance(fact_obj.get("data"), dict) else fact_obj
+      if isinstance(data_map, dict):
+        for q in ALL_QUEUES:
+          q_entry = data_map.get(f"GPV{q}") or data_map.get(q)
+          if isinstance(q_entry, dict):
+            # Look for today / tomorrow keys if present
+            day_keys = sorted(q_entry.keys())
+            if day_keys:
+              t_sls = _parse_oem_day_hours_to_30m(q_entry.get(day_keys[0]))
+              today_obs[q] = {
+                  "source": "dtek_oem_web",
+                  "ts": now_dt.timestamp(),
+                  "slots": set(t_sls),
+                  "no_outage": len(t_sls) == 0,
+                  "is_secondary": False,
+                  "origin": "web",
+              }
+              if len(day_keys) >= 2:
+                tm_sls = _parse_oem_day_hours_to_30m(q_entry.get(day_keys[1]))
+                if tm_sls:
+                  tom_obs[q] = {
+                      "source": "dtek_oem_web",
+                      "ts": now_dt.timestamp(),
+                      "slots": set(tm_sls),
+                      "no_outage": False,
+                      "is_secondary": False,
+                      "origin": "web",
+                  }
+      if today_obs:
+        source_reports["dtek_oem_shutdowns"] = f"ok (fact queues: {len(today_obs)}, tom: {len(tom_obs)})"
+        return today_obs, tom_obs
+      probe_note.append("page loaded, fact structure not found")
+    else:
+      probe_note.append("page loaded, address-only UI (no embedded fact)")
+  except Exception as e:
+    probe_note.append(f"page {type(e).__name__}")
+
+  # Optional address lookup if OEM_QUEUE_ADDRESSES_JSON is provided in env
+  addr_map = dict(OEM_DEFAULT_QUEUE_ADDRESSES)
+  env_addrs = os.environ.get("OEM_QUEUE_ADDRESSES_JSON", "").strip()
+  if env_addrs:
+    try:
+      parsed_env = json.loads(env_addrs)
+      if isinstance(parsed_env, dict):
+        addr_map.update(parsed_env)
+    except Exception:
+      pass
+
+  addr_hits = 0
+  for q_hint, cfg in list(addr_map.items())[:12]:
+    if not isinstance(cfg, dict) or not cfg.get("street") or not cfg.get("house"):
+      continue
+    try:
+      res = _fetch_oem_single_address(cfg, timeout=7)
+      if res and res.get("today_slots") is not None:
+        resolved_q = res.get("queue") if res.get("queue") in ALL_QUEUES else (q_hint if q_hint in ALL_QUEUES else None)
+        if resolved_q:
+          sls = res["today_slots"]
+          today_obs[resolved_q] = {
+              "source": "dtek_oem_addr",
+              "ts": now_dt.timestamp(),
+              "slots": set(sls),
+              "no_outage": len(sls) == 0,
+              "is_secondary": False,
+              "origin": "web",
+          }
+          addr_hits += 1
+          if res.get("tomorrow_slots"):
+            tom_obs[resolved_q] = {
+                "source": "dtek_oem_addr",
+                "ts": now_dt.timestamp(),
+                "slots": set(res["tomorrow_slots"]),
+                "no_outage": False,
+                "is_secondary": False,
+                "origin": "web",
+            }
+    except Exception as e:
+      if len(probe_note) < 3:
+        probe_note.append(f"addr {q_hint}: {type(e).__name__}")
+
+  if addr_hits > 0:
+    source_reports["dtek_oem_shutdowns"] = f"ok (addr queues: {addr_hits}, tom: {len(tom_obs)})"
+    return today_obs, tom_obs
+
+  detail = "; ".join(probe_note[:2]) if probe_note else "address required"
+  source_reports["dtek_oem_shutdowns"] = f"skip ({detail})"
+  return {}, {}
+
+
 def run_consensus_parser():
   t0 = time.monotonic()
   reset_gemini_run_budget(max_calls=6)
@@ -2260,6 +2475,14 @@ def run_consensus_parser():
       else:
         source_reports[nres["name"]] = nres["err_short"]
         warnings.append(f"{nres['name']}: {nres['err_short']} ({nres['err']})")
+
+  oem_today, oem_tomorrow = collect_dtek_oem_schedules(source_reports, warnings, now_dt)
+  for q, obs in oem_today.items():
+    if q in ALL_QUEUES:
+      today_obs_by_q[q].append(obs)
+  for q, obs in oem_tomorrow.items():
+    if q in ALL_QUEUES:
+      tomorrow_obs_by_q[q].append(obs)
 
   alerts_tomorrow = collect_alerts_energy_fast(source_reports, warnings, now_dt)
   for q, sls in alerts_tomorrow.items():
