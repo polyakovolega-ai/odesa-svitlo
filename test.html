@@ -1345,15 +1345,17 @@
     function applyCompareState(enabled) {
       compareEnabled = Boolean(enabled);
       compareWrap.hidden = !compareEnabled;
-      toggleCompareBtn.classList.toggle("cmp-active", compareEnabled);
+      if (toggleCompareBtn) toggleCompareBtn.classList.toggle("cmp-active", compareEnabled);
       try { localStorage.setItem("dtek_cmp_on", compareEnabled ? "1" : "0"); } catch (_) {}
     }
     applyCompareState(compareEnabled);
 
-    toggleCompareBtn.onclick = () => {
-      syncCompareControls(compareQueue, !compareEnabled);
-      render();
-    };
+    if (toggleCompareBtn) {
+      toggleCompareBtn.onclick = () => {
+        syncCompareControls(compareQueue, !compareEnabled);
+        render();
+      };
+    }
 
     function applyCompactMode(enabled) {
       compactMode = Boolean(enabled);
@@ -1907,7 +1909,7 @@
       if (typeof nextEnabled === "boolean") {
         compareEnabled = nextEnabled;
         compareWrap.hidden = !compareEnabled;
-        toggleCompareBtn.classList.toggle("cmp-active", compareEnabled);
+        if (toggleCompareBtn) toggleCompareBtn.classList.toggle("cmp-active", compareEnabled);
         try { localStorage.setItem("dtek_cmp_on", compareEnabled ? "1" : "0"); } catch (_) {}
       }
       cmpSelect.value = compareQueue;
@@ -2927,27 +2929,6 @@
       }
     }
 
-    function renderNextGuaranteedWindow(todayStates, curSlot) {
-      const el = document.getElementById("nextWindowText");
-      const ivs = groupIntervals(todayStates);
-      const greenIvs = ivs.filter(iv => iv.state === 0 && iv.end > curSlot);
-      if (!greenIvs.length) {
-        el.textContent = "до кінця доби не очікується";
-        return;
-      }
-      const first = greenIvs[0];
-      if (curSlot >= first.start && curSlot < first.end) {
-        const remSlots = first.end - curSlot;
-        const nextGreen = greenIvs[1];
-        if (nextGreen) {
-          el.textContent = `зараз до ${slotToTime(first.end)} (${formatDurationHours(remSlots)}), далі ${slotToTime(nextGreen.start)}–${slotToTime(nextGreen.end)}`;
-        } else {
-          el.textContent = `зараз до ${slotToTime(first.end)} (ще ~${formatDurationHours(remSlots)})`;
-        }
-      } else {
-        el.textContent = `з ${slotToTime(first.start)} до ${slotToTime(first.end)} (${formatDurationHours(first.len)})`;
-      }
-    }
 
     function renderCompareBar() {
       if (!compareEnabled) return;
