@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-17T21:21:22+02:00",
+  "updated_at": "2026-12-17T21:24:37+02:00",
   "schedule_changed_at": "2026-12-17T21:21:22+02:00",
   "updated_hour": 21,
   "slot_minutes": 30,
@@ -21,10 +21,10 @@
     "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
-    "tg_xydessa_live": "ok (notices: 1)",
+    "tg_xydessa_live": "ok (notices: 0)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 4/5)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 5/5)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 5/10)",
     "tg_infoxvodokanal": "ok (notices: 1)",
     "tg_odesacityofficial": "ok (notices: 2)",
@@ -570,14 +570,6 @@
       "date": "17.12",
       "time": "20:27",
       "source": "odesa_svitlo_svet1"
-    },
-    {
-      "category": "water",
-      "title": "Инфоксводоканал: Аварийное отключение воды в поселке Лески Одесского района 18 декабря 2026 ⏰ с 00:15 до 23:30",
-      "text": "Инфоксводоканал:\nАварийное отключение воды в поселке Лески Одесского района 18 декабря 2026 ⏰ с 00:15 до 23:30\nПросим заблаговременно позаботиться о необходимом запасе воды на период проведения ремонтных работ.",
-      "date": "17.12",
-      "time": "20:00",
-      "source": "xydessa_live"
     },
     {
       "category": "water",
