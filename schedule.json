@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-17T03:11:28+02:00",
+  "updated_at": "2026-12-17T03:21:40+02:00",
   "schedule_changed_at": "2026-12-17T01:50:56+02:00",
   "updated_hour": 3,
   "slot_minutes": 30,
@@ -15,15 +15,15 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=6, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)"
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)",
+    "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=6, tables=0)"
   ],
   "sources": {
-    "tg_xydessa_live": "ok (notices: 1)",
-    "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/2)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/8)",
+    "tg_xydessa_live": "ok (notices: 0)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/9)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
+    "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/2)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/8)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
@@ -574,14 +574,6 @@
     ]
   },
   "notices": [
-    {
-      "category": "water",
-      "title": "Отключения воды: ЛЮСТДОРФСЬКА ДОРОГА ВУЛ., С.Шелухіна,Наукова,частково",
-      "text": "Отключения воды:\nЛЮСТДОРФСЬКА ДОРОГА ВУЛ., С.Шелухіна,Наукова,частково\nОТКЛЮЧЕНИЕ: 16.12.2026  10:50\nВКЛЮЧЕНИЕ: 16.12.2026  23:55\nБІЛЬШОВИК Ж/М,\nОТКЛЮЧЕНИЕ: 16.12.2026  23:00\nВКЛЮЧЕНИЕ: 17.12.2026  05:00",
-      "date": "16.12",
-      "time": "23:18",
-      "source": "xydessa_live"
-    },
     {
       "category": "power",
       "title": "Завтра з 8:00 до 17:00 енергетики виконають невідкладні ремонти обладнання.",
