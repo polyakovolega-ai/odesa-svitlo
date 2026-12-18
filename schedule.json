@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-18T14:31:13+02:00",
+  "updated_at": "2026-12-18T14:41:05+02:00",
   "schedule_changed_at": "2026-12-18T08:31:45+02:00",
   "updated_hour": 14,
   "slot_minutes": 30,
@@ -22,15 +22,15 @@
   "sources": {
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/5)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
-    "tg_xydessa_live": "ok (notices: 0)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/7)",
+    "tg_xydessa_live": "ok (notices: 0)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/15)",
-    "tg_infoxvodokanal": "ok (notices: 1)",
     "tg_odesacityofficial": "ok (notices: 0)",
+    "tg_infoxvodokanal": "ok (notices: 1)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
-    "tg_xydessa": "458\nА\nРадужный 13 дом, кто запустил в\nпарадную голубя погреться, можете\nего уже убирать, он здох и воняєт!\nСкиньте им в домовой чат, атояне\nзнаю как туда попасть... О\n| ть 1 є а б тем б аа 4 И > || я\nРе пото Г\n| ій . - - $ Г 4 у"
+    "tg_xydessa": "458\nА\n| ть 1 є а б тем б аа 4 И > || я\nРе пото Г\n| ій . - - $ Г 4 у"
   },
   "queues_30m": {
     "1.1": [
