@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-18T04:28:14+02:00",
+  "updated_at": "2026-12-18T04:31:24+02:00",
   "schedule_changed_at": "2026-12-18T00:01:42+02:00",
   "updated_hour": 4,
   "slot_minutes": 30,
@@ -16,15 +16,15 @@
   ],
   "warnings": [
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=7, tables=0)",
-    "tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны (imgs=8, tables=0)"
+    "tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны (imgs=8, tables=0)",
+    "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=7, tables=0)"
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 1)",
     "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/2)",
     "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/22)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/7)",
     "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/8)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/7)",
     "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 1)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
