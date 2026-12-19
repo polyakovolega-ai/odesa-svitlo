@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-19T07:11:16+02:00",
+  "updated_at": "2026-12-19T07:21:05+02:00",
   "schedule_changed_at": "2026-12-19T07:11:16+02:00",
   "updated_hour": 7,
   "slot_minutes": 30,
@@ -19,24 +19,24 @@
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)",
     "tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны (imgs=8, tables=0)",
+    "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
+    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 0)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
-    "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/8)",
     "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/16)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
+    "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/8)",
     "tg_odesacityofficial": "ok (notices: 1)",
+    "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)",
+    "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
+    "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
   },
   "samples": {
     "tg_xydessa": "⚡ График отключений света на: 19 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\nМ ДТ И НИ ИМ\n== у — $ &\n- ; М -\nАг ИКИ |\nз б. = й |"
