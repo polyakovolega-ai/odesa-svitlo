@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-19T06:54:29+02:00",
+  "updated_at": "2026-12-19T07:01:32+02:00",
   "schedule_changed_at": "2026-12-19T06:54:29+02:00",
-  "updated_hour": 6,
+  "updated_hour": 7,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_7_of_8_sources",
