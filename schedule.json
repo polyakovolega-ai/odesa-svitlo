@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-19T18:50:59+02:00",
+  "updated_at": "2026-12-19T18:56:46+02:00",
   "schedule_changed_at": "2026-12-19T14:51:13+02:00",
   "updated_hour": 18,
   "slot_minutes": 30,
@@ -24,14 +24,14 @@
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "tg_xydessa_live": "ok (notices: 0)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/10)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/15)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/7)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/15)",
     "tg_odesacityofficial": "ok (notices: 1)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
-    "tg_xydessa": "її № 5\nхоче продати фо\n4 стратегічний › = «зе\nпі у Чорноморську -\n, ч- \"Р 74-Е\nР у ж\nШ.“ у —\nІ | 22\nААА\n\"Й 4 < Рем\nй в ГА - © »\nчто», ие, ЇЇ\n= =. . зво 1%"
+    "tg_xydessa": "М ДТ И НИ ИМ\n== у — $ &\n- ; М -\nАг ИКИ |\nз б. = й |\nїї № 5\nхоче продати фо\n4 стратегічний › = «зе\nпі у Чорноморську -\n, ч- \"Р 74-Е\nР у ж\nШ.“ у —\nІ | 22\nААА\n\"Й 4 < Рем\nй в ГА - © »\nчто», ие, ЇЇ\n= =. . зво 1%"
   },
   "queues_30m": {
     "1.1": [
