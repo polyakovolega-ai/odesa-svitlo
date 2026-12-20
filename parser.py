@@ -79,6 +79,17 @@ NO_OUTAGE_RE = re.compile(
     re.I,
 )
 
+GLOBAL_CANCEL_RE = re.compile(
+    r"(?:відключенн\w*\s+(?:на\s+сьогодні\s+|до\s+кінця\s+доби\s+)?скасован\w*"
+    r"|відключення\s+скасовано"
+    r"|отключени\w*\s+(?:на\s+сегодня\s+|до\s+конца\s+(?:дня|суток)\s+)?отменен\w*"
+    r"|скасувал\w*\s+(?:графік\w*|відключенн\w*)"
+    r"|отменил\w*\s+(?:график\w*|отключени\w*)"
+    r"|до\s+кінця\s+(?:доби|дня)\s+без\s+відключ\w*"
+    r"|до\s+конца\s+(?:дня|суток)\s+без\s+отключ\w*)",
+    re.I,
+)
+
 QUEUE_LIST_RE = re.compile(
     r"(?:черг[аиуі]|очеред[ьи]|групп[аы]|gpv|гпв)?\s*([1-6]\.[12](?:\s*(?:,|та|і|й|&|/|;|\s+)\s*[1-6]\.[12])*)(?:\s*(?:черг[аиуі]|очеред[ьи]|групп[аы]))?",
     re.I,
@@ -565,6 +576,30 @@ def deduplicate_notices(notices_list, limit=15):
     if len(unique) >= limit:
       break
   return unique
+
+
+
+def detect_global_today_cancel(entries, now_dt):
+  """Returns latest timestamp (float) of today's global outage cancellation post, or 0.0."""
+  latest_ts = 0.0
+  for e in entries[-25:]:
+    post_dt = e.get("dt")
+    txt = e.get("text") or ""
+    if not txt or post_dt is None:
+      continue
+    if post_dt.date() != now_dt.date():
+      continue
+    age_hours = (now_dt - post_dt).total_seconds() / 3600.0
+    if age_hours > 12.0 or age_hours < -1.0:
+      continue
+    norm_txt = normalize_hashtags_for_matching(txt)
+    if TOMORROW_HEADER_RE.search(norm_txt) and not TODAY_WORD_RE.search(norm_txt):
+      continue
+    if GLOBAL_CANCEL_RE.search(norm_txt):
+      ts_val = post_dt.timestamp()
+      if ts_val > latest_ts:
+        latest_ts = ts_val
+  return latest_ts
 
 
 def evaluate_emergency_status(entries, now_dt, current_best):
@@ -1476,6 +1511,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
   is_backup = str(tag).upper() == "BACKUP"
   local_notices = []
   local_emergency = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
+  local_global_cancel_ts = 0.0
   try:
     raw_html = fetch_url_text(url, referer="https://t.me/", timeout=9, retries=2, retry_delay=0.4)
     entries = extract_tg_entries(raw_html)
@@ -1485,6 +1521,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
       collect_notice_from_entry(e, pretty_src, local_notices, now_dt)
 
     local_emergency = evaluate_emergency_status(entries, now_dt, local_emergency)
+    local_global_cancel_ts = detect_global_today_cancel(entries, now_dt)
     tomorrow_obs = extract_tomorrow_obs_from_entries(entries, now_dt, source_name=name, is_secondary=is_backup)
 
     recent_candidates = []
@@ -1550,6 +1587,15 @@ def fetch_tg_source_worker(src, tag, now_dt):
           # Текстовые прогнозы на завтра уже разобраны в extract_tomorrow_obs_from_entries
           continue
       elif e.get("images"):
+        norm_caption = normalize_hashtags_for_matching(e_text)
+        if text_is_for_today and norm_caption and GLOBAL_CANCEL_RE.search(norm_caption):
+          for q in ALL_QUEUES:
+            e_no_out[q] = max(e_no_out[q], 3)
+          if e_text:
+            text_snippets.append(e_text)
+          if e_ts > local_global_cancel_ts:
+            local_global_cancel_ts = e_ts
+          continue
         img_urls_seen += len(e["images"])
         if img_downloads < 8:
           for img_url in e["images"][:1]:
@@ -1687,6 +1733,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
         "sample": "\n".join(text_snippets)[:500] if name in ("tg_Sila_GO", "tg_xydessa") and text_snippets else "",
         "notices": local_notices,
         "emergency": local_emergency,
+        "global_cancel_ts": local_global_cancel_ts,
     }
   except Exception as e:
     return {
@@ -1704,6 +1751,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
         "err_short": f"err: {type(e).__name__}",
         "notices": local_notices,
         "emergency": local_emergency,
+        "global_cancel_ts": local_global_cancel_ts,
     }
 
 def fetch_notices_only_worker(src, now_dt):
@@ -1932,6 +1980,7 @@ def apply_tg_worker_result(
     warnings,
     notices_bucket,
     emergency_state,
+    global_cancel_state=None,
 ):
   name = res["name"]
   notices_bucket.extend(res.get("notices") or [])
@@ -1940,6 +1989,9 @@ def apply_tg_worker_result(
   if em.get("ts", 0.0) > emergency_state.get("ts", 0.0):
     emergency_state.clear()
     emergency_state.update(em)
+  gc_ts = float(res.get("global_cancel_ts") or 0.0)
+  if isinstance(global_cancel_state, dict) and gc_ts > float(global_cancel_state.get("ts") or 0.0):
+    global_cancel_state["ts"] = gc_ts
 
   if not res["ok"]:
     source_reports[name] = res["err_short"]
@@ -2236,6 +2288,7 @@ def run_consensus_parser():
   warnings = []
   notices_bucket = []
   emergency_state = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
+  global_cancel_state = {"ts": 0.0}
   total_matched = 0
   primary_today_sources = 0
 
@@ -2281,7 +2334,7 @@ def run_consensus_parser():
       b_futs = [pool.submit(fetch_tg_source_worker, bsrc, "BACKUP", now_dt) for bsrc in BACKUP_TG_SOURCES]
       for f in as_completed(b_futs):
         total_matched += apply_tg_worker_result(
-            f.result(), today_obs_by_q, tomorrow_obs_by_q, source_reports, samples, warnings, notices_bucket, emergency_state
+            f.result(), today_obs_by_q, tomorrow_obs_by_q, source_reports, samples, warnings, notices_bucket, emergency_state, global_cancel_state
         )
 
   cur_slot = now_dt.hour * 2 + (1 if now_dt.minute >= 30 else 0)
@@ -2315,6 +2368,20 @@ def run_consensus_parser():
         cutoff_slot=cur_slot,
         preserve_past=has_prev_same_day_schedule,
     )
+    if global_cancel_state.get("ts", 0.0) > 0.0 and prev_is_same_day:
+      prev_chg_dt = None
+      try:
+        raw_chg = existing_data.get("schedule_changed_at") or existing_data.get("updated_at")
+        if raw_chg:
+          prev_chg_dt = datetime.fromisoformat(str(raw_chg))
+      except Exception:
+        prev_chg_dt = None
+      prev_chg_ts = prev_chg_dt.timestamp() if prev_chg_dt is not None else 0.0
+      max_obs_ts = max((o.get("ts") or 0.0) for o in obs_q) if obs_q else 0.0
+      if global_cancel_state["ts"] >= max_obs_ts - 60 and global_cancel_state["ts"] >= prev_chg_ts - 60:
+        merged_sls = [s for s in merged_sls if s < cur_slot]
+        if not merged_sls and q not in no_outage_confirmed:
+          no_outage_confirmed.append(q)
     confirmed_slots[q] = merged_sls
     if not merged_sls and is_explicit_no_out:
       no_outage_confirmed.append(q)
@@ -2402,6 +2469,12 @@ def run_consensus_parser():
   )
   schedule_changed_at = now_str if schedule_changed else prev_changed_at
 
+  global_cancel_applied = bool(
+      global_cancel_state.get("ts", 0.0) > 0.0
+      and prev_is_same_day
+      and all(len(confirmed_slots.get(q, [])) == 0 or max(confirmed_slots.get(q, [])) < cur_slot for q in ALL_QUEUES)
+  )
+
   result = {
       "updated_at": now_str,
       "schedule_changed_at": schedule_changed_at,
@@ -2409,6 +2482,7 @@ def run_consensus_parser():
       "slot_minutes": 30,
       "region": "Odesa",
       "status": f"consensus_{active_sources}_of_{len(source_reports)}_sources",
+      "preliminary_cancel_today": global_cancel_applied,
       "emergency": {
           "active": bool(emergency_state.get("active")),
           "text": emergency_state.get("text", ""),
@@ -2450,4 +2524,4 @@ def run_consensus_parser():
 
 
 if __name__ == "__main__":
-  run_consensus_parser()
+  run_consensus_parser() 
