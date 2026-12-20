@@ -220,6 +220,7 @@ UA_DATE_SPAN_RE = re.compile(
 
 
 def normalize_hashtags_for_matching(text):
+  """Убирает # и _ для поиска слов, но СОХРАНЯЕТ переносы строк."""
   if not text:
     return ""
   s = re.sub(r"#", " ", text)
@@ -238,10 +239,12 @@ def get_kyiv_now():
 
 
 def slots_to_hours(slots):
+  """Преобразует 30-минутные слоты (0..47) в часовые (0..23) для обратной совместимости."""
   return sorted({s // 2 for s in slots if isinstance(s, int) and 0 <= s < 48})
 
 
 def hours_to_slots(hours):
+  """Преобразует часовые слоты (0..23) в 30-минутные (0..47)."""
   res = set()
   for h in hours or []:
     if isinstance(h, int) and 0 <= h < 24:
@@ -251,6 +254,8 @@ def hours_to_slots(hours):
 
 
 def merge_slots_preserving_past(prev_sls, new_sls, cutoff_slot, preserve_past=True):
+  """Сохраняет уже прошедшие слоты суток (< cutoff_slot) из предыдущего schedule.json,
+  обновляя только текущий и будущие слоты (>= cutoff_slot)."""
   clean_new = {s for s in (new_sls or []) if isinstance(s, int) and 0 <= s < 48}
   if not preserve_past or cutoff_slot <= 0:
     return sorted(clean_new)
@@ -292,6 +297,7 @@ def is_post_for_today(text, now_dt, post_dt=None):
     age_hours = (now_dt - post_dt).total_seconds() / 3600.0
     if age_hours > 20:
       return False
+    # После полуночи вечерний пост со вчерашней датой и пометкой "на завтра, DD.MM" уже относится к сегодняшнему дню
     if post_dt.date() < now_dt.date() and not (has_today_date and age_hours <= 12):
       return False
 
@@ -308,6 +314,7 @@ def is_post_for_today(text, now_dt, post_dt=None):
 
 
 def extract_tomorrow_obs_from_entries(entries, now_dt, source_name="tg", is_secondary=False):
+  """Извлекает последнее текстовое расписание на завтра по каждой очереди (без склейки старых и новых постов)."""
   tomorrow_dt = now_dt.date() + timedelta(days=1)
   tom_d, tom_m = tomorrow_dt.day, tomorrow_dt.month
   tom_obs = {}
@@ -413,6 +420,7 @@ def is_notice_text_outdated(text, now_dt):
 
 
 def clean_notice_text(raw_text):
+  """Очищает текст оповещения: убирает рекламу, подписи каналов (до фильтра мата) и лишние хэштеги."""
   if not raw_text:
     return ""
   kept_lines = []
@@ -433,6 +441,7 @@ def clean_notice_text(raw_text):
 
 
 def classify_notice(text, default_category=None):
+  """Изолированный классификатор городских оповещений с фильтром мата и бытового мусора."""
   if not text or len(text) < 20:
     return None
   norm_txt = normalize_hashtags_for_matching(text)
@@ -569,7 +578,9 @@ def deduplicate_notices(notices_list, limit=15):
   return unique
 
 
+
 def detect_global_today_cancel(entries, now_dt):
+  """Returns latest timestamp (float) of today's global outage cancellation post, or 0.0."""
   latest_ts = 0.0
   for e in entries[-50:]:
     post_dt = e.get("dt")
@@ -741,7 +752,6 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None, post_dt=None):
     log_msg("WARN", f"Gemini fallback error: {type(e).__name__}: {e}")
     return None, None, None
 
-
 def fetch_url_text(url, referer=None, timeout=9, retries=2, retry_delay=0.5):
   headers = {
       "User-Agent": (
@@ -794,6 +804,7 @@ def run_tesseract(img_bytes, psm="6"):
   except Exception as e:
     log_msg("WARN", f"OCR error: {type(e).__name__}: {e}")
   return ""
+
 
 
 HEADER_META_LINE_RE = re.compile(
@@ -917,6 +928,10 @@ def _crop_header_for_ocr(im, y_cut, invert_dark=False):
 
 
 def parse_schedule_table_image(img_bytes):
+  """Универсальный пиксельный парсер таблиц графиков 12x24 (на чистом Pillow, без numpy).
+  Поддерживает тёмную тепловую карту («Сила Громади», вкл. приглушённое прошлое),
+  светлые таблицы ДТЕК с молниями и подсветкой, «Одесса как она есть» и таблицы с якорями.
+  """
   global _PIL_WARNED
   try:
     from PIL import Image
@@ -948,6 +963,7 @@ def parse_schedule_table_image(img_bytes):
   sample_lums = gray[::16]
   mean_lum = sum(sample_lums) / float(len(sample_lums) or 1)
 
+  # --- Ветка 1: Тёмная тепловая карта (Сила Громади) ---
   if mean_lum < 105.0:
     step_x = 2
     samples_x = (w + step_x - 1) // step_x
@@ -1035,6 +1051,7 @@ def parse_schedule_table_image(img_bytes):
     if valid_cells / float(total_cells) < 0.85:
       return None
 
+    # Отрезаем полоску цифр «00 01 02 ... 24» прямо над сеткой, оставляя шапку с датой
     header_cut = max(40, int(y_top - row_h * 0.72))
     orig_cut = int(round(header_cut / scale_ratio))
     return {
@@ -1045,6 +1062,7 @@ def parse_schedule_table_image(img_bytes):
         "header_bytes": _crop_header_for_ocr(orig_im, orig_cut, invert_dark=True),
     }
 
+  # --- Ветка 2: Светлые таблицы с сеткой 12x24 (ДТЕК / Одесса как она есть / Якоря) ---
   cands_y = _detect_thin_lines_1d(gray, w, h, horizontal=True)
   y_seq, y_err, y_hits = _find_even_grid_lines(cands_y, 13, max(16.0, h * 0.03), h * 0.085)
   if not y_seq or y_hits < 11 or y_err > 18.0:
@@ -1144,6 +1162,7 @@ def parse_schedule_table_image(img_bytes):
     return None
 
   est_row_h = (y1 - y0) / 12.0
+  # Ищем верхнюю границу таблицы (над строкой «00-01 .. 23-24»), чтобы в шапку попал только заголовок с датой
   top_border_cands = [cy for cy in cands_y if (y0 - est_row_h * 2.4) <= cy <= (y0 - est_row_h * 0.9)]
   if top_border_cands:
     header_cut = max(32, top_border_cands[-1] - 1)
@@ -1160,6 +1179,7 @@ def parse_schedule_table_image(img_bytes):
 
 
 def _extract_primary_dates_ignoring_meta(text):
+  """Извлекает даты из текста/шапки, по возможности игнорируя строки вида «Оновлено 15.12 22:00»."""
   if not text:
     return []
   primary_lines = []
@@ -1183,6 +1203,9 @@ def _extract_primary_dates_ignoring_meta(text):
 
 
 def resolve_image_schedule_day(post_text, post_dt, now_dt, header_bytes=b"", header_ocr_text=None):
+  """Определяет целевой день для картинки с графиком: 'today', 'tomorrow' или 'ignore'.
+  Порядок: 1) подпись поста -> 2) OCR только верхней шапки картинки -> 3) защитный фильтр по времени.
+  """
   today_date = now_dt.date()
   tomorrow_date = today_date + timedelta(days=1)
   yesterday_date = today_date - timedelta(days=1)
@@ -1201,6 +1224,7 @@ def resolve_image_schedule_day(post_text, post_dt, now_dt, header_bytes=b"", hea
   if is_post_yesterday and age_hours is not None and age_hours > 15:
     return "ignore"
 
+  # 1. Быстрая проверка по тексту поста
   head = "\n".join((post_text or "").splitlines()[:8])
   norm_head = normalize_hashtags_for_matching(head)
   text_dates = _extract_primary_dates_ignoring_meta(head)
@@ -1226,12 +1250,14 @@ def resolve_image_schedule_day(post_text, post_dt, now_dt, header_bytes=b"", hea
     if has_tom_word:
       return "today"
 
+  # 2. OCR только верхней шапки картинки (подвал «Обновлено вчера» отрезан)
   hdr_txt = header_ocr_text
   if hdr_txt is None and header_bytes:
     hdr_txt = run_tesseract(header_bytes, psm="6")
   if hdr_txt:
     norm_hdr = normalize_hashtags_for_matching(hdr_txt)
     hdr_dates = _extract_primary_dates_ignoring_meta(hdr_txt)
+    # Если в шапке всё же попали обе даты (прогноз на завтра + дата обновления сегодня), прогноз всегда позже
     if tomorrow_dm in hdr_dates:
       return "tomorrow" if not is_post_yesterday else "ignore"
     if today_dm in hdr_dates:
@@ -1241,6 +1267,7 @@ def resolve_image_schedule_day(post_text, post_dt, now_dt, header_bytes=b"", hea
     if TOMORROW_HEADER_RE.search(norm_hdr):
       return "today" if is_post_yesterday else "tomorrow"
 
+  # 3. Защита: вечерняя картинка без распознанной даты (после 18:00) не должна перезаписывать «сегодня»
   if is_post_yesterday:
     return "ignore"
   if post_dt is not None and post_dt.hour >= 18:
@@ -1338,6 +1365,7 @@ def html_to_clean_text(raw_html):
 
 
 def time_range_to_slots(sh, sm, eh, em):
+  """Переводит интервал HH:MM - HH:MM в точные 30-минутные слоты (0..47) без округления до часа."""
   if not (0 <= sh <= 24 and 0 <= sm < 60 and 0 <= eh <= 24 and 0 <= em < 60):
     return []
   start_min = sh * 60 + sm
@@ -1424,6 +1452,7 @@ def extract_intervals_and_no_outage(clean_text):
         for q in q_list:
           explicit_no_outage[q] += 3 if is_fresh_update else 2
       elif len(tail.strip(" :—–-•")) <= 18:
+        # Заголовок блока очереди без времени в этой строке (время идёт списком на следующих строках)
         active_block_queues = q_list
     elif active_block_queues:
       cleaned_bullet = re.sub(r"\(\s*\d+(?:[\.,]\d+)?\s*(?:год|час)\w*\s*\)", " ", line_s, flags=re.I)
@@ -1516,6 +1545,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
       if has_imgs and not OFFTOPIC_NOTICE_RE.search(norm_t):
         img_photo_candidates.append(e)
 
+    # Ограничиваем число постов с картинками, чтобы парсер оставался быстрым
     today_text_entries = [
         e for e in recent_candidates
         if is_post_for_today(e["text"], now_dt, post_dt=e.get("dt"))
@@ -1554,6 +1584,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
         if text_is_for_today and e_text:
           text_snippets.append(e_text)
         if not text_is_for_today:
+          # Текстовые прогнозы на завтра уже разобраны в extract_tomorrow_obs_from_entries
           continue
       elif e.get("images"):
         norm_caption = normalize_hashtags_for_matching(e_text)
@@ -1571,6 +1602,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
             try:
               img_downloads += 1
               img_bytes = fetch_image_bytes(img_url)
+              # 1) Быстрый и точный пиксельный парсер таблиц 12x24 (Pillow)
               table_res = parse_schedule_table_image(img_bytes)
               if table_res is not None:
                 target_day = resolve_image_schedule_day(
@@ -1589,6 +1621,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
                 if target_day == "today" and e_text:
                   text_snippets.append(e_text)
               else:
+                # 2) Запасной путь для нестандартных графиков/скриншотов: Gemini -> Tesseract
                 post_fresh_enough = True
                 if e_dt is not None:
                   age_h_img = (now_dt - e_dt).total_seconds() / 3600.0
@@ -1652,6 +1685,8 @@ def fetch_tg_source_worker(src, tag, now_dt):
       if target_day != "today":
         continue
 
+      # Внутри одного канала более свежий пост ЗАМЕНЯЕТ старый по каждой очереди (а не склеивает их),
+      # при этом для текстовых обновлений аккуратно сохраняются утренние слоты до времени поста.
       post_cutoff = (e_dt.hour * 2 + (1 if e_dt.minute >= 30 else 0)) if (e_dt is not None and e_dt.date() == now_dt.date()) else 0
 
       for q in ALL_QUEUES:
@@ -1719,8 +1754,8 @@ def fetch_tg_source_worker(src, tag, now_dt):
         "global_cancel_ts": local_global_cancel_ts,
     }
 
-
 def fetch_notices_only_worker(src, now_dt):
+  """Забирает только городские оповещения (вода, газ, транспорт, адресные ремонты), не касаясь графиков."""
   name = src["name"]
   url = src["url"]
   label = src.get("label") or name.replace("tg_", "")
@@ -1756,6 +1791,7 @@ def fetch_alerts_single_queue(q, check_tomorrow=False):
 
 
 def collect_alerts_energy_fast(source_reports, warnings, now_dt):
+  """Опрос alerts.energy только для расписания на завтра (не вмешивается в сегодняшний график)."""
   check_tomorrow = now_dt.hour >= 17
   if not check_tomorrow:
     source_reports["alerts_energy_queues"] = "skip (tomorrow_only_after_17)"
@@ -1818,8 +1854,8 @@ def load_previous_same_day_slots(today_prefix, existing_data=None):
     return {}
 
 
-CONSENSUS_FRESHNESS_WINDOW_SEC = 45 * 60
-CONSENSUS_NEW_WAVE_GAP_SEC = 25 * 60
+CONSENSUS_FRESHNESS_WINDOW_SEC = 45 * 60  # 45 хв — вікно свіжості між каналами
+CONSENSUS_NEW_WAVE_GAP_SEC = 25 * 60      # 25 хв — поріг нової хвилі оновлення при розбіжності 2 джерел
 
 
 def resolve_consensus_for_queue(
@@ -1827,9 +1863,13 @@ def resolve_consensus_for_queue(
     freshness_window_sec=CONSENSUS_FRESHNESS_WINDOW_SEC,
     new_wave_gap_sec=CONSENSUS_NEW_WAVE_GAP_SEC,
 ):
+  """Честное голосование между каналами (1 канал = 1 голос) с окном свежести.
+  Возвращает (confirmed_slots, single_hints, explicit_no_outage, active_sources_count).
+  """
   if not obs_list:
     return [], [], False, 0
 
+  # Не более 1 голоса от каждого источника (берём самый свежий)
   by_source = {}
   for o in obs_list:
     src_name = o.get("source") or ""
@@ -1838,6 +1878,9 @@ def resolve_consensus_for_queue(
       by_source[src_name] = o
   deduped = list(by_source.values())
 
+  # Фильтр свежести: отбрасываем посты старше самого свежего более чем на freshness_window_sec.
+  # Источники без метки времени (например alerts.energy) присоединяются к свежей группе как 1 голос,
+  # не вытесняя телеграм-каналы.
   timed = [o for o in deduped if (o.get("ts") or 0.0) > 0.0]
   if timed:
     max_ts = max(o["ts"] for o in timed)
@@ -1868,6 +1911,7 @@ def resolve_consensus_for_queue(
 
   single_hints = sorted(s for s, cnt in slot_counts.items() if cnt == 1)
 
+  # Ровно 2 свежих источника
   if n == 2:
     a, b = active[0], active[1]
     sls_a = sorted({s for s in (a.get("slots") or []) if isinstance(s, int) and 0 <= s < 48})
@@ -1875,11 +1919,13 @@ def resolve_consensus_for_queue(
     if sls_a == sls_b:
       return sls_a, [], bool(no_outage_count == 2 and not sls_a), 2
 
+    # Если один источник основной, а второй вспомогательный (backup / alerts.energy без времени) — приоритет у основного
     if bool(a.get("is_secondary")) != bool(b.get("is_secondary")):
       prim = a if not a.get("is_secondary") else b
       prim_sls = sorted({s for s in (prim.get("slots") or []) if isinstance(s, int) and 0 <= s < 48})
       return prim_sls, single_hints, bool(prim.get("no_outage") and not prim_sls), 2
 
+    # Если разница между 2 основными каналами >= 25 мин — более свежий уже получил новую волну ДТЕК
     ta = a.get("ts") or 0.0
     tb = b.get("ts") or 0.0
     if ta > 0.0 and tb > 0.0 and abs(ta - tb) >= new_wave_gap_sec:
@@ -1887,14 +1933,17 @@ def resolve_consensus_for_queue(
       newer_sls = sorted({s for s in (newer.get("slots") or []) if isinstance(s, int) and 0 <= s < 48})
       return newer_sls, single_hints, bool(newer.get("no_outage") and not newer_sls), 2
 
+    # Иначе оба поста из одной волны (< 25 мин) — берём пересечение, где совпали оба канала
     agreed = sorted(s for s, cnt in slot_counts.items() if cnt >= 2)
     if agreed:
       return agreed, single_hints, False, 2
 
+    # Полное расхождение (например один канал «без відключень», другой со слотами) — берём более свежий
     newer = a if ta >= tb else b
     newer_sls = sorted({s for s in (newer.get("slots") or []) if isinstance(s, int) and 0 <= s < 48})
     return newer_sls, single_hints, bool(newer.get("no_outage") and not newer_sls), 2
 
+  # 3 и более свежих источников: строгое большинство (>= (n // 2) + 1)
   majority = (n // 2) + 1
   if no_outage_count >= majority:
     return [], single_hints, True, n
@@ -1903,6 +1952,7 @@ def resolve_consensus_for_queue(
   if confirmed:
     return confirmed, single_hints, False, n
 
+  # На случай чётного количества (например 2 против 2 из 4 источников)
   if n >= 4:
     half_agreed = sorted(s for s, cnt in slot_counts.items() if cnt >= 2)
     if half_agreed:
@@ -1911,6 +1961,7 @@ def resolve_consensus_for_queue(
   if no_outage_count >= 2:
     return [], single_hints, True, n
 
+  # Крайний случай полного 3-стороннего расхождения без пересечений — берём самый свежий основной источник
   active_sorted = sorted(
       active,
       key=lambda o: (0 if not o.get("is_secondary") else 1, -(o.get("ts") or 0.0)),
@@ -1976,7 +2027,6 @@ def apply_tg_worker_result(
       tomorrow_obs_by_q[q].append(obs)
 
   return matched_q_count
-
 
 FIREBASE_DB_URL = "https://odesa-svitlo-default-rtdb.europe-west1.firebasedatabase.app"
 
@@ -2050,6 +2100,7 @@ def send_fcm_push_notifications(
     if not isinstance(state_all, dict):
       state_all = {}
 
+    # Prune state days older than 2 days
     keep_dates = {
         today_prefix,
         tomorrow_prefix,
@@ -2121,6 +2172,7 @@ def send_fcm_push_notifications(
         rem_mins = 15
       rem_mins = max(5, min(60, rem_mins))
 
+      # 1. Emergency outage started
       if cur_em_active and not prev_em_active:
         em_key = f"em_{sub_id}_{em_time.replace(':', '')}"
         if not day_state.get(em_key):
@@ -2129,6 +2181,7 @@ def send_fcm_push_notifications(
             day_state[em_key] = True
             state_dirty = True
 
+      # 2. Today's schedule changed for this queue (compare only current & future slots)
       prev_same_day = bool(isinstance(existing_data, dict) and str(existing_data.get("updated_at", "")).startswith(today_prefix))
       prev_future_q = [s for s in (prev_today_norm.get(q) or []) if s >= cur_slot]
       new_future_q = [s for s in (confirmed_slots.get(q) or []) if s >= cur_slot]
@@ -2147,6 +2200,7 @@ def send_fcm_push_notifications(
             day_state[chg_key] = True
             state_dirty = True
 
+      # 3. Tomorrow's schedule published or changed for this queue
       new_tom_q = tomorrow_slots.get(q) if isinstance(tomorrow_slots, dict) else None
       prev_tom_q = prev_tom_norm.get(q) if isinstance(prev_tom_norm, dict) else None
       if new_tom_q and new_tom_q != prev_tom_q:
@@ -2164,6 +2218,7 @@ def send_fcm_push_notifications(
             day_state[tom_key] = True
             state_dirty = True
 
+      # 4. Upcoming outage / power restore reminder
       q_states = [0] * 48
       for s in confirmed_slots.get(q, []):
         if isinstance(s, int) and 0 <= s < 48:
@@ -2273,6 +2328,7 @@ def run_consensus_parser():
 
   recognized_queues_count = sum(1 for q in ALL_QUEUES if len(today_obs_by_q[q]) > 0)
 
+  # Если основных источников с графиком на сегодня меньше 2 (или мало очередей), подключаем резервные каналы для сверки
   if total_matched == 0 or recognized_queues_count < 6 or primary_today_sources < 2:
     with ThreadPoolExecutor(max_workers=4) as pool:
       b_futs = [pool.submit(fetch_tg_source_worker, bsrc, "BACKUP", now_dt) for bsrc in BACKUP_TG_SOURCES]
@@ -2313,6 +2369,14 @@ def run_consensus_parser():
         preserve_past=has_prev_same_day_schedule,
     )
     if global_cancel_state.get("ts", 0.0) > 0.0 and prev_is_same_day:
+      prev_chg_dt = None
+      try:
+        raw_chg = existing_data.get("schedule_changed_at") or existing_data.get("updated_at")
+        if raw_chg:
+          prev_chg_dt = datetime.fromisoformat(str(raw_chg))
+      except Exception:
+        prev_chg_dt = None
+      prev_chg_ts = prev_chg_dt.timestamp() if prev_chg_dt is not None else 0.0
       max_obs_ts = max((o.get("ts") or 0.0) for o in obs_q) if obs_q else 0.0
       if (total_matched == 0) or (global_cancel_state["ts"] >= max_obs_ts - 60):
         merged_sls = [s for s in merged_sls if s < cur_slot]
@@ -2345,6 +2409,7 @@ def run_consensus_parser():
     if isinstance(existing_data.get("no_outage_queues"), list):
       no_outage_confirmed = existing_data["no_outage_queues"]
 
+  # Консенсусное голосование по графику на завтра (без слепой склейки каналов)
   tomorrow_slots = {}
   for q in ALL_QUEUES:
     tom_obs_q = tomorrow_obs_by_q.get(q) or []
@@ -2411,11 +2476,22 @@ def run_consensus_parser():
       if not confirmed_slots[q] and q not in no_outage_confirmed:
         no_outage_confirmed.append(q)
 
+  sticky_cancel = bool(
+      prev_is_same_day
+      and existing_data.get("preliminary_cancel_today") is True
+      and total_matched == 0
+  )
+  if sticky_cancel:
+    for q in ALL_QUEUES:
+      confirmed_slots[q] = [s for s in confirmed_slots.get(q, []) if s < cur_slot]
+      if not confirmed_slots[q] and q not in no_outage_confirmed:
+        no_outage_confirmed.append(q)
+
   global_cancel_applied = bool(
-      force_cancel or (
-          global_cancel_state.get("ts", 0.0) > 0.0
-          and prev_is_same_day
-          and all(len(confirmed_slots.get(q, [])) == 0 or max(confirmed_slots.get(q, [])) < cur_slot for q in ALL_QUEUES)
+      force_cancel or sticky_cancel or (
+      global_cancel_state.get("ts", 0.0) > 0.0
+      and prev_is_same_day
+      and all(len(confirmed_slots.get(q, [])) == 0 or max(confirmed_slots.get(q, [])) < cur_slot for q in ALL_QUEUES)
       )
   )
 
