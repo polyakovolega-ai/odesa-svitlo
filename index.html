@@ -900,6 +900,10 @@
             <span>Всього без світла:</span>
             <strong id="summaryText">0 год</strong>
           </div>
+          <div class="updated-line" id="prelimCancelRow" hidden>
+            <span>Статус доби:</span>
+            <span id="prelimCancelText" style="font-weight:700;"></span>
+          </div>
           <div class="updated-line" id="changedRow">
             <span>Графік змінено:</span>
             <span id="scheduleChangedText">перевірка...</span>
@@ -1992,7 +1996,9 @@ renderFavoritesBar();
       }
       const entries = Object.entries(scheduleJson.sources);
       const okCount = entries.filter(([, v]) => typeof v === "string" && v.startsWith("ok")).length;
-      el.textContent = `Джерел активних: ${okCount}/${entries.length}`;
+      const qSourcesCount = entries.filter(([, v]) => typeof v === "string" && v.includes("today_q:") && !v.includes("today_q: 0")).length;
+      const warnSuffix = (qSourcesCount > 0 && qSourcesCount < 2) ? " • мало джерел графіка" : "";
+      el.textContent = `Джерел активних: ${okCount}/${entries.length}${warnSuffix}`;
     }
 
     function getQueueSignature(q) {
@@ -2534,8 +2540,12 @@ renderFavoritesBar();
         const bar = document.getElementById("bar24");
         const needle = document.getElementById("nowNeedle");
 
+        const prelimRow = document.getElementById("prelimCancelRow");
+        const prelimText = document.getElementById("prelimCancelText");
+
         if (isTomorrowUnpublished) {
           needle.style.display = "none";
+          if (prelimRow) prelimRow.hidden = true;
           renderBarSlots(bar, new Array(48).fill(-1));
           document.getElementById("summaryText").innerHTML =
             `<strong style="color:var(--muted)">Графік на завтра ще не опубліковано (зазвичай ввечері)</strong>`;
@@ -2551,8 +2561,32 @@ renderFavoritesBar();
           const offSlots = states.filter(st => st === 1).length;
           const maybeSlots = states.filter(st => st === 2).length;
           const greySuffix = maybeSlots > 0 ? ` (+${formatDurationHours(maybeSlots)} сіра зона)` : "";
+
+          const isPrelimCancel = Boolean(scheduleJson && scheduleJson.preliminary_cancel_today && dayMode === "today");
+          const noOutageList = Array.isArray(scheduleJson && scheduleJson.no_outage_queues) ? scheduleJson.no_outage_queues : [];
+          const isOfficialNoOutage = !isPrelimCancel && dayMode === "today" && offSlots === 0 && noOutageList.includes(currentQueue);
+
+          let statusTag = "";
+          if (isPrelimCancel) {
+            statusTag = ` <span style="color:#fbbf24;font-weight:700;">(попередньо без відключень)</span>`;
+            if (prelimRow && prelimText) {
+              prelimText.style.color = "#fbbf24";
+              prelimText.textContent = "Попередньо без відключень (за повідомленням про скасування)";
+              prelimRow.hidden = false;
+            }
+          } else if (isOfficialNoOutage) {
+            statusTag = ` <span style="color:var(--green);font-weight:700;">(без відключень за графіком)</span>`;
+            if (prelimRow && prelimText) {
+              prelimText.style.color = "var(--green)";
+              prelimText.textContent = "Без відключень за графіком";
+              prelimRow.hidden = false;
+            }
+          } else if (prelimRow) {
+            prelimRow.hidden = true;
+          }
+
           document.getElementById("summaryText").innerHTML =
-            `<strong>${formatDurationHours(offSlots)}${greySuffix}</strong>`;
+            `<strong>${formatDurationHours(offSlots)}${greySuffix}</strong>${statusTag}`;
         }
 
         renderCompareBar();
@@ -2868,4 +2902,4 @@ renderFavoritesBar();
     setInterval(() => loadWeather(false), 15 * 60 * 1000);
   </script>
 </body>
-</html>
+</html> 
