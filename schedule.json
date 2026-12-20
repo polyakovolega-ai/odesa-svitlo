@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-20T22:51:11+02:00",
+  "updated_at": "2026-12-20T23:01:11+02:00",
   "schedule_changed_at": "2026-12-20T22:51:11+02:00",
-  "updated_hour": 22,
+  "updated_hour": 23,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_7_of_8_sources",
@@ -19,21 +19,20 @@
   ],
   "warnings": [
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=20, tables=0)",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=21, tables=0)",
     "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 2)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/1)",
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 12, img_tables: 0/2)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 12, img_tables: 0/1)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/3)",
-    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/20)",
+    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/21)",
     "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
-    "tg_Sila_GO": "я\n| ы = Е А й\nй зо В ОТ НЕ:\n| Р ЗР з\n\nр УРЕ > Ел, и бю\nа оз\n| АВ о я ы\nО <\n№ Ах - < З",
     "tg_xydessa": "Рене -\n7 7\nВ целом это был\nнеплохой год в Одессе.\nЯ хотя бы не умер...\nМне 23, сама из Николаева.\n\nВ Одессе относительно недавно. Снимала\nв начале декабря квартиру на Черёмушках\nс хозяевами. При заселении\nпредупредили, что люди пожилые, мол,\nтихие, проблем не будет. Соседняя\nкомната закрыта, кухня, ванная и туалет\nобщие. Ну, денег особо не было, решила,\nчто переживу.\n\nНо однажды ночью просыпаюсь и вижу\nдеда. Он стоит возле моей кровати и\nпросто молча смотрит на меня. Ни слова,\nни движения. Прост"
   },
   "queues_30m": {
