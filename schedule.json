@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-20T09:48:46+02:00",
+  "updated_at": "2026-12-20T09:51:05+02:00",
   "schedule_changed_at": "2026-12-20T09:21:06+02:00",
   "updated_hour": 9,
   "slot_minutes": 30,
@@ -21,16 +21,16 @@
   "sources": {
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
     "tg_xydessa_live": "ok (notices: 0)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/13)",
-    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/13)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/12)",
+    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/13)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/13)",
     "tg_odesacityofficial": "ok (notices: 1)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
     "tg_Sila_GO": "| г",
-    "tg_xydessa": "⚡ График отключений света на: 20 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\nРене -\n7 7\nВ целом это был\nнеплохой год в Одессе.\nЯ хотя бы не умер..."
+    "tg_xydessa": "⚡ График отключений света на: 20 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\nВ целом это был\nнеплохой год в Одессе.\nЯ хотя бы не умер..."
   },
   "queues_30m": {
     "1.1": [
