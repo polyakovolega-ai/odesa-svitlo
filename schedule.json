@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-20T12:11:08+02:00",
+  "updated_at": "2026-12-20T12:15:32+02:00",
   "schedule_changed_at": "2026-12-20T09:21:06+02:00",
   "updated_hour": 12,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_7_of_8_sources",
+  "status": "consensus_11_of_12_sources",
   "emergency": {
     "active": false,
     "text": "",
@@ -16,17 +16,27 @@
   ],
   "warnings": [
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=1, tables=0)"
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=1, tables=0)",
+    "tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны (imgs=10, tables=0)",
+    "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=13, tables=0)",
+    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 0)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/10)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/13)",
+    "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/10)",
     "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/14)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "alerts_energy_queues": "skip (tomorrow_only_after_17)"
+    "alerts_energy_queues": "skip (tomorrow_only_after_17)",
+    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
   },
   "samples": {
     "tg_Sila_GO": ") Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =",
