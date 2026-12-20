@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-20T22:05:16+02:00",
-  "schedule_changed_at": "2026-12-20T21:33:58+02:00",
+  "updated_at": "2026-12-20T22:11:07+02:00",
+  "schedule_changed_at": "2026-12-20T22:11:07+02:00",
   "updated_hour": 22,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -25,13 +25,13 @@
     "alerts_energy: пропущен (RemoteDisconnected)",
     "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 2)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/2)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/20)",
     "tg_odesacityofficial": "ok (notices: 2)",
@@ -39,12 +39,12 @@
     "alerts_energy_queues": "skip (RemoteDisconnected)",
     "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
+    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
   },
   "samples": {
     "tg_Sila_GO": "я\n| ы = Е А й\nй зо В ОТ НЕ:\n| Р ЗР з\n\nр УРЕ > Ел, и бю\nа оз\n| АВ о я ы\nО <\n№ Ах - < З",
-    "tg_xydessa": "В целом это был\nнеплохой год в Одессе.\nЯ хотя бы не умер...\nіВепе Ргетіег\nАРЕНДА КВАРТИР , |\nВКИШИНЕВЕ 0- я»\nбтіамеЕСаніл\n\nу а 2 .\nПодберём жильё Га\nдо вашего\nприезда п\n\n’ Проверенные квартиры\n\n/ Бронирование заранее -\n\nЙ дозаселения со;\n\n„. 7 і У\nм АТОР © ОЛЕССЫР КИШ і\nНапишите мне - подберу вам квартиру!\nФігупа та гепі\nя\nа -\nР Р\n= нихуя себе блять |\n|.\n|. -\nче №\nу НВО ЛИШЕНИИ Є мин Є\nФо Хочу звернути увагу компанії ОКіоп\n( )на ситуацію, яка сталася зі мною\nвчора, та на абсолютно неприйнятну ре"
+    "tg_xydessa": "Рене -\n7 7\nМне 23, сама из Николаева.\n\nВ Одессе относительно недавно. Снимала\nв начале декабря квартиру на Черёмушках\nс хозяевами. При заселении\nпредупредили, что люди пожилые, мол,\nтихие, проблем не будет. Соседняя\nкомната закрыта, кухня, ванная и туалет\nобщие. Ну, денег особо не было, решила,\nчто переживу.\n\nНо однажды ночью просыпаюсь и вижу\nдеда. Он стоит возле моей кровати и\nпросто молча смотрит на меня. Ни слова,\nни движения. Просто дед в режиме\nночного наблюдения.\n\nЯ, кажется, в тот момент"
   },
   "queues_30m": {
     "1.1": [],
@@ -119,8 +119,7 @@
       42,
       43,
       44,
-      45,
-      46
+      45
     ],
     "5.2": [
       39,
@@ -129,8 +128,7 @@
       42,
       43,
       44,
-      45,
-      46
+      45
     ],
     "6.1": [
       32,
@@ -194,15 +192,13 @@
       19,
       20,
       21,
-      22,
-      23
+      22
     ],
     "5.2": [
       19,
       20,
       21,
-      22,
-      23
+      22
     ],
     "6.1": [
       16,
