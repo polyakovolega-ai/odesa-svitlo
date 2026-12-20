@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
+    inputs:
+      force_cancel_today:
+        description: 'Аварийно снять будущие отключения на сегодня (оставить только прошедшие слоты)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -39,6 +45,7 @@ jobs:
       - name: Run parser
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FORCE_CANCEL_TODAY: ${{ inputs.force_cancel_today && '1' || '0' }}
         run: python parser.py
 
       - name: Commit and push updated schedule
@@ -78,4 +85,4 @@ jobs:
           done
 
           echo "All push attempts failed"
-          exit 1
+          exit 1 
