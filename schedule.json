@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-20T01:51:07+02:00",
+  "updated_at": "2026-12-20T02:01:47+02:00",
   "schedule_changed_at": "2026-12-20T00:01:31+02:00",
-  "updated_hour": 1,
+  "updated_hour": 2,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_7_of_8_sources",
@@ -19,8 +19,8 @@
     "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/0)",
     "tg_xydessa_live": "ok (notices: 0)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/13)",
-    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/7)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/13)",
+    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/7)",
     "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
