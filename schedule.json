@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-21T19:51:06+02:00",
+  "updated_at": "2026-12-21T20:02:25+02:00",
   "schedule_changed_at": "2026-12-21T13:21:17+02:00",
-  "updated_hour": 19,
+  "updated_hour": 20,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_7_of_8_sources",
@@ -20,23 +20,24 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=2, tables=0)",
-    "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=2, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=6, tables=0)",
+    "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=1, tables=0)",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=5, tables=0)",
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)",
     "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
+    "tg_xydessa_live": "ok (notices: 1)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
-    "tg_xydessa_live": "ok (notices: 2)",
-    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
+    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/5)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_odesacityofficial": "ok (notices: 1)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
-    "tg_Sila_GO": "| г"
+    "tg_xydessa": "21:39 4 КОТ 23\n©. «\nВ длябезопасностиобщайтесьтолько вотомчате 00 Х\n.Фдх\n\nЖди) п\n\nТебе пизда 2138.\n\nТы неуедешь 2:38\n\nНе на одном такси отза\n\nИ дружки не помогут) 2:38\n\nЖди) по\n\nИ на европейской тоже будем ждать} гою.\n\n@ | Будьтевежливь в чате",
+    "tg_Sila_GO": ") Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =\n| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді ="
   },
   "queues_30m": {
     "1.1": [
@@ -188,14 +189,6 @@
       "text": "Скорая улетела в отбойник на объездной",
       "date": "21.12",
       "time": "18:18",
-      "source": "xydessa_live"
-    },
-    {
-      "category": "transport",
-      "title": "21 декабря изменится движение трамваев № 1 и № 7 в Одессе 21 декабря 2026 года с 09:00 до 17:00 (или до завершения...",
-      "text": "21 декабря изменится движение трамваев № 1 и № 7 в Одессе 21 декабря 2026 года с 09:00 до 17:00 (или до завершения работ) из-за ремонта электроподстанций ДТЭК будут временно изменены маршруты трамваев. Трамвай № 1: будет курсировать по маршруту «ул. Черноморского…",
-      "date": "21.12",
-      "time": "17:30",
       "source": "xydessa_live"
     },
     {
