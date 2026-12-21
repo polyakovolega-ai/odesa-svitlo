@@ -2368,15 +2368,7 @@ def run_consensus_parser():
         cutoff_slot=cur_slot,
         preserve_past=has_prev_same_day_schedule,
     )
-    if global_cancel_state.get("ts", 0.0) > 0.0 and prev_is_same_day:
-      prev_chg_dt = None
-      try:
-        raw_chg = existing_data.get("schedule_changed_at") or existing_data.get("updated_at")
-        if raw_chg:
-          prev_chg_dt = datetime.fromisoformat(str(raw_chg))
-      except Exception:
-        prev_chg_dt = None
-      prev_chg_ts = prev_chg_dt.timestamp() if prev_chg_dt is not None else 0.0
+    if global_cancel_state.get("ts", 0.0) > 0.0 and prev_is_same_day and recognized_queues_count < 6:
       max_obs_ts = max((o.get("ts") or 0.0) for o in obs_q) if obs_q else 0.0
       if (total_matched == 0) or (global_cancel_state["ts"] >= max_obs_ts - 60):
         merged_sls = [s for s in merged_sls if s < cur_slot]
@@ -2480,6 +2472,7 @@ def run_consensus_parser():
       prev_is_same_day
       and existing_data.get("preliminary_cancel_today") is True
       and total_matched == 0
+      and recognized_queues_count < 6
   )
   if sticky_cancel:
     for q in ALL_QUEUES:
