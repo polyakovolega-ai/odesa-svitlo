@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-21T05:21:02+02:00",
-  "schedule_changed_at": "2026-12-21T03:11:05+02:00",
+  "updated_at": "2026-12-21T05:31:37+02:00",
+  "schedule_changed_at": "2026-12-21T05:31:37+02:00",
   "updated_hour": 5,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -18,29 +18,30 @@
   "warnings": [
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=12, tables=0)",
     "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=2, tables=0)",
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=1, tables=0)",
     "tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны (imgs=4, tables=0)",
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=4, tables=0)",
-    "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
+    "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
   ],
   "sources": {
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/12)",
+    "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/1)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
     "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/4)",
     "tg_xydessa_live": "ok (notices: 0)",
-    "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
+    "tg_odesacityofficial": "ok (notices: 2)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)",
-    "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
+    "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
   },
-  "samples": {},
+  "samples": {
+    "tg_Sila_GO": "💡 Одеса та область · 🕒 05:30\nОновлено графіки відключень на сьогодні, 21.12\nЧерги з відключеннями: усі 12\nЗміни для черг: 6.1\n1.1: 09:30–13:30, 20:00–24:00 (8 год)\n1.2: 09:30–17:00, 20:00–24:00 (11,5 год)\n2.1: 09:30–17:00, 20:00–22:00 (9,5 год)\n2.2: 10:00–13:30, 20:00–24:00 (7,5 год)\n3.1: 13:00–17:00 (4 год)\n3.2: 14:00–17:00 (3 год)\n4.1: 08:00–10:00, 13:00–20:30 (9,5 год)\n4.2: 13:00–20:30 (7,5 год)\n5.1: 08:00–13:30, 16:30–20:30 (9,5 год)\n5.2: 08:00–10:30, 16:30–20:30 (6,5 год)\n6.1: 08:00–10:00, "
+  },
   "queues_30m": {
     "1.1": [
       19,
@@ -113,7 +114,7 @@
       23,
       24,
       25,
-      27,
+      26,
       40,
       41,
       42,
@@ -216,10 +217,6 @@
       40
     ],
     "6.1": [
-      12,
-      13,
-      14,
-      15,
       16,
       17,
       18,
@@ -360,8 +357,6 @@
       20
     ],
     "6.1": [
-      6,
-      7,
       8,
       9,
       16,
