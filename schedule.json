@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-22T07:01:38+02:00",
+  "updated_at": "2026-12-22T07:11:08+02:00",
   "schedule_changed_at": "2026-12-22T07:01:38+02:00",
   "updated_hour": 7,
   "slot_minutes": 30,
@@ -16,21 +16,21 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=5, tables=0)"
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=6, tables=0)"
   ],
   "sources": {
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
     "tg_xydessa_live": "ok (notices: 0)",
     "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/2)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/3)",
-    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/5)",
-    "tg_odesacityofficial": "ok (notices: 0)",
+    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
     "tg_infoxvodokanal": "ok (notices: 0)",
+    "tg_odesacityofficial": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
     "tg_Sila_GO": "| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =\n💡 Одеса та область · 🕒 06:52\nОновлено графіки відключень на сьогодні, 22.12\nЧерги з відключеннями: усі 12\nЗміни для черг: 5.1, 5.2, 6.1, 6.2\n1.1: 17:00–21:00 (4 год)\n1.2: 17:00–21:00 (4 год)\n2.1: 08:00–10:30, 12:00–14:00, 17:00–21:00 (8,5 год)\n2.2: 17:00–22:30 (5,5 год)\n3.1: 12:00–14:00, 20:30–24:00 (5,5 год)\n3.2: 12:00–14:00, 20:",
-    "tg_xydessa": "пери у Е \"ДА Як\nат й Ему/ей хорошо\nять 7 ДО"
+    "tg_xydessa": "пери у Е \"ДА Як\nат й Ему/ей хорошо\nять 7 ДО\n/"
   },
   "queues_30m": {
     "1.1": [
