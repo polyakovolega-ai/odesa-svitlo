@@ -280,11 +280,13 @@
     .wheel-wrap {
       position: relative;
       height: 114px;
+      width: 190px;
+      max-width: 100%;
+      margin: -4px auto 0;
       overflow: hidden;
       border-radius: 12px;
       background: var(--panel-2);
       border: 1px solid var(--border);
-      margin-top: -4px;
     }
     .wheel-highlight {
       position: absolute;
@@ -2109,9 +2111,6 @@
         item.onclick = (e) => {
           e.stopPropagation();
           draftMainQueue = q;
-          if (!draftWatchedQueues.includes(q)) {
-            draftWatchedQueues = QUEUES.filter(x => draftWatchedQueues.includes(x) || x === q);
-          }
           scrollWheelToQueue(q, false);
           triggerTickVibe(10);
           renderQueuePopover();
@@ -2146,9 +2145,6 @@
         if (idx !== lastWheelHapticIdx) {
           lastWheelHapticIdx = idx;
           draftMainQueue = q;
-          if (!draftWatchedQueues.includes(q)) {
-            draftWatchedQueues = QUEUES.filter(x => draftWatchedQueues.includes(x) || x === q);
-          }
           highlightWheelSelection(q);
           if (qPopMainLabel) qPopMainLabel.textContent = `★ Основна черга: ${draftMainQueue}`;
           triggerTickVibe(8);
