@@ -255,67 +255,79 @@
     .multi-cmp-label strong {
       color: var(--text);
     }
-    .q-pop-main-toggle {
+    .q-pop-inline-main {
       width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 9px 12px;
+      gap: 10px;
+      padding: 6px 12px;
       border-radius: 12px;
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: var(--text);
-      font-size: 0.82rem;
+      background: rgba(245, 158, 11, 0.10);
+      border: 1px solid rgba(245, 158, 11, 0.30);
+      transition: border-color 0.18s, background 0.18s, box-shadow 0.18s;
+    }
+    .q-pop-inline-main.is-wheel-active {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.72);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16);
+    }
+    .q-pop-inline-label {
+      font-size: 0.8rem;
       font-weight: 800;
-      cursor: pointer;
+      color: var(--text);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
-    .q-pop-main-toggle .chevron {
-      color: #fbbf24;
-      font-size: 0.78rem;
-    }
-    body.light .q-pop-main-toggle .chevron {
-      color: #b45309;
-    }
-    .wheel-wrap {
+    .q-pop-inline-wheel {
       position: relative;
-      height: 114px;
-      width: 190px;
-      max-width: 100%;
-      margin: -4px auto 0;
-      overflow: hidden;
-      border-radius: 12px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-    }
-    .wheel-highlight {
-      position: absolute;
-      left: 6px;
-      right: 6px;
-      top: 50%;
+      width: 104px;
       height: 36px;
+      overflow: hidden;
+      flex-shrink: 0;
+      transition: height 0.18s ease;
+    }
+    .q-pop-inline-main.is-wheel-active .q-pop-inline-wheel {
+      height: 78px;
+    }
+    .wheel-lines {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 28px;
       transform: translateY(-50%);
-      border-radius: 9px;
-      background: rgba(245, 158, 11, 0.18);
-      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-top: 1px solid rgba(245, 158, 11, 0.55);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.55);
       pointer-events: none;
-      z-index: 1;
+      opacity: 0;
+      transition: opacity 0.18s;
+      z-index: 2;
+    }
+    .q-pop-inline-main.is-wheel-active .wheel-lines {
+      opacity: 1;
     }
     .wheel-fade-top, .wheel-fade-bot {
       position: absolute;
       left: 0;
       right: 0;
-      height: 32px;
+      height: 24px;
       pointer-events: none;
       z-index: 2;
+      opacity: 0;
+      transition: opacity 0.18s;
+    }
+    .q-pop-inline-main.is-wheel-active .wheel-fade-top,
+    .q-pop-inline-main.is-wheel-active .wheel-fade-bot {
+      opacity: 1;
     }
     .wheel-fade-top {
       top: 0;
-      background: linear-gradient(to bottom, var(--panel-2), transparent);
+      background: linear-gradient(to bottom, var(--panel), transparent);
     }
     .wheel-fade-bot {
       bottom: 0;
-      background: linear-gradient(to top, var(--panel-2), transparent);
+      background: linear-gradient(to top, var(--panel), transparent);
     }
     .wheel-list {
       height: 100%;
@@ -323,18 +335,22 @@
       scroll-snap-type: y mandatory;
       scrollbar-width: none;
       -ms-overflow-style: none;
-      padding: 39px 0;
+      padding: 4px 0;
       position: relative;
-      z-index: 0;
+      z-index: 1;
+      touch-action: pan-y;
+    }
+    .q-pop-inline-main.is-wheel-active .wheel-list {
+      padding: 25px 0;
     }
     .wheel-list::-webkit-scrollbar { display: none; }
     .wheel-item {
-      height: 36px;
+      height: 28px;
       display: flex;
       align-items: center;
       justify-content: center;
       scroll-snap-align: center;
-      font-size: 0.9rem;
+      font-size: 0.86rem;
       font-weight: 700;
       color: var(--muted);
       cursor: pointer;
@@ -1153,15 +1169,14 @@
               </div>
               <button type="button" class="mini-action-btn" id="qPopCloseBtn">✕</button>
             </div>
-            <button type="button" class="q-pop-main-toggle" id="qPopMainToggle" aria-expanded="false">
-              <span id="qPopMainLabel">★ Основна черга: 2.1</span>
-              <span class="chevron" id="qPopMainChevron">Крутити ▾</span>
-            </button>
-            <div class="wheel-wrap" id="qPopWheelWrap" hidden>
-              <div class="wheel-highlight"></div>
-              <div class="wheel-fade-top"></div>
-              <div class="wheel-fade-bot"></div>
-              <div class="wheel-list" id="qPopWheelList"></div>
+            <div class="q-pop-inline-main" id="qPopInlineMain">
+              <span class="q-pop-inline-label" id="qPopMainLabel">★ Основна черга</span>
+              <div class="q-pop-inline-wheel" id="qPopWheelWrap">
+                <div class="wheel-lines"></div>
+                <div class="wheel-fade-top"></div>
+                <div class="wheel-fade-bot"></div>
+                <div class="wheel-list" id="qPopWheelList"></div>
+              </div>
             </div>
             <div class="q-pop-section-label">
               <span>Обрати черги для свайпу / порівняння:</span>
@@ -2047,11 +2062,11 @@
     const queueMenuLabel = document.getElementById("queueMenuLabel");
     const queuePopover = document.getElementById("queuePopover");
     const qPopGrid = document.getElementById("qPopGrid");
-    const qPopMainToggle = document.getElementById("qPopMainToggle");
+    const qPopInlineMain = document.getElementById("qPopInlineMain");
     const qPopMainLabel = document.getElementById("qPopMainLabel");
-    const qPopMainChevron = document.getElementById("qPopMainChevron");
     const qPopWheelWrap = document.getElementById("qPopWheelWrap");
     const qPopWheelList = document.getElementById("qPopWheelList");
+    let wheelActive = false;
     const qPopExtraCount = document.getElementById("qPopExtraCount");
     const qPopModePills = document.getElementById("qPopModePills");
 
@@ -2107,7 +2122,7 @@
         const item = document.createElement("div");
         item.className = "wheel-item" + (q === draftMainQueue ? " is-selected" : "");
         item.dataset.queue = q;
-        item.textContent = `Черга ${q}`;
+        item.textContent = q;
         item.onclick = (e) => {
           e.stopPropagation();
           draftMainQueue = q;
@@ -2124,11 +2139,23 @@
       const idx = QUEUES.indexOf(q);
       if (idx < 0) return;
       lastWheelHapticIdx = idx;
-      const targetTop = idx * 36;
+      const targetTop = idx * 28;
       qPopWheelList.scrollTo({
         top: targetTop,
         behavior: instant ? "auto" : "smooth"
       });
+    }
+
+    function setWheelActive(active) {
+      wheelActive = Boolean(active);
+      if (qPopInlineMain) {
+        qPopInlineMain.classList.toggle("is-wheel-active", wheelActive);
+      }
+      if (wheelActive) {
+        setTimeout(() => scrollWheelToQueue(draftMainQueue, true), 20);
+      } else {
+        setTimeout(() => scrollWheelToQueue(draftMainQueue, true), 20);
+      }
     }
 
     function highlightWheelSelection(q) {
@@ -2140,34 +2167,26 @@
 
     if (qPopWheelList) {
       qPopWheelList.addEventListener("scroll", () => {
-        const idx = Math.max(0, Math.min(QUEUES.length - 1, Math.round(qPopWheelList.scrollTop / 36)));
+        const idx = Math.max(0, Math.min(QUEUES.length - 1, Math.round(qPopWheelList.scrollTop / 28)));
         const q = QUEUES[idx];
         if (idx !== lastWheelHapticIdx) {
           lastWheelHapticIdx = idx;
           draftMainQueue = q;
           highlightWheelSelection(q);
-          if (qPopMainLabel) qPopMainLabel.textContent = `★ Основна черга: ${draftMainQueue}`;
           triggerTickVibe(8);
         }
         clearTimeout(wheelScrollTimer);
         wheelScrollTimer = setTimeout(() => {
           renderQueuePopover();
-        }, 120);
+        }, 140);
       }, { passive: true });
     }
 
-    if (qPopMainToggle) {
-      qPopMainToggle.onclick = (e) => {
+    if (qPopInlineMain) {
+      qPopInlineMain.onclick = (e) => {
         e.stopPropagation();
-        const isOpen = qPopMainToggle.getAttribute("aria-expanded") === "true";
-        const nextOpen = !isOpen;
-        qPopMainToggle.setAttribute("aria-expanded", String(nextOpen));
-        if (qPopWheelWrap) qPopWheelWrap.hidden = !nextOpen;
-        if (qPopMainChevron) qPopMainChevron.textContent = nextOpen ? "Згорнути ▴" : "Крутити ▾";
-        if (nextOpen) {
-          buildWheelList();
-          setTimeout(() => scrollWheelToQueue(draftMainQueue, true), 10);
-        }
+        setWheelActive(!wheelActive);
+        triggerTickVibe(6);
       };
     }
 
@@ -2177,7 +2196,7 @@
           ? `Черга ${currentQueue} (+${watchedQueues.length - 1})`
           : `Черга ${currentQueue}`;
       }
-      if (qPopMainLabel) qPopMainLabel.textContent = `★ Основна черга: ${draftMainQueue}`;
+      if (qPopMainLabel) qPopMainLabel.textContent = `★ Основна черга`;
       if (qPopExtraCount) qPopExtraCount.textContent = `обрано: ${draftWatchedQueues.length}`;
       highlightWheelSelection(draftMainQueue);
 
@@ -2231,10 +2250,8 @@
         draftMainQueue = currentQueue;
         draftWatchedQueues = [...watchedQueues];
         draftViewMode = viewMode;
-        if (qPopWheelWrap) qPopWheelWrap.hidden = true;
-        if (qPopMainToggle) qPopMainToggle.setAttribute("aria-expanded", "false");
-        if (qPopMainChevron) qPopMainChevron.textContent = "Крутити ▾";
         buildWheelList();
+        setWheelActive(false);
         renderQueuePopover();
       }
     }
