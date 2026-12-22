@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-22T17:51:10+02:00",
+  "updated_at": "2026-12-22T18:01:43+02:00",
   "schedule_changed_at": "2026-12-22T13:03:17+02:00",
-  "updated_hour": 17,
+  "updated_hour": 18,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_7_of_8_sources",
@@ -27,9 +27,9 @@
     "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
+    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/3)",
     "tg_xydessa_live": "ok (notices: 2)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/4)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/3)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/14)",
     "tg_odesacityofficial": "ok (notices: 2)",
@@ -37,6 +37,7 @@
     "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
+    "tg_Sila_GO": "| г\nч звів = - З „>\nъех | “+ і -\n| й\nЗУ -- ДР, г /\nА Ф; всім енер: о\nМоє Сим працю:\nУ ди. -. 7 ь\n3 М | > -- , Но ся сказати велике ДЯКУЮ людям,\n/ о — чиї ота часто залишається за\nВ ИА р\nНАШИ ЛО Ее Вдень і вночі, у мороз  споку, під дощем, снігом\n| М ОМВК (УБЕ та після ворожих обстрілів — ви продовжуєте\nМ ©? працювати, ремонтувати, відновлювати й\n| _  повертати світло в наші домівки.\n| $ «А Мизнаємо, кою ціною сьогодні дається Й\n| в \\ У кохорувіноюний пікю, кожна загиджена ПО\nЕ Р телефонна батаре",
     "tg_xydessa": "/\nрее\n= т”: а\nСегодня < бо . 10°\nА\nПт *- 2 ота\nОВТ ТІЙ\nж котумокнет (о\nсб 32 чно\nі 2\nОД С\nОтключения света на сегодня отменили до вечера\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\nЕ АР _ - 4\nЗ „$ \\ \"б рі \\ Кк з\n4 ом\n1\nбій. \"чи б РР"
   },
   "queues_30m": {
