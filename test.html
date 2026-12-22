@@ -200,15 +200,60 @@
       justify-content: space-between;
       gap: 6px;
     }
-    .q-pop-compare {
+    .q-pop-footer {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       padding-top: 8px;
       border-top: 1px solid var(--border);
-      font-size: 0.76rem;
+    }
+    .q-pop-ok-btn {
+      background: #f59e0b;
+      color: #111827;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 18px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .q-pop-ok-btn:active {
+      transform: scale(0.97);
+    }
+    .q-pop-cell.is-main {
+      background: #f59e0b;
+      color: #111827;
+      border-color: #f59e0b;
+    }
+    .q-pop-cell-star {
+      font-size: 0.75rem;
+      opacity: 0.5;
+      padding-left: 2px;
+    }
+    .q-pop-cell.is-main .q-pop-cell-star {
+      opacity: 1;
+    }
+    .multi-compare-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .multi-cmp-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .multi-cmp-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
       color: var(--muted);
+    }
+    .multi-cmp-label strong {
+      color: var(--text);
     }
 
     .app-promo-banner {
@@ -973,30 +1018,23 @@
           <div class="q-popover" id="queuePopover" hidden>
             <div class="q-pop-head">
               <div>
-                <div class="q-pop-title">Черги та свайп</div>
-                <div class="q-pop-sub" id="qPopHint">Основна — головна • нижче решта для свайпу</div>
+                <div class="q-pop-title">Черги та порівняння</div>
+                <div class="q-pop-sub" id="qPopHint">Тап — вибрати • ★ — основна черга</div>
               </div>
               <button type="button" class="mini-action-btn" id="qPopCloseBtn">✕</button>
             </div>
-            <div class="q-pop-main-row">
-              <span class="q-pop-main-label">★ Основна черга:</span>
-              <select id="qPopMainSelect" class="compare-select" aria-label="Основна черга"></select>
-            </div>
             <div class="q-pop-section-label">
-              <span>Додаткові для свайпу та сповіщень:</span>
-              <span id="qPopExtraCount">0</span>
+              <span id="qPopMainLabel">★ Основна: 2.1</span>
+              <span id="qPopExtraCount">обрано: 1</span>
             </div>
             <div class="q-pop-grid" id="qPopGrid"></div>
             <div class="q-pop-actions">
               <button type="button" class="mini-action-btn" id="qPopAllBtn">Усі 12</button>
               <button type="button" class="mini-action-btn" id="qPopSingleBtn">Лише основна</button>
             </div>
-            <div class="q-pop-compare">
-              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:var(--text);">
-                <input type="checkbox" id="qPopCompareCheck" />
-                <span>⇄ Порівняти з:</span>
-              </label>
-              <select id="qPopCompareSelect" class="compare-select" aria-label="Черга для порівняння у меню"></select>
+            <div class="q-pop-footer">
+              <button type="button" class="mini-action-btn" id="qPopCancelBtn">Скасувати</button>
+              <button type="button" class="q-pop-ok-btn" id="qPopOkBtn">ОК</button>
             </div>
           </div>
         </div>
@@ -1098,11 +1136,10 @@
 
           <div class="compare-wrap" id="compareWrap" hidden>
             <div class="compare-head">
-              <span>Порівняння з чергою:</span>
-              <select id="compareQueueSelect" class="compare-select" aria-label="Черга для порівняння"></select>
+              <span>Порівняння обраних черг:</span>
+              <span id="compareCountLabel" style="font-weight:700;color:var(--text);"></span>
             </div>
-            <div class="bar-24 mini" id="compareBar24"></div>
-            <div style="font-size:0.72rem;color:var(--muted);margin-top:5px;" id="compareSummaryText"></div>
+            <div class="multi-compare-list" id="multiCompareList"></div>
           </div>
 
           <div class="summary-line">
@@ -1858,48 +1895,11 @@
     const queueMenuLabel = document.getElementById("queueMenuLabel");
     const queuePopover = document.getElementById("queuePopover");
     const qPopGrid = document.getElementById("qPopGrid");
-    const qPopMainSelect = document.getElementById("qPopMainSelect");
+    const qPopMainLabel = document.getElementById("qPopMainLabel");
     const qPopExtraCount = document.getElementById("qPopExtraCount");
-    const qPopCompareCheck = document.getElementById("qPopCompareCheck");
-    const qPopCompareSelect = document.getElementById("qPopCompareSelect");
-    const cmpSelect = document.getElementById("compareQueueSelect");
 
-    QUEUES.forEach(q => {
-      const cOpt = document.createElement("option");
-      cOpt.value = q;
-      cOpt.textContent = "Черга " + q;
-      if (q === compareQueue) cOpt.selected = true;
-      cmpSelect.appendChild(cOpt);
-
-      const pOpt = document.createElement("option");
-      pOpt.value = q;
-      pOpt.textContent = "Черга " + q;
-      if (q === compareQueue) pOpt.selected = true;
-      qPopCompareSelect.appendChild(pOpt);
-
-      if (qPopMainSelect) {
-        const mOpt = document.createElement("option");
-        mOpt.value = q;
-        mOpt.textContent = "Черга " + q;
-        if (q === currentQueue) mOpt.selected = true;
-        qPopMainSelect.appendChild(mOpt);
-      }
-    });
-
-    if (qPopMainSelect) {
-      qPopMainSelect.onchange = () => {
-        const nextMain = qPopMainSelect.value;
-        if (!QUEUES.includes(nextMain)) return;
-        if (!watchedQueues.includes(nextMain)) {
-          watchedQueues = QUEUES.filter(item => watchedQueues.includes(item) || item === nextMain);
-        }
-        saveWatchedQueues();
-        setActiveQueue(nextMain, false);
-        buildHeroCarousel(true);
-        renderQueuePopover();
-        if (remEnabled) syncPushSubscription(false);
-      };
-    }
+    let draftMainQueue = currentQueue;
+    let draftWatchedQueues = [...watchedQueues];
 
     function syncCompareControls(nextQ, nextEnabled) {
       if (typeof nextQ === "string" && QUEUES.includes(nextQ)) {
@@ -1908,71 +1908,66 @@
       }
       if (typeof nextEnabled === "boolean") {
         compareEnabled = nextEnabled;
-        compareWrap.hidden = !compareEnabled;
+        if (compareWrap) compareWrap.hidden = !compareEnabled;
         if (toggleCompareBtn) toggleCompareBtn.classList.toggle("cmp-active", compareEnabled);
         try { localStorage.setItem("dtek_cmp_on", compareEnabled ? "1" : "0"); } catch (_) {}
       }
-      cmpSelect.value = compareQueue;
-      qPopCompareSelect.value = compareQueue;
-      qPopCompareCheck.checked = compareEnabled;
     }
     syncCompareControls(compareQueue, compareEnabled);
 
-    cmpSelect.onchange = () => {
-      syncCompareControls(cmpSelect.value, compareEnabled);
-      render();
-    };
-    qPopCompareSelect.onchange = () => {
-      syncCompareControls(qPopCompareSelect.value, true);
-      render();
-    };
-    qPopCompareCheck.onchange = () => {
-      syncCompareControls(qPopCompareSelect.value, qPopCompareCheck.checked);
-      render();
-    };
-
     function renderQueuePopover() {
-      if (queueMenuLabel) queueMenuLabel.textContent = "Черга " + currentQueue;
-      if (qPopMainSelect) qPopMainSelect.value = currentQueue;
+      if (queueMenuLabel) {
+        queueMenuLabel.textContent = watchedQueues.length > 1
+          ? `Черга ${currentQueue} (+${watchedQueues.length - 1})`
+          : `Черга ${currentQueue}`;
+      }
+      if (qPopMainLabel) qPopMainLabel.textContent = `★ Основна: ${draftMainQueue}`;
+      if (qPopExtraCount) qPopExtraCount.textContent = `обрано: ${draftWatchedQueues.length}`;
       if (!qPopGrid) return;
       qPopGrid.innerHTML = "";
 
-      const extraSelected = watchedQueues.filter(q => q !== currentQueue);
-      if (qPopExtraCount) {
-        qPopExtraCount.textContent = `обрано: ${extraSelected.length}`;
-      }
-
       QUEUES.forEach(q => {
-        if (q === currentQueue) return; // Основна черга вже показана зверху
-        const isW = watchedQueues.includes(q);
+        const isMain = q === draftMainQueue;
+        const isW = draftWatchedQueues.includes(q);
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "q-pop-cell" + (isW ? " is-watched" : "");
-        btn.textContent = isW ? `✓ ${q}` : q;
-        btn.onclick = () => {
-          if (watchedQueues.includes(q)) {
-            watchedQueues = watchedQueues.filter(item => item !== q);
+        btn.className = "q-pop-cell" + (isMain ? " is-main" : (isW ? " is-watched" : ""));
+        btn.innerHTML = `<span>${isW ? "✓ " : ""}${q}</span><span class="q-pop-cell-star" title="Зробити основною">${isMain ? "★" : "☆"}</span>`;
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const clickedStar = e.target && e.target.classList && e.target.classList.contains("q-pop-cell-star");
+          if (clickedStar) {
+            draftMainQueue = q;
+            if (!draftWatchedQueues.includes(q)) {
+              draftWatchedQueues = QUEUES.filter(item => draftWatchedQueues.includes(item) || item === q);
+            }
           } else {
-            watchedQueues = QUEUES.filter(item => watchedQueues.includes(item) || item === q);
+            if (draftWatchedQueues.includes(q)) {
+              if (draftWatchedQueues.length > 1) {
+                draftWatchedQueues = draftWatchedQueues.filter(item => item !== q);
+                if (draftMainQueue === q) {
+                  draftMainQueue = draftWatchedQueues[0];
+                }
+              }
+            } else {
+              draftWatchedQueues = QUEUES.filter(item => draftWatchedQueues.includes(item) || item === q);
+            }
           }
-          saveWatchedQueues();
-          buildHeroCarousel(true);
-          renderFavoritesBar();
           renderQueuePopover();
-          if (remEnabled) syncPushSubscription(false);
         };
         qPopGrid.appendChild(btn);
       });
-
-      qPopCompareCheck.checked = compareEnabled;
-      qPopCompareSelect.value = compareQueue;
     }
 
     function setQueuePopoverOpen(open) {
       if (!queuePopover || !queueMenuBtn) return;
       queuePopover.hidden = !open;
       queueMenuBtn.setAttribute("aria-expanded", String(open));
-      if (open) renderQueuePopover();
+      if (open) {
+        draftMainQueue = currentQueue;
+        draftWatchedQueues = [...watchedQueues];
+        renderQueuePopover();
+      }
     }
 
     if (queueMenuBtn) {
@@ -1983,30 +1978,42 @@
     }
     const qPopCloseBtn = document.getElementById("qPopCloseBtn");
     if (qPopCloseBtn) qPopCloseBtn.onclick = () => setQueuePopoverOpen(false);
+    const qPopCancelBtn = document.getElementById("qPopCancelBtn");
+    if (qPopCancelBtn) qPopCancelBtn.onclick = () => setQueuePopoverOpen(false);
+
+    const qPopOkBtn = document.getElementById("qPopOkBtn");
+    if (qPopOkBtn) {
+      qPopOkBtn.onclick = () => {
+        watchedQueues = draftWatchedQueues.length ? [...draftWatchedQueues] : [draftMainQueue];
+        if (!watchedQueues.includes(draftMainQueue)) {
+          watchedQueues.unshift(draftMainQueue);
+        }
+        saveWatchedQueues();
+        setActiveQueue(draftMainQueue, false);
+        buildHeroCarousel(true);
+        renderFavoritesBar();
+        syncCompareControls(compareQueue, watchedQueues.length > 1);
+        setQueuePopoverOpen(false);
+        render();
+        if (remEnabled) syncPushSubscription(false);
+      };
+    }
 
     const qPopAllBtn = document.getElementById("qPopAllBtn");
     if (qPopAllBtn) {
-      qPopAllBtn.onclick = () => {
-        watchedQueues = [...QUEUES];
-        saveWatchedQueues();
-        renderFavoritesBar();
-        renderMultiQueueGrid();
-        buildHeroCarousel(true);
+      qPopAllBtn.onclick = (e) => {
+        e.stopPropagation();
+        draftWatchedQueues = [...QUEUES];
         renderQueuePopover();
-        if (remEnabled) syncPushSubscription(false);
       };
     }
 
     const qPopSingleBtn = document.getElementById("qPopSingleBtn");
     if (qPopSingleBtn) {
-      qPopSingleBtn.onclick = () => {
-        watchedQueues = [currentQueue];
-        saveWatchedQueues();
-        renderFavoritesBar();
-        renderMultiQueueGrid();
-        buildHeroCarousel(true);
+      qPopSingleBtn.onclick = (e) => {
+        e.stopPropagation();
+        draftWatchedQueues = [draftMainQueue];
         renderQueuePopover();
-        if (remEnabled) syncPushSubscription(false);
       };
     }
 
@@ -2931,21 +2938,41 @@
 
 
     function renderCompareBar() {
-      if (!compareEnabled) return;
-      const bar = document.getElementById("compareBar24");
-      const sumEl = document.getElementById("compareSummaryText");
+      const wrap = document.getElementById("compareWrap");
+      const listEl = document.getElementById("multiCompareList");
+      const countEl = document.getElementById("compareCountLabel");
+      if (!wrap || !listEl) return;
 
-      if (dayMode === "tomorrow" && !hasTomorrowScheduleFor(compareQueue)) {
-        renderBarSlots(bar, new Array(48).fill(-1));
-        sumEl.textContent = `Черга ${compareQueue}: графік на завтра ще не опубліковано`;
+      const extras = watchedQueues.filter(q => q !== currentQueue);
+      if (!extras.length) {
+        wrap.hidden = true;
         return;
       }
+      wrap.hidden = false;
+      if (countEl) countEl.textContent = `${extras.length} додатк.`;
+      listEl.innerHTML = "";
 
-      const cmpStates = buildDayStatesFor(compareQueue);
-      renderBarSlots(bar, cmpStates);
-      const offSlots = cmpStates.filter(st => st === 1).length;
-      const ivSummary = getQueueIntervalsSummaryText(compareQueue, dayMode);
-      sumEl.textContent = `Черга ${compareQueue}: без світла ${formatDurationHours(offSlots)} (${ivSummary})`;
+      extras.forEach(q => {
+        const row = document.createElement("div");
+        row.className = "multi-cmp-row";
+        const lbl = document.createElement("div");
+        lbl.className = "multi-cmp-label";
+        const bar = document.createElement("div");
+        bar.className = "bar-24 mini";
+
+        if (dayMode === "tomorrow" && !hasTomorrowScheduleFor(q)) {
+          lbl.innerHTML = `<strong>Черга ${q}</strong><span>ще не опубліковано</span>`;
+          renderBarSlots(bar, new Array(48).fill(-1));
+        } else {
+          const cmpStates = buildDayStatesFor(q);
+          const offSlots = cmpStates.filter(st => st === 1).length;
+          lbl.innerHTML = `<strong>Черга ${q}</strong><span>без світла ${formatDurationHours(offSlots)}</span>`;
+          renderBarSlots(bar, cmpStates);
+        }
+        row.appendChild(lbl);
+        row.appendChild(bar);
+        listEl.appendChild(row);
+      });
     }
 
     function sendBrowserNotification(title, body, tag = "dtek-odesa-local") {
@@ -3412,4 +3439,4 @@
     setInterval(() => loadWeather(false), 15 * 60 * 1000);
   </script>
 </body>
-</html>
+</html> 
