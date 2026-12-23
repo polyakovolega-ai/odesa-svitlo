@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-23T17:21:22+02:00",
+  "updated_at": "2026-12-23T17:28:09+02:00",
   "schedule_changed_at": "2026-12-23T17:02:40+02:00",
   "updated_hour": 17,
   "slot_minutes": 30,
@@ -25,13 +25,13 @@
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)"
   ],
   "sources": {
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/7)",
     "tg_xydessa_live": "ok (notices: 1)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/8)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/7)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/11)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/7)",
-    "tg_odesacityofficial": "ok (notices: 1)",
     "tg_infoxvodokanal": "ok (notices: 0)",
+    "tg_odesacityofficial": "ok (notices: 1)",
     "alerts_energy_queues": "ok (12/12 queues)"
   },
   "samples": {
