@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-23T23:01:57+02:00",
+  "updated_at": "2026-12-23T23:11:46+02:00",
   "schedule_changed_at": "2026-12-23T23:01:57+02:00",
   "updated_hour": 23,
   "slot_minutes": 30,
@@ -28,13 +28,13 @@
     "tg_xydessa_live": "ok (notices: 1)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 12, img_tables: 3/11)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 12, img_tables: 1/8)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
     "tg_odesacityofficial": "ok (notices: 2)",
+    "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "ok (12/12 queues)"
   },
   "samples": {
     "tg_Sila_GO": "| г",
-    "tg_xydessa": "| $. -\n/ » б і\nо п де: А\n- = З по ни\n- - И нн |\nПРАВІ 7 в\n|. и\n27 ом\n7 3600 в:\nв 5оріа\" С\n5 і а я ЕЕТА\nт м Роном\nВР — они\nг З6а Ване ©\n- = 72 нет чвооми | ЗООМ/\n= — #- = ше == 1-5 56 Мп\n- Е ми вік зо «оте | 4000»\nкм ва\nзони 4\nРі 2 |\n; я = =.\nх 1 МЕС | з а\nо ею } — В\n- з і боком ле\n>. У ыы\n- о О = пе\nГі М Еж НТ.\nУ ао > З о\nх - МЫ, < чо А >\nо по \"М\nКм ЖА —\nм“ № В `\nво В"
+    "tg_xydessa": "| $. -\n- - И нн |\nПРАВІ 7 в\n|. и\n27 ом\n7 3600 в:\nв 5оріа\" С\n5 і а я ЕЕТА\nт м Роном\nВР — они\nг З6а Ване ©\n- = 72 нет чвооми | ЗООМ/\n= — #- = ше == 1-5 56 Мп\n- Е ми вік зо «оте | 4000»\nкм ва\nзони 4\nРі 2 |\n; я = =.\nх 1 МЕС | з а\nо ею } — В\n- з і боком ле\n>. У ыы\n- о О = пе\nГі М Еж НТ.\nУ ао > З о\nх - МЫ, < чо А >\nо по \"М\nКм ЖА —\nм“ № В `\nво В"
   },
   "queues_30m": {
     "1.1": [],
