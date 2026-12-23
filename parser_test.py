@@ -697,6 +697,8 @@ def reset_gemini_run_budget(max_calls=6):
 
 def parse_image_with_gemini(img_bytes, post_text="", now_dt=None, post_dt=None):
   global _GEMINI_CALLS_USED
+  if os.environ.get("GEMINI_FALLBACK_ENABLED", "1").strip().lower() in ("0", "false", "no"):
+    return None, None, None
   api_key = os.environ.get("GEMINI_API_KEY", "").strip()
   if not api_key or not img_bytes:
     return None, None, None
@@ -1281,6 +1283,29 @@ def _extract_primary_dates_ignoring_meta(text):
   return _extract_dates_from_text_part(full_part, normalize_hashtags_for_matching(full_part))
 
 
+
+def validate_parsed_image_schedule(e_slots, e_no_out, source_name="", origin="image"):
+  """Явная проверка структуры и здравого смысла распознанного графика до попадания в консенсус."""
+  if not e_slots and not e_no_out:
+    return False, "empty"
+  all_qs = set(e_slots.keys()) | set(e_no_out.keys())
+  if not all_qs:
+    return False, "no_queues"
+  # Если почти все очереди (10+) без света >= 22 часов (44+ слотов из 48) — вероятный сбой порога/OCR
+  extreme_off_qs = [q for q, sls in e_slots.items() if len(sls) >= 44]
+  if len(extreme_off_qs) >= 10:
+    log_msg("WARN", f"image_guard ({source_name}, {origin}): отклонено — {len(extreme_off_qs)} очередей без света >=22ч")
+    return False, "extreme_full_day_outage"
+  # Отсекаем случайные невалидные слоты вне 0..47
+  for q in list(e_slots.keys()):
+    cleaned = {s for s in e_slots[q] if isinstance(s, int) and 0 <= s < 48}
+    if cleaned:
+      e_slots[q] = cleaned
+    else:
+      e_slots.pop(q, None)
+  return True, "ok"
+
+
 def resolve_image_schedule_day(post_text, post_dt, now_dt, header_bytes=b"", header_ocr_text=None):
   """Определяет целевой день для картинки с графиком: 'today', 'tomorrow' или 'ignore'.
   Порядок: 1) подпись поста -> 2) OCR только верхней шапки картинки -> 3) защитный фильтр по времени.
@@ -1744,6 +1769,13 @@ def fetch_tg_source_worker(src, tag, now_dt):
               continue
 
       origin = "image" if parsed_from_image else "text"
+
+      if parsed_from_image:
+        is_valid_img, v_reason = validate_parsed_image_schedule(e_slots, e_no_out, source_name=name, origin=origin)
+        if not is_valid_img:
+          if len(img_issues) < 3:
+            img_issues.append(f"guard:{v_reason}")
+          continue
 
       if target_day == "tomorrow" and parsed_from_image:
         for q in ALL_QUEUES:
