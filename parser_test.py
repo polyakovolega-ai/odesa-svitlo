@@ -74,6 +74,12 @@ EMERGENCY_OFF_RE = re.compile(
     re.I,
 )
 
+EMERGENCY_CANCEL_RE = re.compile(
+    r"(?:екстрен\w*|экстренн\w*|аварійн\w*|аварийн\w*)\s+(?:відключенн\w*|отключени\w*)"
+    r"[^.\n]{0,40}?(?:скасован\w*|отменен\w*)",
+    re.I,
+)
+
 NO_OUTAGE_RE = re.compile(
     r"(без\s+відключ\w*|без\s+отключ\w*|відключ\w*\s+немає|отключ\w*\s+нет|світло\s+є\s+весь\s+день)",
     re.I,
@@ -613,6 +619,7 @@ def detect_global_today_cancel(entries, now_dt):
     norm_txt = normalize_hashtags_for_matching(txt)
     if TOMORROW_HEADER_RE.search(norm_txt) and not TODAY_WORD_RE.search(norm_txt):
       continue
+    norm_txt = EMERGENCY_CANCEL_RE.sub(" ", norm_txt)
     if GLOBAL_CANCEL_RE.search(norm_txt):
       ts_val = post_dt.timestamp()
       if ts_val > latest_ts:
@@ -648,9 +655,35 @@ def evaluate_emergency_status(entries, now_dt, current_best):
 
 
 _GEMINI_CACHE_LOCK = threading.Lock()
+_GEMINI_CACHE_FILE = os.environ.get("GEMINI_CACHE_FILE", ".gemini_img_cache.json")
 _GEMINI_IMG_CACHE = {}
 _GEMINI_MAX_CALLS_PER_RUN = 6
 _GEMINI_CALLS_USED = 0
+
+
+def _load_gemini_disk_cache():
+  global _GEMINI_IMG_CACHE
+  if not _GEMINI_CACHE_FILE or not os.path.exists(_GEMINI_CACHE_FILE):
+    return
+  try:
+    with open(_GEMINI_CACHE_FILE, "r", encoding="utf-8") as f:
+      data = json.load(f)
+    if isinstance(data, dict):
+      _GEMINI_IMG_CACHE = data
+  except Exception:
+    pass
+
+
+def _save_gemini_disk_cache():
+  if not _GEMINI_CACHE_FILE:
+    return
+  try:
+    tmp_path = _GEMINI_CACHE_FILE + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+      json.dump(_GEMINI_IMG_CACHE, f, ensure_ascii=False)
+    os.replace(tmp_path, _GEMINI_CACHE_FILE)
+  except Exception:
+    pass
 
 
 def reset_gemini_run_budget(max_calls=6):
@@ -658,6 +691,8 @@ def reset_gemini_run_budget(max_calls=6):
   with _GEMINI_CACHE_LOCK:
     _GEMINI_CALLS_USED = 0
     _GEMINI_MAX_CALLS_PER_RUN = max(1, int(max_calls))
+    if not _GEMINI_IMG_CACHE:
+      _load_gemini_disk_cache()
 
 
 def parse_image_with_gemini(img_bytes, post_text="", now_dt=None, post_dt=None):
@@ -723,6 +758,7 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None, post_dt=None):
     if parsed.get("is_schedule") is False:
       with _GEMINI_CACHE_LOCK:
         _GEMINI_IMG_CACHE[img_hash] = {"slots": {}, "no_outage": {}, "target_day": "ignore"}
+        _save_gemini_disk_cache()
       return None, None, "ignore"
 
     raw_day = str(parsed.get("day") or "").strip().lower()
@@ -765,6 +801,7 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None, post_dt=None):
           "no_outage": dict(explicit_no_outage),
           "target_day": resolved_day,
       }
+      _save_gemini_disk_cache()
     return found_slots, explicit_no_outage, resolved_day
   except Exception as e:
     log_msg("WARN", f"Gemini fallback error: {type(e).__name__}: {e}")
@@ -1605,7 +1642,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
           # Текстовые прогнозы на завтра уже разобраны в extract_tomorrow_obs_from_entries
           continue
       elif e.get("images"):
-        norm_caption = normalize_hashtags_for_matching(e_text)
+        norm_caption = EMERGENCY_CANCEL_RE.sub(" ", normalize_hashtags_for_matching(e_text))
         if text_is_for_today and norm_caption and GLOBAL_CANCEL_RE.search(norm_caption):
           for q in ALL_QUEUES:
             e_no_out[q] = max(e_no_out[q], 3)
