@@ -24,6 +24,14 @@ jobs:
           sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ukr tesseract-ocr-rus
           pip install --quiet pillow
 
+      - name: Restore Gemini image cache
+        uses: actions/cache@v4
+        with:
+          path: .gemini_img_cache.json
+          key: gemini-img-cache-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            gemini-img-cache-${{ runner.os }}-
+
       - name: Run test parser
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
