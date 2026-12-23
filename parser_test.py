@@ -747,7 +747,7 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None, post_dt=None):
         "contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": "image/jpeg", "data": b64_img}}]}],
         "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
     }
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=16) as resp:
       raw_resp = json.loads(resp.read().decode("utf-8"))
@@ -1024,6 +1024,7 @@ def parse_schedule_table_image(img_bytes):
 
   sample_lums = gray[::16]
   mean_lum = sum(sample_lums) / float(len(sample_lums) or 1)
+  debug_tbl = os.environ.get("DEBUG_TABLE_PARSER") == "1"
 
   # --- Ветка 1: Тёмная тепловая карта (Сила Громади) ---
   if mean_lum < 105.0:
@@ -1042,10 +1043,14 @@ def parse_schedule_table_image(img_bytes):
         grid_ys.append(y)
 
     if len(grid_ys) < 120:
+      if debug_tbl:
+        log_msg("INFO", f"table_reject: dark grid_ys={len(grid_ys)} ({w}x{h}, lum={mean_lum:.1f})")
       return None
     y_top, y_bot = grid_ys[0], grid_ys[-1]
     gh = y_bot - y_top + 1
     if gh < h * 0.28 or gh > h * 0.85:
+      if debug_tbl:
+        log_msg("INFO", f"table_reject: dark gh={gh}/{h} (lum={mean_lum:.1f})")
       return None
 
     step_y = 2
@@ -1063,6 +1068,8 @@ def parse_schedule_table_image(img_bytes):
         grid_xs.append(x)
 
     if len(grid_xs) < 200:
+      if debug_tbl:
+        log_msg("INFO", f"table_reject: dark grid_xs={len(grid_xs)} ({w}x{h})")
       return None
     x_left, x_right = grid_xs[0], grid_xs[-1]
     gw = x_right - x_left + 1
@@ -1070,6 +1077,8 @@ def parse_schedule_table_image(img_bytes):
       return None
     aspect = gw / float(gh)
     if not (0.85 <= aspect <= 2.6):
+      if debug_tbl:
+        log_msg("INFO", f"table_reject: dark aspect={aspect:.2f} (gw={gw}, gh={gh})")
       return None
 
     row_h = gh / 12.0
@@ -1111,6 +1120,8 @@ def parse_schedule_table_image(img_bytes):
         no_outage.append(q)
 
     if valid_cells / float(total_cells) < 0.85:
+      if debug_tbl:
+        log_msg("INFO", f"table_reject: dark valid_cells={valid_cells}/{total_cells}")
       return None
 
     # Отрезаем полоску цифр «00 01 02 ... 24» прямо над сеткой, оставляя шапку с датой
@@ -1128,6 +1139,8 @@ def parse_schedule_table_image(img_bytes):
   cands_y = _detect_thin_lines_1d(gray, w, h, horizontal=True)
   y_seq, y_err, y_hits = _find_even_grid_lines(cands_y, 13, max(16.0, h * 0.03), h * 0.085)
   if not y_seq or y_hits < 11 or y_err > 18.0:
+    if debug_tbl:
+      log_msg("INFO", f"table_reject: light y_grid hits={y_hits} err={y_err:.1f} (cands={len(cands_y)})")
     return None
 
   y0, y1 = y_seq[0], y_seq[-1]
@@ -1137,6 +1150,8 @@ def parse_schedule_table_image(img_bytes):
   cands_x = _detect_thin_lines_1d(gray, w, h, horizontal=False, y_min=y0, y_max=y1)
   x_seq, x_err, x_hits = _find_even_grid_lines(cands_x, 25, max(14.0, w * 0.022), w * 0.048)
   if not x_seq or x_hits < 22 or x_err > 28.0:
+    if debug_tbl:
+      log_msg("INFO", f"table_reject: light x_grid hits={x_hits} err={x_err:.1f} (cands={len(cands_x)})")
     return None
 
   if (x_seq[-1] - x_seq[0]) < w * 0.62:
@@ -1221,6 +1236,8 @@ def parse_schedule_table_image(img_bytes):
       no_outage.append(q)
 
   if clean_light_cells < 240:
+    if debug_tbl:
+      log_msg("INFO", f"table_reject: light clean_cells={clean_light_cells}")
     return None
 
   est_row_h = (y1 - y0) / 12.0
@@ -1660,7 +1677,9 @@ def fetch_tg_source_worker(src, tag, now_dt):
           continue
         img_urls_seen += len(e["images"])
         if img_downloads < 8:
-          for img_url in e["images"][:1]:
+          for img_url in e["images"]:
+            if img_downloads >= 8:
+              break
             try:
               img_downloads += 1
               img_bytes = fetch_image_bytes(img_url)
