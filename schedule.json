@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-23T08:41:40+02:00",
+  "updated_at": "2026-12-23T08:51:14+02:00",
   "schedule_changed_at": "2026-12-23T00:01:41+02:00",
   "updated_hour": 8,
   "slot_minutes": 30,
@@ -19,20 +19,20 @@
   ],
   "warnings": [
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)"
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=2, tables=0)"
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 0)",
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
+    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/11)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/8)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/5)",
-    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/11)",
     "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
-    "tg_Sila_GO": ") Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =\nасо Сила Громади 06:55\n=. Встаём, одеваемся и едем на сво... (4\n| г",
+    "tg_Sila_GO": "| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =",
     "tg_xydessa": "⚡ График отключений света на: 23 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость"
   },
   "queues_30m": {
