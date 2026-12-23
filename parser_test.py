@@ -2615,6 +2615,7 @@ def run_consensus_parser():
         total_matched += apply_tg_worker_result(
             f.result(), today_obs_by_q, tomorrow_obs_by_q, source_reports, samples, warnings, notices_bucket, emergency_state, global_cancel_state
         )
+    recognized_queues_count = sum(1 for q in ALL_QUEUES if len(today_obs_by_q[q]) > 0)
 
   cur_slot = now_dt.hour * 2 + (1 if now_dt.minute >= 30 else 0)
   prev_is_same_day = str(existing_data.get("updated_at", "")).startswith(today_prefix)
@@ -2731,15 +2732,6 @@ def run_consensus_parser():
   prev_tom_date = existing_data.get("tomorrow_date") if prev_tom_norm else None
   new_tom_date = tomorrow_prefix if tomorrow_slots else None
 
-  schedule_changed = (
-      not prev_changed_at
-      or prev_today_norm != confirmed_slots
-      or prev_no_outage_norm != sorted(no_outage_confirmed)
-      or prev_tom_date != new_tom_date
-      or prev_tom_norm != tomorrow_slots
-  )
-  schedule_changed_at = now_str if schedule_changed else prev_changed_at
-
   force_cancel = os.environ.get("FORCE_CANCEL_TODAY", "").strip().lower() in ("1", "true", "yes")
   if force_cancel:
     for q in ALL_QUEUES:
@@ -2758,6 +2750,19 @@ def run_consensus_parser():
       confirmed_slots[q] = [s for s in confirmed_slots.get(q, []) if s < cur_slot]
       if not confirmed_slots[q] and q not in no_outage_confirmed:
         no_outage_confirmed.append(q)
+
+  no_outage_confirmed = sorted(set(no_outage_confirmed))
+  confirmed_hours_compat = {q: slots_to_hours(confirmed_slots[q]) for q in ALL_QUEUES}
+  single_hours_compat = {q: slots_to_hours(single_slots[q]) for q in ALL_QUEUES}
+
+  schedule_changed = (
+      not prev_changed_at
+      or prev_today_norm != confirmed_slots
+      or prev_no_outage_norm != no_outage_confirmed
+      or prev_tom_date != new_tom_date
+      or prev_tom_norm != tomorrow_slots
+  )
+  schedule_changed_at = now_str if schedule_changed else prev_changed_at
 
   global_cancel_applied = bool(
       force_cancel or sticky_cancel or (
