@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-23T17:41:19+02:00",
+  "updated_at": "2026-12-23T17:51:04+02:00",
   "schedule_changed_at": "2026-12-23T17:02:40+02:00",
   "updated_hour": 17,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_8_of_8_sources",
+  "status": "consensus_7_of_8_sources",
   "preliminary_cancel_today": false,
   "emergency": {
     "active": false,
@@ -18,24 +18,27 @@
     "2.2",
     "5.1"
   ],
-  "failed_sources": [],
+  "failed_sources": [
+    "alerts_energy_queues"
+  ],
   "warnings": [
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=4, tables=0)",
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=11, tables=0)"
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=11, tables=0)",
+    "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 1)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/8)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/8)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/11)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/7)",
+    "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "tg_odesacityofficial": "ok (notices: 1)",
-    "alerts_energy_queues": "ok (12/12 queues)"
+    "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
-    "tg_Sila_GO": "| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =",
+    "tg_Sila_GO": "| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =\nГУ Сила Громади\nХОРУ риреи/сте/біїа СО\nОдеса та область\nГрафік відключень : середа, 23 грудня\n\n00 оз 06 09 а ди 18 21 24\n1л без відкл\n1.2 без відкл\n2.1 без відкл.\n28 без відкл.\nза. 1111 ще 4,5 год\n3.2. 111 ще 3,5 год\nве 00 ще 1,5 год\n4.2 є 00 ще 1,5 год\n3.1 без відкл.\n5.2 Ш шезгод\n6.1 В шезгод\n6.2 | и\n® сетланемае @ змінено\nСтаном",
     "tg_xydessa": "| $. -\n== нм = == —= З Ее\nЕ є а З\nня нахуя че\nЕ а ИЙ 7.1 - =\n\nй ом и: ь м хана зі Е"
   },
   "queues_30m": {
@@ -185,6 +188,14 @@
     "6.2": []
   },
   "notices": [
+    {
+      "category": "transport",
+      "title": "🚋 23 грудня зміниться рух трамваїв № 1 та № 7 Шановні пасажири!",
+      "text": "🚋 23 грудня зміниться рух трамваїв № 1 та № 7 Шановні пасажири! 23 грудня 2026 року з 09:00 до 17:00 (або до завершення робіт) ДТЕК «Одеські електромережі» проводитиме ремонтні роботи на електропідстанціях Пересипського району. На час ремонту будуть знеструмлені…",
+      "date": "23.12",
+      "time": "17:46",
+      "source": "Одеса. Офіційно"
+    },
     {
       "category": "water",
       "title": "Отключение водички: БАЛКІВСЬКА ВУЛ., частично+Головковского часть+Косвенная ч",
