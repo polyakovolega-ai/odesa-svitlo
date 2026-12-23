@@ -709,10 +709,17 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None, post_dt=None):
     with _GEMINI_CACHE_LOCK:
       if img_hash in _GEMINI_IMG_CACHE:
         cached = _GEMINI_IMG_CACHE[img_hash]
+        if cached.get("is_schedule") is False or (
+            cached.get("target_day") == "ignore"
+            and not cached.get("slots")
+            and not cached.get("no_outage")
+        ):
+          return None, None, "ignore"
+        recomputed_day = resolve_image_schedule_day(post_text, post_dt, now_dt)
         return (
             {q: set(sls) for q, sls in (cached.get("slots") or {}).items()},
             defaultdict(int, cached.get("no_outage") or {}),
-            cached.get("target_day"),
+            recomputed_day,
         )
       if _GEMINI_CALLS_USED >= _GEMINI_MAX_CALLS_PER_RUN:
         return None, None, None
@@ -757,7 +764,7 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None, post_dt=None):
       return None, None, None
     if parsed.get("is_schedule") is False:
       with _GEMINI_CACHE_LOCK:
-        _GEMINI_IMG_CACHE[img_hash] = {"slots": {}, "no_outage": {}, "target_day": "ignore"}
+        _GEMINI_IMG_CACHE[img_hash] = {"is_schedule": False, "slots": {}, "no_outage": {}, "target_day": "ignore"}
         _save_gemini_disk_cache()
       return None, None, "ignore"
 
@@ -797,9 +804,9 @@ def parse_image_with_gemini(img_bytes, post_text="", now_dt=None, post_dt=None):
 
     with _GEMINI_CACHE_LOCK:
       _GEMINI_IMG_CACHE[img_hash] = {
+          "is_schedule": True,
           "slots": {q: sorted(sls) for q, sls in found_slots.items()},
           "no_outage": dict(explicit_no_outage),
-          "target_day": resolved_day,
       }
       _save_gemini_disk_cache()
     return found_slots, explicit_no_outage, resolved_day
