@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-23T22:21:13+02:00",
+  "updated_at": "2026-12-23T22:31:40+02:00",
   "schedule_changed_at": "2026-12-23T17:02:40+02:00",
   "updated_hour": 22,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_7_of_8_sources",
+  "status": "consensus_8_of_8_sources",
   "preliminary_cancel_today": false,
   "emergency": {
     "active": false,
@@ -18,28 +18,25 @@
     "2.2",
     "5.1"
   ],
-  "failed_sources": [
-    "alerts_energy_queues"
-  ],
+  "failed_sources": [],
   "warnings": [
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)",
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=6, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=7, tables=0)",
-    "alerts_energy: пропущен (RemoteDisconnected)"
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=7, tables=0)"
   ],
   "sources": {
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/2)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_xydessa_live": "ok (notices: 1)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/10)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/7)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/10)",
     "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "alerts_energy_queues": "skip (RemoteDisconnected)"
+    "alerts_energy_queues": "ok (12/12 queues)"
   },
   "samples": {
     "tg_Sila_GO": "| г",
-    "tg_xydessa": "| $. -\n- - И нн |"
+    "tg_xydessa": "| $. -\n- - И нн |\nПРАВІ 7 в\n|. и\n27 ом\n7 3600 в:\nв 5оріа\" С\n5 і а я ЕЕТА\nт м Роном\nВР — они\nг З6а Ване ©\n- = 72 нет чвооми | ЗООМ/\n= — #- = ше == 1-5 56 Мп\n- Е ми вік зо «оте | 4000»\nкм ва\nзони 4\nРі 2 |\n; я = =.\nх 1 МЕС | з а\nо ею } — В\n- з і боком ле\n>. У ыы\n- о О = пе\nГі М Еж НТ.\nУ ао > З о\nх - МЫ, < чо А >\nо по \"М\nКм ЖА —\nм“ № В `\nво В"
   },
   "queues_30m": {
     "1.1": [],
