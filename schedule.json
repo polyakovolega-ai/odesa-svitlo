@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-24T00:21:08+02:00",
+  "updated_at": "2026-12-24T00:33:00+02:00",
   "schedule_changed_at": "2026-12-24T00:01:53+02:00",
   "updated_hour": 0,
   "slot_minutes": 30,
@@ -28,9 +28,9 @@
   ],
   "sources": {
     "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
-    "tg_xydessa_live": "ok (notices: 1)",
-    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/9)",
+    "tg_xydessa_live": "ok (notices: 2)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
+    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/9)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/11)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
@@ -181,6 +181,14 @@
     "6.2": []
   },
   "notices": [
+    {
+      "category": "water",
+      "title": "Отключения воды: АКАДЕМІКА КОРОЛЬОВА ВУЛ., ЛЕВИТАНА,12-17 ЛІНІЇ",
+      "text": "Отключения воды:\nАКАДЕМІКА КОРОЛЬОВА ВУЛ., ЛЕВИТАНА,12-17 ЛІНІЇ\nОТКЛЮЧЕНИЕ: 24.12.2026 00:00\nВКЛЮЧЕНИЕ: 24.12.2026 03:00\nКНЯЗЯ ЯРОСЛАВА МУДРОГО ПРОСП.,\nОТКЛЮЧЕНИЕ: 24.12.2026 00:00\nВКЛЮЧЕНИЕ: 24.12.2026 03:00",
+      "date": "24.12",
+      "time": "00:28",
+      "source": "xydessa_live"
+    },
     {
       "category": "gas",
       "title": "Ворожим ударом пошкоджено газопровід в Олександрівці Чорноморської громади",
