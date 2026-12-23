@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-23T19:01:44+02:00",
+  "updated_at": "2026-12-23T19:11:21+02:00",
   "schedule_changed_at": "2026-12-23T17:02:40+02:00",
   "updated_hour": 19,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_7_of_8_sources",
+  "status": "consensus_8_of_8_sources",
   "preliminary_cancel_today": false,
   "emergency": {
     "active": false,
@@ -18,28 +18,25 @@
     "2.2",
     "5.1"
   ],
-  "failed_sources": [
-    "alerts_energy_queues"
-  ],
+  "failed_sources": [],
   "warnings": [
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=5, tables=0)",
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=10, tables=0)",
-    "alerts_energy: пропущен (RemoteDisconnected)"
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=8, tables=0)"
   ],
   "sources": {
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/7)",
     "tg_xydessa_live": "ok (notices: 1)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
-    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/10)",
+    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/8)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/11)",
     "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "alerts_energy_queues": "skip (RemoteDisconnected)"
+    "alerts_energy_queues": "ok (12/12 queues)"
   },
   "samples": {
-    "tg_Sila_GO": "| г\nа: Сила Громади\n“27 вирег/й.те/біїа СО\nОдеса та область\nГрафік відключень : середа, 23 грудня\n\n00 оз 06 09 а ди 18 21 24\n1.1 без відкл\n1.2 без відкл\n2.1 без відкл.\n28 без відкл.\nсії о | минули\n32 ге минули\n41° минули\n4.2 е минули\n3.1 без відкл.\n5.2 є без відкл\n61 е без відкл.\n62» без відкл\n® сетланемае @ змінено\nСтаном на 23.12 о 18:42. М\nнирзг//.те/5іїа 60 ОС\n\nЕх",
-    "tg_xydessa": "| $. -"
+    "tg_Sila_GO": "| г",
+    "tg_xydessa": "| $. -\n== нм = == —= З Ее\nЕ є а З\nня нахуя че\nЕ а ИЙ 7.1 - =\n\nй ом и: ь м хана зі Е\n/ » б і\nо п де: А\n- = З по ни"
   },
   "queues_30m": {
     "1.1": [],
