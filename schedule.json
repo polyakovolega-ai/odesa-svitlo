@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-24T19:31:35+02:00",
+  "updated_at": "2026-12-24T19:36:02+02:00",
   "schedule_changed_at": "2026-12-24T18:56:25+02:00",
   "updated_hour": 19,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_7_of_8_sources",
+  "status": "consensus_8_of_8_sources",
   "preliminary_cancel_today": true,
   "emergency": {
     "active": false,
@@ -20,28 +20,25 @@
     "4.2",
     "5.1"
   ],
-  "failed_sources": [
-    "alerts_energy_queues"
-  ],
+  "failed_sources": [],
   "warnings": [
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=13, tables=0)",
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=6, tables=0)",
-    "alerts_energy: пропущен (RemoteDisconnected)"
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=13, tables=0)"
   ],
   "sources": {
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/2)",
     "tg_xydessa_live": "ok (notices: 2)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/8)",
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "alerts_energy_queues": "skip (RemoteDisconnected)"
+    "alerts_energy_queues": "ok (12/12 queues)"
   },
   "samples": {
-    "tg_xydessa": "1 сета тав ванну 5.\n\n«Ф\nПеред Святами в Одесі хочется тринькать гроші,\nаїхнема @® 1/2",
-    "tg_Sila_GO": "| г\nа: Сила Громади\nЖе\" нерви. те/5іїа СО\nОдеса та область\nГрафік відключень : четвер, 24 грудня\n\n00 оз 06 09 а ди 18 21 24\n11 $ без відкл\n12 є без відкл\n2.1 без відкл.\n28 без відкл.\n3.1 | минули\n32 минули\n41 без відкл\n4.2 без відкл.\n3.1 без відкл.\n5.2 без відкл\nвл минули\n6.2 ® минули\n® сетланемае @ змінено\nСтаном на 24.12 о 18:48 М\nпеєрз://.те/5іїа СО ОС\n\nЕх"
+    "tg_Sila_GO": "24 декабря\nДобрий вечір. Там діти колядують в традиціях\nїїм майже ніхто не відкриває. Може до Вас\nзайдуть чи у дворі заспівають? 18:33",
+    "tg_xydessa": "В ВОНИ 12 мин. ЄМ\n(+) Конец 2026 года знаки судьбы, копейка\nОдесса\n№ —Лпое ВеИ$ геддип\n| —\n- ав З І І | | ч\n7 аж ет рт Л т —"
   },
   "queues_30m": {
     "1.1": [],
