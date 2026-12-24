@@ -1610,13 +1610,6 @@
             </select>
           </div>
           <div class="rem-select-row">
-            <span>Стиль інтерфейсу:</span>
-            <div class="ui-style-pills" id="uiStylePills">
-              <button type="button" class="ui-style-btn" data-ui="classic">Класика</button>
-              <button type="button" class="ui-style-btn active" data-ui="glass">Скло</button>
-            </div>
-          </div>
-          <div class="rem-select-row">
             <span>Компактний режим (тільки графік):</span>
             <label class="switch">
               <input type="checkbox" id="compactToggle" />
@@ -1792,26 +1785,16 @@
     }
     applyCompactMode(compactMode);
 
-    let uiStyle = "glass";
-    try {
-      const savedUiStyle = localStorage.getItem("dtek_ui_style");
-      if (savedUiStyle === "classic" || savedUiStyle === "glass") uiStyle = savedUiStyle;
-    } catch (_) {}
+    let uiStyle = "classic";
 
     function applyUiStyle(style, persist = false) {
-      uiStyle = style === "classic" ? "classic" : "glass";
+      uiStyle = style === "glass" ? "glass" : "classic";
       document.body.classList.toggle("ui-glass", uiStyle === "glass");
-      document.querySelectorAll("#uiStylePills .ui-style-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.ui === uiStyle);
-      });
       if (persist) {
         try { localStorage.setItem("dtek_ui_style", uiStyle); } catch (_) {}
       }
     }
-    applyUiStyle(uiStyle, false);
-    document.querySelectorAll("#uiStylePills .ui-style-btn").forEach(btn => {
-      btn.onclick = () => applyUiStyle(btn.dataset.ui || "glass", true);
-    });
+    applyUiStyle("classic", false);
 
     remSelect.value = String(remMinutes);
     remToggle.checked = remEnabled;
