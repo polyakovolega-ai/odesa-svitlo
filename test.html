@@ -2300,6 +2300,8 @@
     const qPopWheelWrap = document.getElementById("qPopWheelWrap");
     const qPopWheelList = document.getElementById("qPopWheelList");
     let wheelActive = false;
+    let wheelReady = false;
+    let wheelReadyTimer = null;
     const qPopExtraCount = document.getElementById("qPopExtraCount");
     const qPopModePills = document.getElementById("qPopModePills");
 
@@ -2386,11 +2388,16 @@
       if (qPopInlineMain) {
         qPopInlineMain.classList.toggle("is-wheel-active", wheelActive);
       }
-      if (wheelActive) {
-        setTimeout(() => scrollWheelToQueue(draftMainQueue, true), 20);
-      } else {
-        setTimeout(() => scrollWheelToQueue(draftMainQueue, true), 20);
-      }
+      // Поки барабан позиціонується, його scroll-події не мають змінювати вибір
+      wheelReady = false;
+      const q = draftMainQueue;
+      clearTimeout(wheelReadyTimer);
+      wheelReadyTimer = setTimeout(() => {
+        draftMainQueue = q;
+        scrollWheelToQueue(q, true);
+        highlightWheelSelection(q);
+        wheelReadyTimer = setTimeout(() => { wheelReady = true; }, 120);
+      }, 20);
     }
 
     function highlightWheelSelection(q) {
@@ -2402,6 +2409,7 @@
 
     if (qPopWheelList) {
       qPopWheelList.addEventListener("scroll", () => {
+        if (!wheelReady) return;
         const idx = Math.max(0, Math.min(QUEUES.length - 1, Math.round(qPopWheelList.scrollTop / 28)));
         const q = QUEUES[idx];
         if (idx !== lastWheelHapticIdx) {
@@ -2625,7 +2633,7 @@
       isCarouselScrolling = true;
       carousel.scrollTo({
         left: targetLeft,
-        behavior: instant ? "auto" : "smooth"
+        behavior: instant ? "instant" : "smooth"
       });
       clearTimeout(carouselScrollTimer);
       carouselScrollTimer = setTimeout(() => {
@@ -4017,6 +4025,7 @@
         .catch(() => {});
     })();
 
+    renderQueuePopover();
     renderFavoritesBar();
     render();
     loadData();
