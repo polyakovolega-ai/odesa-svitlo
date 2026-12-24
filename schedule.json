@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-24T18:41:10+02:00",
+  "updated_at": "2026-12-24T18:51:10+02:00",
   "schedule_changed_at": "2026-12-24T15:11:07+02:00",
   "updated_hour": 18,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_8_of_8_sources",
+  "status": "consensus_7_of_8_sources",
   "preliminary_cancel_today": false,
   "emergency": {
     "active": false,
@@ -18,25 +18,28 @@
     "4.2",
     "5.1"
   ],
-  "failed_sources": [],
+  "failed_sources": [
+    "alerts_energy_queues"
+  ],
   "warnings": [
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)",
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=6, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=15, tables=0)"
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=15, tables=0)",
+    "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/2)",
     "tg_xydessa_live": "ok (notices: 2)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/7)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/7)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/15)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "tg_odesacityofficial": "ok (notices: 0)",
-    "alerts_energy_queues": "ok (12/12 queues)"
+    "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
-    "tg_Sila_GO": ") Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =\n24 декабря\nДобрий вечір. Там діти колядують в традиціях\nїїм майже ніхто не відкриває. Може до Вас\nзайдуть чи у дворі заспівають? 18:33",
-    "tg_xydessa": "НЕ м ооо\nо 822 мий м дв (зо 5 НН М я\nр ВЕЛО НН м ож я\nОЛОВА о’ ДЮ ох Е —\nЗ ее, ра Мои а\nАа В ни ВА\nштош\nПАМ\nнервная система одесситов\nпытается пережить последние\nрабочие дни года:\nЧи"
+    "tg_Sila_GO": "24 декабря\nДобрий вечір. Там діти колядують в традиціях\nїїм майже ніхто не відкриває. Може до Вас\nзайдуть чи у дворі заспівають? 18:33",
+    "tg_xydessa": "ГА у\n|. ЖМАВЦ5З МА (7\nль ке\" БРУК - рвав Ж + ЧИ\nгі Я Й ме 49 УМ Е З с РИ М\nм я ы (з З і\nштош\nПАМ\nнервная система одесситов\nпытается пережить последние\nрабочие дни года:\nЧи"
   },
   "queues_30m": {
     "1.1": [
