@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-24T21:31:24+02:00",
-  "schedule_changed_at": "2026-12-24T18:56:25+02:00",
+  "updated_at": "2026-12-24T21:41:13+02:00",
+  "schedule_changed_at": "2026-12-24T21:41:13+02:00",
   "updated_hour": 21,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_7_of_8_sources",
+  "status": "consensus_8_of_8_sources",
   "preliminary_cancel_today": true,
   "emergency": {
     "active": false,
@@ -20,28 +20,23 @@
     "4.2",
     "5.1"
   ],
-  "failed_sources": [
-    "alerts_energy_queues"
-  ],
+  "failed_sources": [],
   "warnings": [
-    "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)",
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=4, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=13, tables=0)",
-    "alerts_energy: пропущен (RemoteDisconnected)"
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=13, tables=0)"
   ],
   "sources": {
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/2)",
     "tg_xydessa_live": "ok (notices: 0)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/4)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/8)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/8)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "alerts_energy_queues": "skip (RemoteDisconnected)"
+    "alerts_energy_queues": "ok (12/12 queues)"
   },
   "samples": {
-    "tg_Sila_GO": "| г",
-    "tg_xydessa": "штош\nПАМ\nнервная система одесситов\nпытается пережить последние\nрабочие дни года:\nЧи\nВ ВОНИ 12 мин. ЄМ\n(+) Конец 2026 года знаки судьбы, копейка\nОдесса\n№ —Лпое ВеИ$ геддип\n| —\n- ав З І І | | ч\n7 аж ет рт Л т —"
+    "tg_xydessa": "1 сета тав ванну 5.\n\n«Ф\nПеред Святами в Одесі хочется тринькать гроші,\nаїхнема @® 1/2\nВ ВОНИ 12 мин. ЄМ\n(+) Конец 2026 года знаки судьбы, копейка\nОдесса\n№ —Лпое ВеИ$ геддип\n| —\n- ав З І І | | ч\n7 аж ет рт Л т —"
   },
   "queues_30m": {
     "1.1": [],
@@ -146,5 +141,78 @@
       "time": "18:27",
       "source": "svet_odessaa"
     }
-  ]
+  ],
+  "tomorrow_date": "2026-12-25",
+  "tomorrow_queues_30m": {
+    "2.1": [
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43
+    ],
+    "4.1": [
+      28,
+      29,
+      30,
+      31,
+      32
+    ],
+    "4.2": [
+      28,
+      29,
+      30,
+      31,
+      32
+    ],
+    "5.1": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+    ],
+    "5.2": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+    ]
+  },
+  "tomorrow_queues": {
+    "2.1": [
+      18,
+      19,
+      20,
+      21
+    ],
+    "4.1": [
+      14,
+      15,
+      16
+    ],
+    "4.2": [
+      14,
+      15,
+      16
+    ],
+    "5.1": [
+      16,
+      17,
+      18
+    ],
+    "5.2": [
+      16,
+      17,
+      18,
+      19
+    ]
+  }
 }
