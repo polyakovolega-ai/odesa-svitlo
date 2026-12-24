@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-24T19:36:02+02:00",
+  "updated_at": "2026-12-24T19:41:09+02:00",
   "schedule_changed_at": "2026-12-24T18:56:25+02:00",
   "updated_hour": 19,
   "slot_minutes": 30,
@@ -29,15 +29,15 @@
   "sources": {
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/2)",
     "tg_xydessa_live": "ok (notices: 2)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/8)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/8)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "ok (12/12 queues)"
   },
   "samples": {
-    "tg_Sila_GO": "24 декабря\nДобрий вечір. Там діти колядують в традиціях\nїїм майже ніхто не відкриває. Може до Вас\nзайдуть чи у дворі заспівають? 18:33",
+    "tg_Sila_GO": "| г",
     "tg_xydessa": "В ВОНИ 12 мин. ЄМ\n(+) Конец 2026 года знаки судьбы, копейка\nОдесса\n№ —Лпое ВеИ$ геддип\n| —\n- ав З І І | | ч\n7 аж ет рт Л т —"
   },
   "queues_30m": {
