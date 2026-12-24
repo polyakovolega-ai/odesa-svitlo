@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-24T13:11:42+02:00",
+  "updated_at": "2026-12-24T13:21:09+02:00",
   "schedule_changed_at": "2026-12-24T08:41:07+02:00",
   "updated_hour": 13,
   "slot_minutes": 30,
@@ -32,18 +32,17 @@
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)"
   ],
   "sources": {
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/10)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/3)",
-    "tg_xydessa_live": "ok (notices: 3)",
-    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/11)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/10)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/13)",
+    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/11)",
+    "tg_xydessa_live": "ok (notices: 3)",
     "tg_odesacityofficial": "ok (notices: 1)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
-    "tg_Sila_GO": "а 1 _ ||\n\nО\nМБЕРДЕПАРТАМЕНТ Й дО Й | й И\nРо \\ | Іі. ИИ 1",
-    "tg_xydessa": "⚡ График отключений света на: 24 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\nи || -и * и б\nПошла сегодня на свидание с парнем,\nпознакомились в Ттаег. Заехал за мной на\nТезіа, сводил в ресторан «Облака». Вроде и\nзарабатывает нормально, но есть один\nнюанс - у него ребёнок от предыдущего\nбрака. А я не готова воспитывать чужого\nребёнка ®\n1 сета тав ванну 5.\n\n«Ф\nПеред Святами в Одесі хочется тринькать гр"
+    "tg_xydessa": "⚡ График отключений света на: 24 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\n1 сета тав ванну 5.\n\n«Ф\nПеред Святами в Одесі хочется тринькать гроші,\nаїхнема @® 1/2"
   },
   "queues_30m": {
     "1.1": [],
