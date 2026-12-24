@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-24T17:21:05+02:00",
+  "updated_at": "2026-12-24T17:23:07+02:00",
   "schedule_changed_at": "2026-12-24T15:11:07+02:00",
   "updated_hour": 17,
   "slot_minutes": 30,
@@ -26,17 +26,17 @@
   ],
   "sources": {
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/4)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/13)",
     "tg_xydessa_live": "ok (notices: 2)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/13)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/14)",
-    "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
+    "tg_odesacityofficial": "ok (notices: 0)",
     "alerts_energy_queues": "ok (12/12 queues)"
   },
   "samples": {
-    "tg_Sila_GO": "а 1 _ ||\n\nО\nМБЕРДЕПАРТАМЕНТ Й дО Й | й И\nРо \\ | Іі. ИИ 1\n| г",
-    "tg_xydessa": "ГА у\n|. ЖМАВЦ5З МА (7\nль ке\" БРУК - рвав Ж + ЧИ\nгі Я Й ме 49 УМ Е З с РИ М\nм я ы (з З і\nштош\nПАМ\nнервная система одесситов\nпытается пережить последние\nрабочие дни года:\nЧи"
+    "tg_Sila_GO": "| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =",
+    "tg_xydessa": "НЕ м ооо\nо 822 мий м дв (зо 5 НН М я\nр ВЕЛО НН м ож я\nОЛОВА о’ ДЮ ох Е —\nЗ ее, ра Мои а\nАа В ни ВА\nГА у\n|. ЖМАВЦ5З МА (7\nль ке\" БРУК - рвав Ж + ЧИ\nгі Я Й ме 49 УМ Е З с РИ М\nм я ы (з З і\nштош\nПАМ\nнервная система одесситов\nпытается пережить последние\nрабочие дни года:\nЧи"
   },
   "queues_30m": {
     "1.1": [
