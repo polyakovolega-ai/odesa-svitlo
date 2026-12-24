@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-24T06:31:47+02:00",
-  "schedule_changed_at": "2026-12-24T00:01:53+02:00",
+  "updated_at": "2026-12-24T06:41:18+02:00",
+  "schedule_changed_at": "2026-12-24T06:41:18+02:00",
   "updated_hour": 6,
   "slot_minutes": 30,
   "region": "Odesa",
@@ -23,11 +23,12 @@
     "alerts_energy_queues"
   ],
   "warnings": [
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=2, tables=0)",
     "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)",
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=8, tables=0)"
   ],
   "sources": {
-    "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_xydessa_live": "ok (notices: 2)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/11)",
@@ -37,7 +38,6 @@
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
-    "tg_Sila_GO": "💡 Одеса та область · 🕒 23:00\nОприлюднено графіки відключень на завтра, 24.12\n Сила Громади ❤️ Підписатись",
     "tg_xydessa": "⚡ График отключений света на: 24 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость"
   },
   "queues_30m": {
@@ -49,8 +49,7 @@
       24,
       25,
       26,
-      27,
-      28
+      27
     ],
     "2.2": [],
     "3.1": [
@@ -110,8 +109,7 @@
     "2.1": [
       11,
       12,
-      13,
-      14
+      13
     ],
     "2.2": [],
     "3.1": [
@@ -152,6 +150,7 @@
     "1.1": [],
     "1.2": [],
     "2.1": [
+      28,
       29
     ],
     "2.2": [],
