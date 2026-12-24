@@ -1276,6 +1276,58 @@
       background: #f59e0b;
       color: #111827;
     }
+
+    .q-pop-target-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+    }
+    .q-pop-target-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 9px;
+      padding: 7px 8px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .q-pop-target-btn.active {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fbbf24;
+      box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.45);
+    }
+    body.light .q-pop-target-btn.active {
+      color: #b45309;
+    }
+    .q-pop-cell-flags {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.68rem;
+      opacity: 0.92;
+    }
+    .q-pop-cell.is-carousel:not(.is-main) {
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.10);
+    }
+    .q-pop-cell.is-compare:not(.is-main):not(.is-carousel) {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+    }
+    .q-pop-cell.is-carousel.is-compare:not(.is-main) {
+      border-color: rgba(16, 185, 129, 0.52);
+      background: rgba(16, 185, 129, 0.12);
+    }
+
   </style>
 </head>
 <body>
@@ -1316,14 +1368,24 @@
                 <div class="wheel-list" id="qPopWheelList"></div>
               </div>
             </div>
+            <div class="q-pop-target-tabs" id="qPopTargetTabs">
+              <button type="button" class="q-pop-target-btn active" data-target="carousel">
+                <span>Табло (свайп)</span>
+                <span id="qPopCarouselCount">1</span>
+              </button>
+              <button type="button" class="q-pop-target-btn" data-target="compare">
+                <span>Порівняння</span>
+                <span id="qPopCompareCount">0</span>
+              </button>
+            </div>
             <div class="q-pop-section-label">
-              <span>Обрати черги для свайпу / порівняння:</span>
-              <span id="qPopExtraCount">обрано: 1</span>
+              <span id="qPopTargetHint">Клікніть чергу для табло (свайп):</span>
+              <span id="qPopExtraCount">табло: 1 • порівн.: 0</span>
             </div>
             <div class="q-pop-grid" id="qPopGrid"></div>
             <div class="q-pop-actions">
               <button type="button" class="mini-action-btn" id="qPopAllBtn">Усі 12</button>
-              <button type="button" class="mini-action-btn" id="qPopSingleBtn">Лише основна</button>
+              <button type="button" class="mini-action-btn" id="qPopSingleBtn">Скинути до основної</button>
             </div>
             <div class="mode-switch-row">
               <div class="mode-switch-label">Режим відображення (коли обрано 2+ черги):</div>
@@ -1605,6 +1667,8 @@
 
     let currentQueue = "2.1";
     let watchedQueues = ["2.1"];
+    let carouselQueues = ["2.1"];
+    let compareQueues = [];
     let favBarCollapsed = false;
     let compareEnabled = false;
     let compareQueue = "1.1";
@@ -1684,8 +1748,23 @@
       if (!watchedQueues.includes(currentQueue)) {
         watchedQueues.unshift(currentQueue);
       }
+      const savedCarousel = JSON.parse(localStorage.getItem("dtek_carousel_queues") || "null");
+      const savedCompare = JSON.parse(localStorage.getItem("dtek_compare_queues") || "null");
+      if (Array.isArray(savedCarousel) && savedCarousel.length) {
+        carouselQueues = QUEUES.filter(q => savedCarousel.includes(q));
+        if (!carouselQueues.includes(currentQueue)) carouselQueues.unshift(currentQueue);
+      } else {
+        carouselQueues = [...watchedQueues];
+      }
+      if (Array.isArray(savedCompare)) {
+        compareQueues = QUEUES.filter(q => savedCompare.includes(q) && q !== currentQueue);
+      } else {
+        compareQueues = watchedQueues.filter(q => q !== currentQueue);
+      }
     } catch (_) {
       watchedQueues = [currentQueue];
+      carouselQueues = [currentQueue];
+      compareQueues = [];
     }
 
     streetInput.value = streetQuery;
@@ -1799,10 +1878,15 @@
     }
 
     function saveWatchedQueues() {
-      if (!watchedQueues.length) watchedQueues = [currentQueue];
+      if (!carouselQueues.length) carouselQueues = [currentQueue];
+      if (!carouselQueues.includes(currentQueue)) carouselQueues.unshift(currentQueue);
+      compareQueues = QUEUES.filter(q => compareQueues.includes(q) && q !== currentQueue);
+      watchedQueues = QUEUES.filter(q => carouselQueues.includes(q) || compareQueues.includes(q));
       if (!watchedQueues.includes(currentQueue)) watchedQueues.unshift(currentQueue);
-      favorites = watchedQueues.slice(0, 4);
+      favorites = carouselQueues.slice(0, 4);
       try {
+        localStorage.setItem("dtek_carousel_queues", JSON.stringify(carouselQueues));
+        localStorage.setItem("dtek_compare_queues", JSON.stringify(compareQueues));
         localStorage.setItem("dtek_watched_queues", JSON.stringify(watchedQueues));
         localStorage.setItem("dtek_favs", JSON.stringify(favorites));
       } catch (_) {}
@@ -1932,7 +2016,7 @@
       const carousel = document.getElementById("heroCarousel");
       const dotsEl = document.getElementById("carouselDots");
       if (!carousel) return;
-      const slidesSpec = watchedQueues.length ? watchedQueues : [currentQueue];
+      const slidesSpec = carouselQueues.length ? carouselQueues : [currentQueue];
       const currentSpec = carousel.dataset.queues || "";
       const nextSpec = slidesSpec.join(",");
 
@@ -2001,7 +2085,7 @@
 
     function renderHeroCarousel(now, curH, curM, curSlot) {
       buildHeroCarousel(false);
-      const slidesSpec = watchedQueues.length ? watchedQueues : [currentQueue];
+      const slidesSpec = carouselQueues.length ? carouselQueues : [currentQueue];
       slidesSpec.forEach(q => {
         const k = queueKey(q);
         const hero = document.getElementById(`heroCard_${k}`);
@@ -2038,7 +2122,7 @@
         if (isCarouselScrolling) return;
         const w = carousel.clientWidth || 1;
         const idx = Math.round(carousel.scrollLeft / w);
-        const targetQ = watchedQueues[idx];
+        const targetQ = carouselQueues[idx];
         if (targetQ && targetQ !== currentQueue) {
           triggerTickVibe(6);
           setActiveQueue(targetQ, true);
@@ -2237,7 +2321,9 @@
     const qPopModePills = document.getElementById("qPopModePills");
 
     let draftMainQueue = currentQueue;
-    let draftWatchedQueues = [...watchedQueues];
+    let draftCarouselQueues = [...carouselQueues];
+    let draftCompareQueues = [...compareQueues];
+    let draftEditTarget = "carousel"; // "carousel" | "compare"
     let draftViewMode = viewMode;
     let lastWheelHapticIdx = -1;
     let wheelScrollTimer = null;
@@ -2265,19 +2351,19 @@
     syncCompareControls(compareQueue, compareEnabled);
 
     function applyViewModeLayout() {
-      const hasMulti = watchedQueues.length > 1;
-      const showCompareBars = hasMulti && (viewMode === "compare" || viewMode === "both");
+      const hasCarouselMulti = carouselQueues.length > 1;
+      const hasCompare = compareQueues.some(q => q !== currentQueue);
+      const showCompareBars = hasCompare && (viewMode === "compare" || viewMode === "both");
       const heroWrap = document.getElementById("heroCarouselWrap");
       if (heroWrap) {
-        // В режиме "compare" (только полосы) скрываем карусель, показываем компактную сводку в карточке графика
-        heroWrap.hidden = hasMulti && viewMode === "compare";
+        heroWrap.hidden = hasCompare && viewMode === "compare";
       }
       if (compareWrap) {
         compareWrap.hidden = !showCompareBars;
       }
       const dotsEl = document.getElementById("carouselDots");
       if (dotsEl) {
-        dotsEl.hidden = !hasMulti || viewMode === "compare";
+        dotsEl.hidden = !hasCarouselMulti || (hasCompare && viewMode === "compare");
       }
     }
 
@@ -2357,13 +2443,39 @@
     }
 
     function renderQueuePopover() {
+      const cmpExtraCount = draftCompareQueues.filter(q => q !== draftMainQueue).length;
       if (queueMenuLabel) {
-        queueMenuLabel.textContent = watchedQueues.length > 1
-          ? `Черга ${currentQueue} (+${watchedQueues.length - 1})`
+        const extraBadges = [];
+        if (carouselQueues.length > 1) extraBadges.push(`+${carouselQueues.length - 1}`);
+        const liveCmpCount = compareQueues.filter(q => q !== currentQueue).length;
+        if (liveCmpCount > 0) extraBadges.push(`пор.${liveCmpCount}`);
+        queueMenuLabel.textContent = extraBadges.length
+          ? `Черга ${currentQueue} (${extraBadges.join(" • ")})`
           : `Черга ${currentQueue}`;
       }
       if (qPopMainLabel) qPopMainLabel.textContent = `★ Основна черга`;
-      if (qPopExtraCount) qPopExtraCount.textContent = `обрано: ${draftWatchedQueues.length}`;
+      const cCntEl = document.getElementById("qPopCarouselCount");
+      const mCntEl = document.getElementById("qPopCompareCount");
+      const hintEl = document.getElementById("qPopTargetHint");
+      if (cCntEl) cCntEl.textContent = String(draftCarouselQueues.length);
+      if (mCntEl) mCntEl.textContent = String(cmpExtraCount);
+      if (hintEl) {
+        hintEl.textContent = draftEditTarget === "carousel"
+          ? "Клікніть чергу для табло (свайп):"
+          : "Клікніть черги для порівняння:";
+      }
+      if (qPopExtraCount) {
+        qPopExtraCount.textContent = `табло: ${draftCarouselQueues.length} • порівн.: ${cmpExtraCount}`;
+      }
+      document.querySelectorAll("#qPopTargetTabs .q-pop-target-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.target === draftEditTarget);
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          draftEditTarget = btn.dataset.target === "compare" ? "compare" : "carousel";
+          triggerTickVibe(6);
+          renderQueuePopover();
+        };
+      });
       highlightWheelSelection(draftMainQueue);
 
       if (qPopModePills) {
@@ -2383,23 +2495,44 @@
 
       QUEUES.forEach(q => {
         const isMain = q === draftMainQueue;
-        const isW = draftWatchedQueues.includes(q);
+        const isC = draftCarouselQueues.includes(q);
+        const isM = draftCompareQueues.includes(q) && q !== draftMainQueue;
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "q-pop-cell" + (isMain ? " is-main" : (isW ? " is-watched" : ""));
-        btn.textContent = isMain ? `★ ${q}` : (isW ? `✓ ${q}` : q);
+        const cls = ["q-pop-cell"];
+        if (isMain) cls.push("is-main");
+        if (isC) cls.push("is-carousel");
+        if (isM) cls.push("is-compare");
+        btn.className = cls.join(" ");
+        const flags = [];
+        if (isMain) flags.push("★");
+        else if (isC) flags.push("◫");
+        if (isM) flags.push("⚖");
+        btn.innerHTML = `<span>${q}</span>` + (flags.length ? `<span class="q-pop-cell-flags">${flags.join("")}</span>` : "");
         btn.onclick = (e) => {
           e.stopPropagation();
-          if (draftWatchedQueues.includes(q)) {
-            if (draftWatchedQueues.length > 1) {
-              draftWatchedQueues = draftWatchedQueues.filter(item => item !== q);
-              if (draftMainQueue === q) {
-                draftMainQueue = draftWatchedQueues[0];
-                scrollWheelToQueue(draftMainQueue, true);
-              }
+          if (draftEditTarget === "compare") {
+            if (q === draftMainQueue) {
+              triggerTickVibe(4);
+              return;
+            }
+            if (draftCompareQueues.includes(q)) {
+              draftCompareQueues = draftCompareQueues.filter(item => item !== q);
+            } else {
+              draftCompareQueues = QUEUES.filter(item => draftCompareQueues.includes(item) || item === q);
             }
           } else {
-            draftWatchedQueues = QUEUES.filter(item => draftWatchedQueues.includes(item) || item === q);
+            if (draftCarouselQueues.includes(q)) {
+              if (draftCarouselQueues.length > 1) {
+                draftCarouselQueues = draftCarouselQueues.filter(item => item !== q);
+                if (draftMainQueue === q) {
+                  draftMainQueue = draftCarouselQueues[0];
+                  scrollWheelToQueue(draftMainQueue, true);
+                }
+              }
+            } else {
+              draftCarouselQueues = QUEUES.filter(item => draftCarouselQueues.includes(item) || item === q);
+            }
           }
           triggerTickVibe(5);
           renderQueuePopover();
@@ -2417,7 +2550,8 @@
       queueMenuBtn.setAttribute("aria-expanded", String(open));
       if (open) {
         draftMainQueue = currentQueue;
-        draftWatchedQueues = [...watchedQueues];
+        draftCarouselQueues = [...carouselQueues];
+        draftCompareQueues = [...compareQueues];
         draftViewMode = viewMode;
         buildWheelList();
         setWheelActive(false);
@@ -2439,17 +2573,18 @@
     const qPopOkBtn = document.getElementById("qPopOkBtn");
     if (qPopOkBtn) {
       qPopOkBtn.onclick = () => {
-        watchedQueues = draftWatchedQueues.length ? [...draftWatchedQueues] : [draftMainQueue];
-        if (!watchedQueues.includes(draftMainQueue)) {
-          watchedQueues.unshift(draftMainQueue);
+        carouselQueues = draftCarouselQueues.length ? [...draftCarouselQueues] : [draftMainQueue];
+        if (!carouselQueues.includes(draftMainQueue)) {
+          carouselQueues.unshift(draftMainQueue);
         }
+        compareQueues = draftCompareQueues.filter(q => q !== draftMainQueue);
         viewMode = draftViewMode;
         try { localStorage.setItem("dtek_view_mode", viewMode); } catch (_) {}
         saveWatchedQueues();
         setActiveQueue(draftMainQueue, false);
         buildHeroCarousel(true);
         renderFavoritesBar();
-        syncCompareControls(compareQueue, watchedQueues.length > 1 && viewMode !== "cards");
+        syncCompareControls(compareQueue, compareQueues.length > 0 && viewMode !== "cards");
         applyViewModeLayout();
         setQueuePopoverOpen(false);
         triggerTickVibe(10);
@@ -2462,7 +2597,11 @@
     if (qPopAllBtn) {
       qPopAllBtn.onclick = (e) => {
         e.stopPropagation();
-        draftWatchedQueues = [...QUEUES];
+        if (draftEditTarget === "compare") {
+          draftCompareQueues = QUEUES.filter(q => q !== draftMainQueue);
+        } else {
+          draftCarouselQueues = [...QUEUES];
+        }
         triggerTickVibe(8);
         renderQueuePopover();
       };
@@ -2472,7 +2611,11 @@
     if (qPopSingleBtn) {
       qPopSingleBtn.onclick = (e) => {
         e.stopPropagation();
-        draftWatchedQueues = [draftMainQueue];
+        if (draftEditTarget === "compare") {
+          draftCompareQueues = [];
+        } else {
+          draftCarouselQueues = [draftMainQueue];
+        }
         triggerTickVibe(6);
         renderQueuePopover();
       };
@@ -2492,7 +2635,7 @@
     function scrollCarouselToQueue(q, instant = false) {
       const carousel = document.getElementById("heroCarousel");
       if (!carousel) return;
-      const idx = watchedQueues.indexOf(q);
+      const idx = carouselQueues.indexOf(q);
       if (idx < 0) return;
       const targetLeft = idx * carousel.clientWidth;
       if (Math.abs(carousel.scrollLeft - targetLeft) < 4) return;
@@ -3406,7 +3549,7 @@
       const countEl = document.getElementById("compareCountLabel");
       if (!wrap || !listEl) return;
 
-      const extras = watchedQueues.filter(q => q !== currentQueue);
+      const extras = compareQueues.filter(q => q !== currentQueue);
       if (!extras.length || viewMode === "cards") {
         wrap.hidden = true;
         return;
