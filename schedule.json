@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-24T21:41:13+02:00",
+  "updated_at": "2026-12-24T21:48:23+02:00",
   "schedule_changed_at": "2026-12-24T21:41:13+02:00",
   "updated_hour": 21,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_8_of_8_sources",
+  "status": "consensus_7_of_8_sources",
   "preliminary_cancel_today": true,
   "emergency": {
     "active": false,
@@ -20,23 +20,26 @@
     "4.2",
     "5.1"
   ],
-  "failed_sources": [],
+  "failed_sources": [
+    "alerts_energy_queues"
+  ],
   "warnings": [
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=4, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=13, tables=0)"
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=13, tables=0)",
+    "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/2)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 12, img_tables: 3/3)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_xydessa_live": "ok (notices: 0)",
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/4)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/8)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/9)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "alerts_energy_queues": "ok (12/12 queues)"
+    "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
-    "tg_xydessa": "1 сета тав ванну 5.\n\n«Ф\nПеред Святами в Одесі хочется тринькать гроші,\nаїхнема @® 1/2\nВ ВОНИ 12 мин. ЄМ\n(+) Конец 2026 года знаки судьбы, копейка\nОдесса\n№ —Лпое ВеИ$ геддип\n| —\n- ав З І І | | ч\n7 аж ет рт Л т —"
+    "tg_xydessa": "ГА у\n|. ЖМАВЦ5З МА (7\nль ке\" БРУК - рвав Ж + ЧИ\nгі Я Й ме 49 УМ Е З с РИ М\nм я ы (з З і\nштош\nПАМ\nнервная система одесситов\nпытается пережить последние\nрабочие дни года:\nЧи\nВ ВОНИ 12 мин. ЄМ\n(+) Конец 2026 года знаки судьбы, копейка\nОдесса\n№ —Лпое ВеИ$ геддип\n| —\n- ав З І І | | ч\n7 аж ет рт Л т —"
   },
   "queues_30m": {
     "1.1": [],
