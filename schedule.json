@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-24T20:11:08+02:00",
+  "updated_at": "2026-12-24T20:15:01+02:00",
   "schedule_changed_at": "2026-12-24T18:56:25+02:00",
   "updated_hour": 20,
   "slot_minutes": 30,
@@ -30,15 +30,14 @@
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/2)",
     "tg_xydessa_live": "ok (notices: 1)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/8)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/8)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "ok (12/12 queues)"
   },
   "samples": {
-    "tg_Sila_GO": "| г\nа: Сила Громади\nЖе\" нерви. те/5іїа СО\nОдеса та область\nГрафік відключень : четвер, 24 грудня\n\n00 оз 06 09 а ди 18 21 24\n11 $ без відкл\n12 є без відкл\n2.1 без відкл.\n28 без відкл.\n3.1 | минули\n32 минули\n41 без відкл\n4.2 без відкл.\n3.1 без відкл.\n5.2 без відкл\nвл минули\n6.2 ® минули\n® сетланемае @ змінено\nСтаном на 24.12 о 18:48 М\nпеєрз://.те/5іїа СО ОС\n\nЕх",
-    "tg_xydessa": "штош\nПАМ\nнервная система одесситов\nпытается пережить последние\nрабочие дни года:\nЧи\nВ ВОНИ 12 мин. ЄМ\n(+) Конец 2026 года знаки судьбы, копейка\nОдесса\n№ —Лпое ВеИ$ геддип\n| —\n- ав З І І | | ч\n7 аж ет рт Л т —"
+    "tg_Sila_GO": "| г"
   },
   "queues_30m": {
     "1.1": [],
