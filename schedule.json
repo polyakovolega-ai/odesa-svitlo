@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-24T17:02:05+02:00",
+  "updated_at": "2026-12-24T17:11:10+02:00",
   "schedule_changed_at": "2026-12-24T15:11:07+02:00",
   "updated_hour": 17,
   "slot_minutes": 30,
@@ -24,7 +24,7 @@
   "warnings": [
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=12, tables=0)",
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=10, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=13, tables=0)",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=14, tables=0)",
     "alerts_energy: пропущен (RemoteDisconnected)"
   ],
   "sources": {
@@ -32,14 +32,14 @@
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/13)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/12)",
     "tg_xydessa_live": "ok (notices: 2)",
-    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
+    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/14)",
     "tg_odesacityofficial": "ok (notices: 0)",
+    "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
     "tg_Sila_GO": "| г",
-    "tg_xydessa": "НЕ м ооо\nо 822 мий м дв (зо 5 НН М я\nр ВЕЛО НН м ож я\nОЛОВА о’ ДЮ ох Е —\nЗ ее, ра Мои а\nАа В ни ВА\nГА у\n|. ЖМАВЦ5З МА (7\nль ке\" БРУК - рвав Ж + ЧИ\nгі Я Й ме 49 УМ Е З с РИ М\nм я ы (з З і"
+    "tg_xydessa": "ГА у\n|. ЖМАВЦ5З МА (7\nль ке\" БРУК - рвав Ж + ЧИ\nгі Я Й ме 49 УМ Е З с РИ М\nм я ы (з З і\nштош\nПАМ\nнервная система одесситов\nпытается пережить последние\nрабочие дни года:\nЧи"
   },
   "queues_30m": {
     "1.1": [
