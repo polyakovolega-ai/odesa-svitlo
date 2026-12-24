@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-24T06:03:50+02:00",
+  "updated_at": "2026-12-24T06:30:14+02:00",
   "schedule_changed_at": "2026-12-24T06:03:50+02:00",
   "updated_hour": 6,
   "slot_minutes": 30,
@@ -29,11 +29,11 @@
     "tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны (imgs=11, tables=0)"
   ],
   "sources": {
-    "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_xydessa_live": "ok (notices: 2)",
-    "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/11)",
     "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/9)",
+    "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/11)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "dtek_oem_shutdowns": "skip (page HTTPError; addr 2.1: HTTPError)",
