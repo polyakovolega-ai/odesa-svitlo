@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-25T21:51:12+02:00",
+  "updated_at": "2026-12-25T22:01:34+02:00",
   "schedule_changed_at": "2026-12-25T17:57:58+02:00",
-  "updated_hour": 21,
+  "updated_hour": 22,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_7_of_8_sources",
@@ -45,6 +45,7 @@
     "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
+    "tg_xydessa": "і м, Є, -\nее >, +. =\nм | | № Ч",
     "tg_Sila_GO": "арста, х і я\nво й шия пив ) `\n$ зам ни й ями\nсоці і >\nны, я кон те\nка\nт х"
   },
   "queues_30m": {
