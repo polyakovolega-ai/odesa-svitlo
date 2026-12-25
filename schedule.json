@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-25T17:41:08+02:00",
+  "updated_at": "2026-12-25T17:51:09+02:00",
   "schedule_changed_at": "2026-12-25T13:41:08+02:00",
   "updated_hour": 17,
   "slot_minutes": 30,
@@ -38,8 +38,8 @@
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/8)",
     "tg_xydessa_live": "ok (notices: 2)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/7)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
     "tg_odesacityofficial": "ok (notices: 1)",
+    "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {
