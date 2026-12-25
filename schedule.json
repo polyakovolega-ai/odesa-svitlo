@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-25T11:52:34+02:00",
+  "updated_at": "2026-12-25T12:01:38+02:00",
   "schedule_changed_at": "2026-12-25T00:01:41+02:00",
-  "updated_hour": 11,
+  "updated_hour": 12,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_7_of_8_sources",
@@ -32,8 +32,8 @@
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/5)",
     "tg_xydessa_live": "ok (notices: 1)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
     "tg_odesacityofficial": "ok (notices: 0)",
+    "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
