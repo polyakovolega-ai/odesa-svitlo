@@ -1,50 +1,46 @@
 {
-  "updated_at": "2026-12-26T23:53:56+02:00",
-  "schedule_changed_at": "2026-12-26T14:51:05+02:00",
-  "updated_hour": 23,
+  "updated_at": "2026-12-27T00:01:35+02:00",
+  "schedule_changed_at": "2026-12-27T00:01:35+02:00",
+  "updated_hour": 0,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_8_of_8_sources",
-  "preliminary_cancel_today": true,
+  "status": "consensus_11_of_12_sources",
+  "preliminary_cancel_today": false,
   "emergency": {
     "active": false,
     "text": "",
     "time": ""
   },
-  "no_outage_queues": [
-    "1.1",
-    "1.2",
-    "2.1",
-    "2.2",
-    "3.1",
-    "3.2",
-    "4.1",
-    "4.2",
-    "5.1",
-    "5.2",
-    "6.1",
-    "6.2"
+  "no_outage_queues": [],
+  "failed_sources": [
+    "alerts_energy_queues"
   ],
-  "failed_sources": [],
   "warnings": [
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=2, tables=0)",
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=1, tables=0)",
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=2, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=5, tables=0)"
+    "tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны (imgs=2, tables=0)",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=5, tables=0)",
+    "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)",
+    "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
   ],
   "sources": {
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/2)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
     "tg_xydessa_live": "ok (notices: 0)",
+    "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/5)",
-    "tg_odesacityofficial": "ok (notices: 0)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "alerts_energy_queues": "ok (12/12 queues)"
+    "tg_odesacityofficial": "ok (notices: 0)",
+    "alerts_energy_queues": "skip (tomorrow_only_after_17)",
+    "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
   },
-  "samples": {
-    "tg_Sila_GO": "| г",
-    "tg_xydessa": "б < і № = У\nРОЗІГРАШ | /, м ЕН\nДО ДНЯ ЗАКОХАНИХ \" 1, 2 ры 5\n100000 грн ,.\"пР-нвгр?\nТА ПОДАРУНКИ | | я.\nБИ 14 ч ...\n© Одесситы, вот представьте, что завтра вы\n\nпроснулись дома, в Одессе\n\nОбычное летнее утро, выходной, никаких\n\nтревог, никаких новостей, все родные и\n\nдрузья в городе\n\nКуда первым делом пойдете?\n\nТолько давайте без политики, хочется\n\nнемного побыть дома хотя бы в\n\nкомментариях чи\n\nСсозет ТЯ \"т * Ра\n— А может быть, —\n> — Подсудимый, садитесь\nя Р\nР Ж |\nлузановкахули"
-  },
+  "samples": {},
   "queues_30m": {
     "1.1": [],
     "1.2": [],
