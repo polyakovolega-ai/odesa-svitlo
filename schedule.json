@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-26T04:54:52+02:00",
+  "updated_at": "2026-12-26T05:01:39+02:00",
   "schedule_changed_at": "2026-12-26T00:01:43+02:00",
-  "updated_hour": 4,
+  "updated_hour": 5,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_11_of_12_sources",
@@ -18,27 +18,27 @@
   "warnings": [
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=2, tables=0)",
     "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=2, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=8, tables=0)",
     "tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)",
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=7, tables=0)",
-    "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=8, tables=0)",
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
+    "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 0)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
-    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/8)",
     "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/7)",
+    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/8)",
     "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)",
-    "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
+    "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
   },
   "samples": {
     "tg_Sila_GO": "| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді ="
