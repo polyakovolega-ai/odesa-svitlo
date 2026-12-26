@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26T12:11:08+02:00",
+  "updated_at": "2026-12-26T12:13:11+02:00",
   "schedule_changed_at": "2026-12-26T08:02:07+02:00",
   "updated_hour": 12,
   "slot_minutes": 30,
@@ -27,9 +27,9 @@
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=6, tables=0)"
   ],
   "sources": {
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/3)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/4)",
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
     "tg_xydessa_live": "ok (notices: 1)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
     "tg_odesacityofficial": "ok (notices: 0)",
@@ -37,7 +37,7 @@
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
-    "tg_Sila_GO": "| г",
+    "tg_Sila_GO": "| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =",
     "tg_xydessa": "б < і № = У\nРОЗІГРАШ | /, м ЕН\nДО ДНЯ ЗАКОХАНИХ \" 1, 2 ры 5\n100000 грн ,.\"пР-нвгр?\nТА ПОДАРУНКИ | | я.\nБИ 14 ч ...\n© Одесситы, вот представьте, что завтра вы\n\nпроснулись дома, в Одессе\n\nОбычное летнее утро, выходной, никаких\n\nтревог, никаких новостей, все родные и\n\nдрузья в городе\n\nКуда первым делом пойдете?\n\nТолько давайте без политики, хочется\n\nнемного побыть дома хотя бы в\n\nкомментариях чи\n\nСсозет ТЯ \"т * Ра"
   },
   "queues_30m": {
