@@ -54,6 +54,24 @@ ALL_QUEUES = [
     "6.2",
 ]
 
+def is_schedule_slots_sane(slots_map, max_heavy_queues=3, heavy_threshold=36):
+  """Санитарная проверка: отсекает инвертированные/битые таблицы картинок,
+  где у >= max_heavy_queues очередей >= heavy_threshold слотов (>= 18 ч) без света.
+  """
+  if not isinstance(slots_map, dict) or not slots_map:
+    return False, ["empty_slots_map"]
+  heavy = []
+  for q in ALL_QUEUES:
+    raw = slots_map.get(q)
+    if not raw:
+      continue
+    clean = {int(s) for s in raw if isinstance(s, (int, float)) and 0 <= int(s) < 48}
+    if len(clean) >= heavy_threshold:
+      heavy.append(f"{q}:{len(clean)}/48")
+  if len(heavy) >= max_heavy_queues:
+    return False, [f"mass_heavy_outage({len(heavy)}): " + ", ".join(heavy[:6])]
+  return True, []
+
 LIGHT_RE = re.compile(
     r"(світл|свет|дтек|дтэк|черг|очеред|відключ|отключ|графік|график|gpv|оновлен|зміни)",
     re.I,
@@ -1623,6 +1641,10 @@ def fetch_tg_source_worker(src, tag, now_dt):
               # 1) Быстрый и точный пиксельный парсер таблиц 12x24 (Pillow)
               table_res = parse_schedule_table_image(img_bytes)
               if table_res is not None:
+                tbl_ok, tbl_reasons = is_schedule_slots_sane(table_res.get("slots"))
+                if not tbl_ok:
+                  img_issues.append("rejected_bad_img_table: " + "; ".join(tbl_reasons))
+                  continue
                 target_day = resolve_image_schedule_day(
                     e_text, e_dt, now_dt, header_bytes=table_res.get("header_bytes", b"")
                 )
@@ -2405,6 +2427,24 @@ def run_consensus_parser():
       for q in ALL_QUEUES
   )
   all_computed_empty = all(len(confirmed_slots.get(q, [])) == 0 for q in ALL_QUEUES)
+
+  sane_ok, sane_reasons = is_schedule_slots_sane(confirmed_slots)
+  if not sane_ok and has_existing_non_empty:
+    prev_candidate = {}
+    for q in ALL_QUEUES:
+      ex_sls = existing_30m.get(q)
+      if isinstance(ex_sls, list):
+        prev_candidate[q] = sorted({s for s in ex_sls if isinstance(s, int) and 0 <= s < 48})
+      else:
+        prev_candidate[q] = hours_to_slots(existing_queues.get(q, []))
+    prev_sane_ok, _ = is_schedule_slots_sane(prev_candidate)
+    if prev_sane_ok:
+      guard_msg = "Предохранитель OCR: отклонён битый/инвертированный график (" + "; ".join(sane_reasons) + "), восстановлен предыдущий валидный schedule.json"
+      warnings.append(guard_msg)
+      log_msg("WARN", guard_msg)
+      confirmed_slots = prev_candidate
+      if isinstance(existing_data.get("no_outage_queues"), list):
+        no_outage_confirmed = existing_data["no_outage_queues"]
 
   if total_matched == 0 and all_computed_empty and has_existing_non_empty:
     guard_msg = "Предохранитель: источники не вернули расписания, сохранён предыдущий непустой schedule.json"
