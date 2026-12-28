@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-28T02:32:07+02:00",
+  "updated_at": "2026-12-28T02:37:17+02:00",
   "schedule_changed_at": "2026-12-28T01:26:03+02:00",
   "updated_hour": 2,
   "slot_minutes": 30,
@@ -21,9 +21,9 @@
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=4, tables=0)",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=11, tables=0)",
     "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
   ],
   "sources": {
     "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
@@ -35,12 +35,13 @@
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)",
     "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
+    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
   },
   "samples": {
-    "tg_Sila_GO": "| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді ="
+    "tg_Sila_GO": "| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =\nОдесса ІМЕО (|, й Новости | Одеса\n\n/ - Зх на Затоку/Курортне. Уважно\n\nхх 0з 24 9! 0:\n— © 2.4К изменено 01:58\n\nу 1 комментарий » »",
+    "tg_xydessa": "У івський пло а\nЧу КИ аа\n> \\ м В ДКРИТТЯ»:\nр. 8722 | МАГАЗИНУ\"\nз вул. Академіка \\\nо і Жено 3/1\n\n="
   },
   "queues_30m": {
     "1.1": [
