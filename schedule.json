@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-28T14:01:46+02:00",
+  "updated_at": "2026-12-28T14:11:11+02:00",
   "schedule_changed_at": "2026-12-28T09:11:06+02:00",
   "updated_hour": 14,
   "slot_minutes": 30,
@@ -17,20 +17,21 @@
   ],
   "warnings": [
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)",
-    "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)",
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=5, tables=0)"
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=5, tables=0)",
+    "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)"
   ],
   "sources": {
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/9)",
-    "tg_xydessa_live": "ok (notices: 1)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/5)",
+    "tg_xydessa_live": "ok (notices: 1)",
     "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
+    "tg_xydessa": "Если ты живёшь возле моря, то\nдебилы окружают тебя только\nс трёх сторон",
     "tg_Sila_GO": "Одесса ІМЕО (|, й Новости | Одеса\n\n/ - Зх на Затоку/Курортне. Уважно\n\nхх 0з 24 9! 0:\n— © 2.4К изменено 01:58\n\nу 1 комментарий » »\n| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =\nГУ Сила Громади\n\n“ИУ иреи й те/зіїа СО\n\nОдеса та область\n\nГрафік відключень . понеділок, 28 грудня\n\n00 оз 06 09 щі 15 18 21 24\n\nза | ШИНИ +: ол\n\n1.2 ВМ год\n\n2.1 $ 1111 ще 3,5 год\n\n2.2 5 ТТ ще 3,5 год\n\nз"
   },
   "queues_30m": {
