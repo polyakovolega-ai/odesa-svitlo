@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-29T00:54:55+02:00",
+  "updated_at": "2026-12-29T01:01:55+02:00",
   "schedule_changed_at": "2026-12-29T00:02:05+02:00",
-  "updated_hour": 0,
+  "updated_hour": 1,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_7_of_8_sources",
@@ -25,17 +25,17 @@
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 0)",
+    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/11)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
-    "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/11)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/8)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
     "tg_odesacityofficial": "ok (notices: 2)",
+    "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
-    "tg_Sila_GO": ") Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =\n| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =",
-    "tg_xydessa": "⚡ График отключений света на: 29 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость"
+    "tg_xydessa": "⚡ График отключений света на: 29 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость",
+    "tg_Sila_GO": ") Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді =\n| г\n) Ч\nІ у»\n\\ 7 я А\nА 3 ИН А\nыы і 3\nДякуемо нашим Захисникам та Захисницям!\nБережіть себе та своїх близьких 9\nы слой\n«б го | Зв'язок з нами Ф №“\n== али О5іа бготаді ="
   },
   "queues_30m": {
     "1.1": [
