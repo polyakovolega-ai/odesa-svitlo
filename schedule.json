@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-28T15:11:12+02:00",
+  "updated_at": "2026-12-28T15:21:25+02:00",
   "schedule_changed_at": "2026-12-28T09:11:06+02:00",
   "updated_hour": 15,
   "slot_minutes": 30,
@@ -16,23 +16,23 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=12, tables=0)",
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=4, tables=0)",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=12, tables=0)",
     "tg_xydessa_live: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)"
   ],
   "sources": {
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/2)",
-    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/12)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/4)",
+    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/12)",
     "tg_xydessa_live": "ok (notices: 2)",
     "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
-    "tg_xydessa": "Если ты живёшь возле моря, то\nдебилы окружают тебя только\nс трёх сторон\nрее\n= т”: а",
-    "tg_Sila_GO": "| г"
+    "tg_Sila_GO": "| г",
+    "tg_xydessa": "Если ты живёшь возле моря, то\nдебилы окружают тебя только\nс трёх сторон"
   },
   "queues_30m": {
     "1.1": [
