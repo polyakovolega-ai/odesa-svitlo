@@ -227,6 +227,16 @@ OFFTOPIC_NOTICE_RE = re.compile(
     re.I,
 )
 
+BUILDING_REPAIR_NOISE_RE = re.compile(
+    r"(?:капітальн\w*\s+ремонт\w*|капитальн\w*\s+ремонт\w*|ліце[йюї]\w*|лице[йю]\w*|школ[аиуі]\w*|дитяч\w*\s+сад\w*|детск\w*\s+сад\w*|фасад\w*|покрівл\w*|кровл\w*|утепленн\w*|будівельн\w*\s+роб\w*|строительн\w*\s+работ\w*|благоустр[іо]й\w*|озелененн\w*|асфальт\w*|тротуар\w*)",
+    re.I,
+)
+
+POWER_NETWORK_CONTEXT_RE = re.compile(
+    r"(?:електропостач\w*|электроснабж\w*|електромереж\w*|электросет\w*|підстанц\w*|подстанц\w*|трансформатор\w*|знеструмл\w*|обесточ\w*|відключ\w*|отключ\w*|вимкн\w*|выключ\w*|світло\s+буде\s+відсутн\w*|света\s+не\s+будет|без\s+світла|без\s+света|аварійн\w*\s+відключ\w*|екстрені\s+відключ\w*)",
+    re.I,
+)
+
 MILITARY_OR_BUVET_NOISE_RE = re.compile(
     r"(?:ракет\w*|ппо|протиповітрян\w*|противовоздушн\w*|розвідк\w*|разведк\w*|атак\w*|удар\w*|зеленськ\w*|путін\w*|насамс\w*|nasams|бювет\w*|свердловин\w*|артезіан\w*|припинення\s+вогню)",
     re.I,
@@ -528,6 +538,9 @@ def classify_notice(text, default_category=None):
     return None
 
   if MILITARY_OR_BUVET_NOISE_RE.search(norm_txt) and not WATER_OUTAGE_ACTION_RE.search(norm_txt):
+    return None
+
+  if BUILDING_REPAIR_NOISE_RE.search(norm_txt) and not POWER_NETWORK_CONTEXT_RE.search(norm_txt):
     return None
 
   if default_category == "water":
