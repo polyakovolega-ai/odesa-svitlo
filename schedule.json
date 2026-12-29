@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T12:41:06+02:00",
+  "updated_at": "2026-12-29T12:46:47+02:00",
   "schedule_changed_at": "2026-12-29T10:51:08+02:00",
   "updated_hour": 12,
   "slot_minutes": 30,
@@ -23,17 +23,17 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=1, tables=0)",
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=13, tables=0)"
   ],
   "sources": {
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/5)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "tg_xydessa_live": "ok (notices: 0)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/5)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/8)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
+    "tg_odesacityofficial": "ok (notices: 1)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "tg_odesacityofficial": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {},
@@ -121,5 +121,14 @@
     "6.1": [],
     "6.2": []
   },
-  "notices": []
+  "notices": [
+    {
+      "category": "transport",
+      "title": "🚋 Тимчасові зміни руху трамвайних маршрутів № 1 та № 7",
+      "text": "🚋 Тимчасові зміни руху трамвайних маршрутів № 1 та № 7\nШановні пасажири!\nУ зв’язку з відсутністю електропостачання:\n❌ Трамвайний маршрут № 1 тимчасово не курсує.\n🚋 Трамвайний маршрут № 7 курсує за скороченим маршрутом «11-та станція Люстдорфської дороги — Херсонський сквер».\nПросимо врахувати ці зміни під час планування поїздок.\nОфіційні новини Одеси\n▶️ YouTube-канал Одеси\nОфіційний сайт Одеси",
+      "date": "29.12",
+      "time": "12:45",
+      "source": "Одеса. Офіційно"
+    }
+  ]
 }
