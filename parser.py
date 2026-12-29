@@ -70,6 +70,14 @@ def is_schedule_slots_sane(slots_map, max_heavy_queues=3, heavy_threshold=36):
       heavy.append(f"{q}:{len(clean)}/48")
   if len(heavy) >= max_heavy_queues:
     return False, [f"mass_heavy_outage({len(heavy)}): " + ", ".join(heavy[:6])]
+  contiguous_6 = []
+  for q in ("6.1", "6.2"):
+    raw = slots_map.get(q) or []
+    clean = sorted({int(s) for s in raw if isinstance(s, (int, float)) and 0 <= int(s) < 48})
+    if len(clean) >= 24 and (clean[-1] - clean[0] + 1) == len(clean):
+      contiguous_6.append(f"{q}:{len(clean)}")
+  if len(contiguous_6) == 2:
+    return False, ["contiguous_6x_block:" + ",".join(contiguous_6)]
   return True, []
 
 LIGHT_RE = re.compile(
@@ -192,6 +200,16 @@ PROFANITY_RE = re.compile(
 
 OFFTOPIC_NOTICE_RE = re.compile(
     r"(?:відеозвернен\w*|видеообращен\w*|метк\w*\s+должник\w*|наліпк\w*\s+боржник\w*|наклейк\w*\s+должник\w*|записал[аи]?\s+видео|поскандал\w*|бійк\w*|драк\w*|повітрян\w*\s+тривог\w*|воздушн\w*\s+тревог\w*|відбій\s+тривог\w*|отбой\s+тревог\w*|прогноз\s+погод\w*|штормов\w*\s+попереджен\w*)",
+    re.I,
+)
+
+MILITARY_OR_BUVET_NOISE_RE = re.compile(
+    r"(?:ракет\w*|ппо|протиповітрян\w*|противовоздушн\w*|розвідк\w*|разведк\w*|атак\w*|удар\w*|зеленськ\w*|путін\w*|насамс\w*|nasams|бювет\w*|свердловин\w*|артезіан\w*|припинення\s+вогню)",
+    re.I,
+)
+
+WATER_OUTAGE_ACTION_RE = re.compile(
+    r"(?:відключ\w*|отключ\w*|вимкн\w*|выключ\w*|призупин\w*|приостанов\w*|аварі\w*|авари\w*|ремонт\w*|прорив\w*|витік\w*|утечк\w*|без\s+вод\w*|віднов\w*|возобнов\w*|подач\w*\s+вод\w*|з'?явил\w*\s+вод\w*|появил\w*\s+вод\w*)",
     re.I,
 )
 
@@ -470,13 +488,21 @@ def classify_notice(text, default_category=None):
   if OFFTOPIC_NOTICE_RE.search(norm_txt):
     return None
 
+  if MILITARY_OR_BUVET_NOISE_RE.search(norm_txt) and not WATER_OUTAGE_ACTION_RE.search(norm_txt):
+    return None
+
   if default_category == "water":
+    if MILITARY_OR_BUVET_NOISE_RE.search(norm_txt) and not re.search(r"(?:аварі\w*|авари\w*|прорив\w*|витік\w*|утечк\w*|відключ\w*|отключ\w*)", norm_txt, re.I):
+      return None
     return (
         "water"
-        if re.search(
-            r"(?:вод|водічк|водичк|водоканал|водопостач|водоснабж|адрес|вул|ул|пров|пер|відключ|отключ|ремонт|робіт|работ|є|есть|дали|з'?явил|появил)",
-            norm_txt,
-            re.I,
+        if (
+            WATER_OUTAGE_ACTION_RE.search(norm_txt)
+            and re.search(
+                r"(?:вод|водічк|водичк|водоканал|водопостач|водоснабж|водопровод)",
+                norm_txt,
+                re.I,
+            )
         )
         else None
     )
@@ -485,7 +511,7 @@ def classify_notice(text, default_category=None):
       REPAIR_WORK_RE.search(norm_txt)
       and re.search(r"\b(?:вод[аиуіоює]|водічк\w*|водичк\w*|водоканал\w*|водопостач\w*|водоснабж\w*|водопровод\w*)\b", norm_txt, re.I)
   ):
-    if WATER_ACTION_OR_ADDR_RE.search(norm_txt):
+    if WATER_OUTAGE_ACTION_RE.search(norm_txt) and WATER_ACTION_OR_ADDR_RE.search(norm_txt):
       return "water"
     return None
 
@@ -1770,7 +1796,7 @@ def fetch_tg_source_worker(src, tag, now_dt):
         "img_issues": img_issues,
         "matched_q_count": matched_q_count,
         "tomorrow_q_count": tomorrow_q_count,
-        "sample": "\n".join(text_snippets)[:500] if name in ("tg_Sila_GO", "tg_xydessa") and text_snippets else "",
+        "sample": "\n".join(text_snippets)[:500] if name in ("tg_Sila_GO", "tg_xydessa") and text_snippets and (matched_q_count > 0 or tomorrow_q_count > 0 or img_tables_parsed > 0) else "",
         "notices": local_notices,
         "emergency": local_emergency,
         "global_cancel_ts": local_global_cancel_ts,
