@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T09:11:12+02:00",
+  "updated_at": "2026-12-29T09:21:16+02:00",
   "schedule_changed_at": "2026-12-29T00:02:05+02:00",
   "updated_hour": 9,
   "slot_minutes": 30,
@@ -26,15 +26,15 @@
   "sources": {
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_xydessa_live": "ok (notices: 0)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/7)",
     "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/14)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/7)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
-    "tg_xydessa": "⚡ График отключений света на: 29 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\nНав у, |\nа \"Й\nши Р. Е» |\nоса Де НИ =\nЙ ВР 2 У\nь Ши =. ДДТ з, чі тю\nЯ В у зо =. .\nбі РЕ іо МРТ —- ЗВ"
+    "tg_xydessa": "⚡ График отключений света на: 29 декабря 2026 \nобновления графиков публикуются в ⚓ XYDESSA LIVE в режиме реального времени\n ⚓️ Хуевая Одесса | LIVE \n Афиша | Прислать новость\n- вер надовездить вно «ти\nр супермаркецсегодня» |\nфіного народу; подумалик\nЯ ссолютноївсежители У\n\nЗ. мс 2 ви к\nБ З М со | Ч"
   },
   "queues_30m": {
     "1.1": [
