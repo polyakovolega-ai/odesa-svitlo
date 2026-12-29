@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T12:21:41+02:00",
+  "updated_at": "2026-12-29T12:32:38+02:00",
   "schedule_changed_at": "2026-12-29T10:51:08+02:00",
   "updated_hour": 12,
   "slot_minutes": 30,
@@ -27,16 +27,16 @@
   ],
   "sources": {
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/5)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/7)",
-    "tg_xydessa_live": "ok (notices: 0)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
+    "tg_xydessa_live": "ok (notices: 0)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 2/8)",
     "tg_xydessa": "ok (today_q: 12, tom_q: 0, img_tables: 1/13)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)"
   },
   "samples": {
-    "tg_xydessa": "⚡ График отключений света на: 29 декабря 2026\n- вер надовездить вно «ти\nр супермаркецсегодня» |\nфіного народу; подумалик\nЯ ссолютноївсежители У\nЗ. мс 2 ви к\nБ З М со | Ч\nРОЗІГРАШ | /, м ЕН\nДО ДНЯ ЗАКОХАНИХ \" 1, 2 ры 5\n100000 грн ,.\"пР-нвгр?\nТА ПОДАРУНКИ | | я.\nГород не найден\nМы пока не работаем в этом городе.\nПожалуйста, выберите другой город в\nНа"
+    "tg_xydessa": "⚡ График отключений света на: 29 декабря 2026\nРОЗІГРАШ | /, м ЕН\nДО ДНЯ ЗАКОХАНИХ \" 1, 2 ры 5\n100000 грн ,.\"пР-нвгр?\nТА ПОДАРУНКИ | | я.\nГород не найден\nМы пока не работаем в этом городе.\nПожалуйста, выберите другой город в\nНастройках\nСменить город"
   },
   "queues_30m": {
     "1.1": [
