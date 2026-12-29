@@ -37,6 +37,7 @@ NOTICES_TG_SOURCES = [
     {"name": "tg_infoxvodokanal", "url": "https://t.me/s/infoxvodokanal", "label": "Інфоксводоканал", "default_category": "water"},
     {"name": "tg_xydessa_live", "url": "https://t.me/s/xydessa_live", "label": "XYDESSA LIVE", "default_category": None},
     {"name": "tg_odesacityofficial", "url": "https://t.me/s/odesacityofficial", "label": "Одеса. Офіційно", "default_category": None},
+    {"name": "tg_dtek_ua", "url": "https://t.me/s/dtek_ua", "label": "ДТЕК (офіційно)", "default_category": None, "only_odesa": True, "only_emergency": True},
 ]
 
 ALL_QUEUES = [
@@ -233,6 +234,21 @@ MILITARY_OR_BUVET_NOISE_RE = re.compile(
 
 WATER_OUTAGE_ACTION_RE = re.compile(
     r"(?:відключ\w*|отключ\w*|вимкн\w*|выключ\w*|призупин\w*|приостанов\w*|аварі\w*|авари\w*|ремонт\w*|прорив\w*|витік\w*|утечк\w*|без\s+вод\w*|віднов\w*|возобнов\w*|подач\w*\s+вод\w*|з'?явил\w*\s+вод\w*|появил\w*\s+вод\w*)",
+    re.I,
+)
+
+ODESA_REGION_RE = re.compile(
+    r"(?:одес\w*|південн\w*|южн\w*|чорноморськ\w*|черноморск\w*|ізмаїл\w*|измаил\w*|білгород-дністровськ\w*|белгород-днестровск\w*|котовськ\w*|пос[её]лок\w*|пересипськ\w*)",
+    re.I,
+)
+
+DTEK_EMERGENCY_ACTION_RE = re.compile(
+    r"(?:екстрені|экстренные|аварійн\w*|аварийн\w*|графіки\s+не\s+діють|графики\s+не\s+действуют|відновлен\w*|восстановлен\w*|повертаємося\s+до\s+графік|возвращаемся\s+к\s+график|ремонтн\w*\s+роб\w*|ремонтн\w*\s+работ\w*|знеструмл\w*|обесточен\w*)",
+    re.I,
+)
+
+DTEK_POLITICS_NOISE_RE = re.compile(
+    r"(?:зеленськ\w*|путін\w*|трамп\w*|парламент\w*|верховн\w*\s+рад\w*|кабмін\w*|кабмин\w*|переговор\w*|саміт\w*|саммит\w*|вибор\w*|выбор\w*|законопро[еє]кт\w*|брифінг\w*|брифинг\w*|депутат\w*|санкці\w*|санкци\w*)",
     re.I,
 )
 
@@ -1849,13 +1865,30 @@ def fetch_notices_only_worker(src, now_dt):
   url = src["url"]
   label = src.get("label") or name.replace("tg_", "")
   default_cat = src.get("default_category")
+  only_odesa = bool(src.get("only_odesa"))
+  only_emergency = bool(src.get("only_emergency"))
   bucket = []
+  local_emergency = {"active": False, "ts": 0.0, "text": "", "time": "", "source": ""}
   try:
     raw_html = fetch_url_text(url, referer="https://t.me/", timeout=9, retries=2, retry_delay=0.4)
     entries = extract_tg_entries(raw_html)
-    for e in entries[-35:]:
-      collect_notice_from_entry(e, label, bucket, now_dt, default_category=default_cat)
-    return {"ok": True, "name": name, "notices": bucket}
+    if only_emergency:
+      filtered_em_entries = []
+      for e in entries[-35:]:
+        norm_t = normalize_hashtags_for_matching(e.get("text") or "")
+        if only_odesa and not ODESA_REGION_RE.search(norm_t):
+          continue
+        if DTEK_POLITICS_NOISE_RE.search(norm_t):
+          continue
+        if not DTEK_EMERGENCY_ACTION_RE.search(norm_t):
+          continue
+        filtered_em_entries.append(e)
+        collect_notice_from_entry(e, label, bucket, now_dt, default_category=default_cat)
+      local_emergency = evaluate_emergency_status(filtered_em_entries, now_dt, local_emergency)
+    else:
+      for e in entries[-35:]:
+        collect_notice_from_entry(e, label, bucket, now_dt, default_category=default_cat)
+    return {"ok": True, "name": name, "notices": bucket, "emergency": local_emergency}
   except Exception as e:
     return {"ok": False, "name": name, "err": f"{type(e).__name__}: {e}", "err_short": f"err: {type(e).__name__}", "notices": []}
 
@@ -2399,6 +2432,10 @@ def run_consensus_parser():
     for f in as_completed(notice_futs):
       nres = f.result()
       notices_bucket.extend(nres.get("notices") or [])
+      nem = nres.get("emergency") or {}
+      if nem.get("ts", 0.0) > emergency_state.get("ts", 0.0):
+        emergency_state.clear()
+        emergency_state.update(nem)
       if nres["ok"]:
         source_reports[nres["name"]] = f"ok (notices: {len(nres['notices'])})"
       else:
@@ -2496,6 +2533,25 @@ def run_consensus_parser():
       confirmed_slots = prev_candidate
       if isinstance(existing_data.get("no_outage_queues"), list):
         no_outage_confirmed = existing_data["no_outage_queues"]
+
+  if emergency_state.get("active") and has_existing_non_empty:
+    non_empty_new = sum(1 for q in ALL_QUEUES if len(confirmed_slots.get(q, [])) > 0)
+    non_empty_prev = sum(
+        1 for q in ALL_QUEUES
+        if (isinstance(existing_30m.get(q), list) and len(existing_30m.get(q)) > 0)
+        or (isinstance(existing_queues.get(q), list) and len(existing_queues.get(q)) > 0)
+    )
+    if non_empty_prev >= 6 and non_empty_new <= 3 and global_cancel_state.get("ts", 0.0) <= 0.0:
+      for q in ALL_QUEUES:
+        ex_sls = existing_30m.get(q)
+        if isinstance(ex_sls, list):
+          confirmed_slots[q] = sorted({s for s in ex_sls if isinstance(s, int) and 0 <= s < 48})
+        else:
+          confirmed_slots[q] = hours_to_slots(existing_queues.get(q, []))
+      no_outage_confirmed = []
+      guard_msg = "Предохранитель аварии: во время emergency.active сохранены предыдущие графики (они могут не действовать)"
+      warnings.append(guard_msg)
+      log_msg("WARN", guard_msg)
 
   if total_matched == 0 and all_computed_empty and has_existing_non_empty:
     guard_msg = "Предохранитель: источники не вернули расписания, сохранён предыдущий непустой schedule.json"
