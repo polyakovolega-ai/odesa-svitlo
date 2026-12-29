@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-29T23:51:13+02:00",
+  "updated_at": "2026-12-30T00:01:47+02:00",
   "schedule_changed_at": "2026-12-29T18:21:43+02:00",
-  "updated_hour": 23,
+  "updated_hour": 0,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_8_of_9_sources",
+  "status": "consensus_12_of_13_sources",
   "preliminary_cancel_today": false,
   "emergency": {
     "active": false,
@@ -19,20 +19,30 @@
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=1, tables=0)",
-    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=15, tables=0)",
-    "alerts_energy: пропущен (RemoteDisconnected)"
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=13, tables=0)",
+    "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=5, tables=0)",
+    "tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны (imgs=6, tables=0)",
+    "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "Предохранитель: источники не вернули расписания, сохранён предыдущий непустой schedule.json"
   ],
   "sources": {
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "tg_xydessa_live": "ok (notices: 0)",
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 3/5)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/6)",
-    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/15)",
+    "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/5)",
+    "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
     "tg_odesacityofficial": "ok (notices: 3)",
     "tg_dtek_ua": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
-    "alerts_energy_queues": "skip (RemoteDisconnected)"
+    "alerts_energy_queues": "skip (tomorrow_only_after_17)",
+    "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
   },
   "samples": {},
   "queues_30m": {
