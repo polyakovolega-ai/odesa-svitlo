@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T20:02:27+02:00",
+  "updated_at": "2026-12-29T20:11:12+02:00",
   "schedule_changed_at": "2026-12-29T18:21:43+02:00",
   "updated_hour": 20,
   "slot_minutes": 30,
@@ -25,13 +25,13 @@
   ],
   "sources": {
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "tg_xydessa_live": "ok (notices: 1)",
+    "tg_xydessa_live": "ok (notices: 0)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 3/5)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/7)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/24)",
     "tg_dtek_ua": "ok (notices: 0)",
-    "tg_odesacityofficial": "ok (notices: 2)",
     "tg_infoxvodokanal": "ok (notices: 0)",
+    "tg_odesacityofficial": "ok (notices: 2)",
     "alerts_energy_queues": "skip (RemoteDisconnected)"
   },
   "samples": {},
@@ -188,14 +188,6 @@
     "6.2": []
   },
   "notices": [
-    {
-      "category": "power",
-      "title": "С 17:30 29 декабря до 06:00 30 декабря из-за аварийных работ свет будет отсутствовать в части Приморского и...",
-      "text": "С 17:30 29 декабря до 06:00 30 декабря из-за аварийных работ свет будет отсутствовать в части Приморского и Киевского районов Одессы. 30 декабря с 08:00 до 18:00 для проведения плановых ремонтов свет будет отсутствовать в части Киевского и Хаджибейского районов Одессы.",
-      "date": "29.12",
-      "time": "18:10",
-      "source": "xydessa_live"
-    },
     {
       "category": "power",
       "title": "У Ланжеронівському ліцеї завершили перший етап капітального ремонту",
