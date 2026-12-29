@@ -80,6 +80,29 @@ def is_schedule_slots_sane(slots_map, max_heavy_queues=3, heavy_threshold=36):
     return False, ["contiguous_6x_block:" + ",".join(contiguous_6)]
   return True, []
 
+SAMPLE_NOISE_LINE_RE = re.compile(
+    r"(?:ху[её]вая\s+одесса|xydessa\s*\|\s*live|афиша\s*\|\s*прислать|прислать\s+новость|подписаться|обновления\s+графиков\s+публикуются|^[\W_\s|\/\\=~-]{1,6}$)",
+    re.I,
+)
+
+def sanitize_sample_text(raw_sample, max_len=350):
+  if not raw_sample:
+    return ""
+  cleaned_lines = []
+  for ln in str(raw_sample).splitlines():
+    s = ln.strip()
+    if not s:
+      continue
+    if SAMPLE_NOISE_LINE_RE.search(s):
+      continue
+    # Drop lines with almost no letters/digits (OCR garbage)
+    alnum = sum(ch.isalnum() for ch in s)
+    if len(s) >= 4 and alnum / float(len(s)) < 0.45:
+      continue
+    cleaned_lines.append(s)
+  out = "\n".join(cleaned_lines).strip()
+  return out[:max_len]
+
 LIGHT_RE = re.compile(
     r"(світл|свет|дтек|дтэк|черг|очеред|відключ|отключ|графік|график|gpv|оновлен|зміни)",
     re.I,
@@ -2071,11 +2094,13 @@ def apply_tg_worker_result(
   img_cnt = int(res.get("img_tables_parsed") or 0)
 
   if res.get("sample"):
-    samples[name] = res["sample"]
+    clean_s = sanitize_sample_text(res["sample"])
+    if clean_s:
+      samples[name] = clean_s
 
   imgs_seen = int(res.get("img_urls_seen") or 0)
   source_reports[name] = f"ok (today_q: {matched_q_count}, tom_q: {tom_q_count}, img_tables: {img_cnt}/{imgs_seen})"
-  if matched_q_count == 0 and tom_q_count == 0:
+  if matched_q_count == 0 and tom_q_count == 0 and name != "tg_xydessa_live":
     notes_diag = []
     if imgs_seen > 0 and img_cnt == 0:
       notes_diag.append(f"imgs={imgs_seen}, tables=0")
@@ -2513,6 +2538,11 @@ def run_consensus_parser():
           if isinstance(n, dict)
           and not is_notice_text_outdated(f"{n.get('title', '')}\n{n.get('text', '')}", now_dt)
           and classify_notice(n.get("text", ""), default_category="water" if n.get("category") == "water" else None) is not None
+          and not (
+              n.get("category") == "water"
+              and MILITARY_OR_BUVET_NOISE_RE.search(f"{n.get('title', '')}\n{n.get('text', '')}")
+              and not WATER_OUTAGE_ACTION_RE.search(f"{n.get('title', '')}\n{n.get('text', '')}")
+          )
       ]
       final_notices = filtered_prev[:15]
 
