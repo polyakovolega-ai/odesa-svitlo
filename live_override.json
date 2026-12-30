@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-30T15:26:54+02:00",
-  "upstream_updated_at": "2026-12-30T15:21:04+02:00",
-  "upstream_age_minutes": 5.8,
+  "generated_at": "2026-12-30T15:41:58+02:00",
+  "upstream_updated_at": "2026-12-30T15:41:02+02:00",
+  "upstream_age_minutes": 0.9,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
@@ -46,9 +46,8 @@
   ],
   "emergency": {
     "active": false,
-    "text": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області",
-    "time": "10:07",
-    "superseded_by_schedule_at": "2026-12-30T15:01:41+02:00"
+    "text": "",
+    "time": ""
   },
   "alerts_energy": {
     "ok": false,
