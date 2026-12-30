@@ -540,8 +540,17 @@ def classify_notice(text, default_category=None):
   if MILITARY_OR_BUVET_NOISE_RE.search(norm_txt) and not WATER_OUTAGE_ACTION_RE.search(norm_txt):
     return None
 
-  if BUILDING_REPAIR_NOISE_RE.search(norm_txt) and not POWER_NETWORK_CONTEXT_RE.search(norm_txt):
-    return None
+  head_for_repair = "\n".join(norm_txt.splitlines()[:5])[:450]
+  if BUILDING_REPAIR_NOISE_RE.search(head_for_repair):
+    has_explicit_power_work = bool(
+        re.search(
+            r"(?:аварійн\w*\s+(?:відключ\w*|роб\w*)|екстрені\s+відключ\w*|планов\w*\s+(?:відключ\w*|ремонт\w*\s+мереж)|знеструмл\w*|світло\s+буде\s+відсутн\w*|підстанц\w*|трансформатор\w*)",
+            norm_txt,
+            re.I,
+        )
+    )
+    if not has_explicit_power_work:
+      return None
 
   if default_category == "water":
     if MILITARY_OR_BUVET_NOISE_RE.search(norm_txt) and not re.search(r"(?:аварі\w*|авари\w*|прорив\w*|витік\w*|утечк\w*|відключ\w*|отключ\w*)", norm_txt, re.I):
@@ -2567,17 +2576,24 @@ def run_consensus_parser():
       log_msg("WARN", guard_msg)
 
   if total_matched == 0 and all_computed_empty and has_existing_non_empty:
-    guard_msg = "Предохранитель: источники не вернули расписания, сохранён предыдущий непустой schedule.json"
-    warnings.append(guard_msg)
-    log_msg("WARN", guard_msg)
-    for q in ALL_QUEUES:
-      ex_sls = existing_30m.get(q)
-      if isinstance(ex_sls, list):
-        confirmed_slots[q] = sorted({s for s in ex_sls if isinstance(s, int) and 0 <= s < 48})
-      else:
-        confirmed_slots[q] = hours_to_slots(existing_queues.get(q, []))
-    if isinstance(existing_data.get("no_outage_queues"), list):
-      no_outage_confirmed = existing_data["no_outage_queues"]
+    if prev_is_same_day:
+      guard_msg = "Предохранитель: источники не вернули расписания, сохранён предыдущий непустой schedule.json"
+      warnings.append(guard_msg)
+      log_msg("WARN", guard_msg)
+      for q in ALL_QUEUES:
+        ex_sls = existing_30m.get(q)
+        if isinstance(ex_sls, list):
+          confirmed_slots[q] = sorted({s for s in ex_sls if isinstance(s, int) and 0 <= s < 48})
+        else:
+          confirmed_slots[q] = hours_to_slots(existing_queues.get(q, []))
+      if isinstance(existing_data.get("no_outage_queues"), list):
+        no_outage_confirmed = existing_data["no_outage_queues"]
+    else:
+      guard_msg = "Новый день без графиков: вчерашний schedule.json не перенесён на текущие сутки"
+      warnings.append(guard_msg)
+      log_msg("WARN", guard_msg)
+      confirmed_slots = {q: [] for q in ALL_QUEUES}
+      no_outage_confirmed = []
 
   # Консенсусное голосование по графику на завтра (без слепой склейки каналов)
   tomorrow_slots = {}
@@ -2677,7 +2693,11 @@ def run_consensus_parser():
       "updated_hour": cur_hour,
       "slot_minutes": 30,
       "region": "Odesa",
-      "status": f"consensus_{active_sources}_of_{len(source_reports)}_sources",
+      "status": (
+          "no_schedule_today"
+          if (total_matched == 0 and all(len(v) == 0 for v in confirmed_slots.values()))
+          else f"consensus_{active_sources}_of_{len(source_reports)}_sources"
+      ),
       "preliminary_cancel_today": global_cancel_applied,
       "emergency": {
           "active": bool(emergency_state.get("active")),
