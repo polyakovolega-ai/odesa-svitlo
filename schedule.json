@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T10:01:48+02:00",
+  "updated_at": "2026-12-30T10:11:03+02:00",
   "schedule_changed_at": "2026-12-30T09:09:58+02:00",
   "updated_hour": 10,
   "slot_minutes": 30,
@@ -9,27 +9,27 @@
   "reference_only": false,
   "emergency": {
     "active": true,
-    "text": "‼️ Одесская область: по распоряжению Укрэнерго применены экстренные отключения электроэнергии по всей области.",
-    "time": "09:03"
+    "text": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області",
+    "time": "10:07"
   },
   "no_outage_queues": [],
   "failed_sources": [
     "alerts_energy_queues"
   ],
   "warnings": [
-    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)",
-    "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=5, tables=0)",
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=2, tables=0)",
+    "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=6, tables=0)",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=14, tables=0)"
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 1)",
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/5)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/8)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/6)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/14)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/8)",
     "tg_dtek_ua": "ok (notices: 0)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
     "tg_odesacityofficial": "ok (notices: 2)",
+    "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)",
     "outage_data_ua_odesa": "ok (today_q: 12, tom_q: 0)",
     "svitlobot_odesa": "ok (12/12 files, today_q: 0, tom_q: 0)"
@@ -314,10 +314,10 @@
     {
       "category": "power",
       "title": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області",
-      "text": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області\nНагадаємо, під час екстрених відключень графіки не діють.\n▪️ У разі змін будемо оперативно вас інформувати у нашому телеграм-каналі.\n‼️ Підписуйтесь та поділіться з родичами і друзями.",
+      "text": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області\nНагадаємо, під час екстрених відключень графіки не діють.\nГрафіки | Світло",
       "date": "30.12",
-      "time": "09:23",
-      "source": "Одеса. Офіційно"
+      "time": "10:07",
+      "source": "odesa_svitlo_svet1"
     },
     {
       "category": "power",
