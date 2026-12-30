@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-30T10:51:02+02:00",
+  "updated_at": "2026-12-30T11:00:48+02:00",
   "schedule_changed_at": "2026-12-30T09:09:58+02:00",
-  "updated_hour": 10,
+  "updated_hour": 11,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_10_of_11_sources",
@@ -22,11 +22,11 @@
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 0)",
-    "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/3)",
+    "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/5)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/5)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/13)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/7)",
-    "tg_odesacityofficial": "ok (notices: 2)",
+    "tg_odesacityofficial": "ok (notices: 1)",
     "tg_dtek_ua": "ok (notices: 0)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)",
@@ -319,22 +319,6 @@
       "date": "30.12",
       "time": "10:07",
       "source": "odesa_svitlo_svet1"
-    },
-    {
-      "category": "power",
-      "title": "Одеса та область · 🕒 08:54",
-      "text": "Одеса та область · 🕒 08:54\nЕкстрені відключення на сьогодні, 30.12\nСвітло можуть вимикати й поза графіками.\nЗа повідомленням НЕК «Укренерго».",
-      "date": "30.12",
-      "time": "08:54",
-      "source": "Sila_GO"
-    },
-    {
-      "category": "power",
-      "title": "Енергетики виконають аварійні та планові ремонти в Одесі.",
-      "text": "Енергетики виконають аварійні та планові ремонти в Одесі.\nДо 06:00 30 грудня через аварійні роботи світло буде відсутнє в частині Приморського та Київського районів Одеси.\n30 грудня з 08:00 до 18:00 для проведення планових ремонтів світло буде відсутнє в частині Київського та Хаджибейського районів Одеси.",
-      "date": "29.12",
-      "time": "20:15",
-      "source": "Одеса. Офіційно"
     }
   ]
 }
