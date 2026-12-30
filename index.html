@@ -186,6 +186,16 @@
     .emergency-body strong { display: block; color: #fca5a5; font-size: 0.86rem; margin-bottom: 2px; }
     body.light .emergency-body strong { color: #b91c1c; }
     .emergency-meta { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+    .emergency-banner.is-empty-day {
+      background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.45);
+    }
+    .emergency-banner.is-empty-day .emergency-body strong { color: #7dd3fc; }
+    body.light .emergency-banner.is-empty-day .emergency-body strong { color: #0369a1; }
+    .emergency-banner.is-power-risk {
+      background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.5);
+    }
+    .emergency-banner.is-power-risk .emergency-body strong { color: #fbbf24; }
+    body.light .emergency-banner.is-power-risk .emergency-body strong { color: #b45309; }
 
     .change-banner {
       display: none; align-items: center; justify-content: space-between; gap: 10px;
@@ -1612,15 +1622,51 @@ renderFavoritesBar();
 
     function renderEmergencyBanner() {
       const banner = document.getElementById("emergencyBanner");
+      const iconEl = banner.querySelector(".emergency-icon");
+      const titleEl = banner.querySelector(".emergency-body strong");
       const textEl = document.getElementById("emergencyBannerText");
       const metaEl = document.getElementById("emergencyBannerMeta");
-      const em = scheduleJson && scheduleJson.emergency;
+
+      banner.classList.remove("show", "is-empty-day", "is-power-risk");
+      if (!scheduleJson) return;
+
+      // 1. Новый день, а графики ещё не опубликованы
+      if (scheduleJson.status === "no_schedule_today") {
+        if (iconEl) iconEl.textContent = "ℹ️";
+        if (titleEl) titleEl.textContent = "Графік на сьогодні ще не опубліковано";
+        textEl.textContent = "Джерела поки не повернули актуальний розклад — стежте за оновленнями.";
+        metaEl.textContent = "";
+        banner.classList.add("is-empty-day", "show");
+        return;
+      }
+
+      // 2. Официальные экстренные/аварийные отключения (emergency.active)
+      const em = scheduleJson.emergency;
       if (em && em.active) {
+        if (iconEl) iconEl.textContent = "🚨";
+        if (titleEl) titleEl.textContent = "Діють екстрені відключення (графіки тимчасово не діють)";
         textEl.textContent = em.text || "В Одеській області застосовані екстрені відключення.";
         metaEl.textContent = em.time ? `Зафіксовано о ${em.time}` : "";
         banner.classList.add("show");
-      } else {
-        banner.classList.remove("show");
+        return;
+      }
+
+      // 3. Свежее сообщение о локальных аварийных работах в notices (категория power)
+      const powerAlert = (Array.isArray(scheduleJson.notices) ? scheduleJson.notices : []).find(
+        n =>
+          n &&
+          n.category === "power" &&
+          !isNoticeOutdatedInUi(n) &&
+          /аварійн|екстрені|світло буде відсутнє|знеструмл/i.test(`${n.title || ""} ${n.text || ""}`)
+      );
+      if (powerAlert) {
+        if (iconEl) iconEl.textContent = "⚠️";
+        if (titleEl) titleEl.textContent = "Можлива відсутність світла через аварійні/ремонтні роботи";
+        textEl.textContent = powerAlert.title || "Графіки нижче можуть тимчасово не діяти.";
+        metaEl.textContent = powerAlert.time
+          ? `${powerAlert.source ? powerAlert.source + " • " : ""}${powerAlert.time}`
+          : "";
+        banner.classList.add("is-power-risk", "show");
       }
     }
 
