@@ -58,10 +58,13 @@ ALL_QUEUES = [
 ]
 
 
-def fetch_alerts_energy_tg_snapshot(now_dt):
-  """Лёгкий снимок ленты t.me/s/alertsenergy с фильтром по ДТЕК Одеські електромережі."""
+def fetch_alerts_energy_tg_snapshot(now_dt, prev_snap=None):
+  """Лёгкий снимок ленты t.me/s/alertsenergy с фильтром по ДТЕК Одеські електромережі.
+  Если в последних постах Одесса вытеснена другими областями (matches_count == 0),
+  сохраняет последний непустой снимок из prev_snap с флагом stale_feed=True.
+  """
   try:
-    raw_html = fetch_url_text(ALERTS_TG_URL, referer="https://t.me/", timeout=10, retries=2, retry_delay=0.4)
+    raw_html = fetch_url_text(ALERTS_TG_URL, referer="https://t.me/", timeout=10, retries=3, retry_delay=0.6)
     entries = extract_tg_entries(raw_html)
     dtek_odesa = []
     for e in entries:
@@ -79,6 +82,20 @@ def fetch_alerts_energy_tg_snapshot(now_dt):
         and re.search(r"аварійн\w*\s+відключен|екстрені\s+відключен", latest_text, re.I)
         and not re.search(r"скасован", latest_text, re.I)
     )
+    if not dtek_odesa and isinstance(prev_snap, dict) and prev_snap.get("latest_message"):
+      return {
+          "ok": True,
+          "source": "tg_alertsenergy_dtek_odesa",
+          "url": ALERTS_TG_URL,
+          "checked_at": now_dt.isoformat(timespec="seconds"),
+          "last_updated": prev_snap.get("last_updated"),
+          "emergency_mention": bool(prev_snap.get("emergency_mention")),
+          "matches_count": 0,
+          "stale_feed": True,
+          "latest_message": prev_snap.get("latest_message"),
+          "content_hash": prev_snap.get("content_hash"),
+      }
+
     return {
         "ok": True,
         "source": "tg_alertsenergy_dtek_odesa",
@@ -87,6 +104,7 @@ def fetch_alerts_energy_tg_snapshot(now_dt):
         "last_updated": latest_dt.isoformat(timespec="seconds") if latest_dt else None,
         "emergency_mention": emergency_mention,
         "matches_count": len(dtek_odesa),
+        "stale_feed": False,
         "latest_message": latest_text[:500] if latest_text else None,
         "content_hash": hashlib.sha256(latest_text.encode("utf-8")).hexdigest()[:16] if latest_text else None,
     }
@@ -1963,7 +1981,7 @@ def fetch_notices_only_worker(src, now_dt):
 def fetch_alerts_single_queue(q, check_tomorrow=False):
   q_url = f"{ALERTS_BASE}/{q}"
   try:
-    raw_html = fetch_url_text(q_url, referer=ALERTS_BASE, timeout=8, retries=1)
+    raw_html = fetch_url_text(q_url, referer=ALERTS_BASE, timeout=9, retries=3, retry_delay=0.7)
     ok, sls = parse_alerts_queue_page(raw_html)
     z_sls = []
     if ok and check_tomorrow:
@@ -3107,7 +3125,7 @@ def run_consensus_parser():
       emergency_state.get("active") and (schedules_resumed or em_age_minutes >= 90.0)
   )
 
-  alerts_energy_snap = fetch_alerts_energy_tg_snapshot(now_dt)
+  alerts_energy_snap = fetch_alerts_energy_tg_snapshot(now_dt, prev_snap=existing_data.get('alerts_energy'))
   source_reports["alerts_energy_tg"] = (
       f"ok (matches: {alerts_energy_snap.get('matches_count', 0)})"
       if alerts_energy_snap.get("ok")
