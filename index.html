@@ -482,6 +482,12 @@
       padding: 1px 5px; border-radius: 4px; background: #7f1d1d; color: #fecaca;
       font-size: 9px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap;
     }
+    
+    .ov-timeline-meta { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; font-size:0.72rem; color:var(--muted); }
+    .ov-chip { padding:2px 8px; border-radius:999px; border:1px solid rgba(148,163,184,0.28); background:rgba(148,163,184,0.08); }
+    .emergency-cutoff-marker.is-cleared { background:#94a3b8; box-shadow:none; opacity:0.7; }
+    .emergency-cutoff-marker.is-cleared::before { content:"ЗНЯТО"; background:#334155; color:#e2e8f0; }
+
     .emergency-timeline-note {
       margin-top: 8px; font-size: 0.74rem; color: #fca5a5; font-weight: 600;
     }
@@ -1117,6 +1123,7 @@
     let noticeFilter = "all";
     let expandedNotices = new Set();
     let scheduleJson = null;
+    let liveOverrideJson = null;
     let scheduleLastModified = null;
     let rawVotesMap = null;
     let remMinutes = 15;
@@ -1696,6 +1703,7 @@ renderFavoritesBar();
       }
 
       // 3. Свежее сообщение о локальных аварийных работах в notices (категория power)
+      if (em && em.active === false) return;
       const powerAlert = (Array.isArray(scheduleJson.notices) ? scheduleJson.notices : []).find(
         n =>
           n &&
@@ -2377,6 +2385,87 @@ renderFavoritesBar();
       };
     }
 
+    
+    function mergeLiveOverrideIntoSchedule(baseSchedule, ov) {
+      if (!baseSchedule || typeof baseSchedule !== "object") return baseSchedule;
+      const merged = {
+        ...baseSchedule,
+        queues_30m: { ...(baseSchedule.queues_30m || {}) },
+        emergency: baseSchedule.emergency ? { ...baseSchedule.emergency } : null,
+      };
+      if (!ov || typeof ov !== "object") {
+        merged.live_override_meta = null;
+        return merged;
+      }
+
+      if (ov.emergency && typeof ov.emergency === "object") {
+        const baseEm = merged.emergency || {};
+        const nextEm = { ...baseEm, ...ov.emergency };
+        if (Object.prototype.hasOwnProperty.call(ov.emergency, "active") && ov.emergency.active === false) {
+          nextEm.active = false;
+        }
+        merged.emergency = nextEm;
+      }
+
+      if (Array.isArray(ov.notices_active)) {
+        merged.notices = ov.notices_active;
+      }
+
+      const qObj = (ov.queues && ov.queues[currentQueue]) || {};
+      if (Array.isArray(qObj.slots_30m)) {
+        merged.queues_30m[currentQueue] = qObj.slots_30m;
+      }
+
+      merged.live_override_meta = {
+        generated_at: ov.generated_at || "",
+        upstream_age_minutes: ov.upstream_age_minutes ?? null,
+        svitlobot_ok_queues: ov.svitlobot_ok_queues ?? null,
+        source: qObj.source || "live_override",
+        stale: Boolean(qObj.stale),
+        source_conflict: Boolean(qObj.source_conflict),
+        emergency_active: Boolean(qObj.emergency_active),
+        arbitration_mode: ov.arbitration_mode || "",
+        conflict_queues: Array.isArray(ov.conflict_queues) ? ov.conflict_queues : [],
+        stale_queues: Array.isArray(ov.stale_queues) ? ov.stale_queues : [],
+        diff_vs_prev: ov.diff_vs_prev || {},
+        notices_active: Array.isArray(ov.notices_active) ? ov.notices_active : [],
+      };
+      return merged;
+    }
+
+    function renderOverrideTimelineChips(barWrapEl) {
+      if (!barWrapEl || !barWrapEl.parentElement) return;
+      const host = barWrapEl.parentElement;
+      let metaEl = host.querySelector(".ov-timeline-meta");
+      if (!metaEl) {
+        metaEl = document.createElement("div");
+        metaEl.className = "ov-timeline-meta";
+        barWrapEl.insertAdjacentElement("afterend", metaEl);
+      }
+      const meta = (scheduleJson && scheduleJson.live_override_meta) || null;
+      if (!meta) {
+        metaEl.innerHTML = "";
+        return;
+      }
+      const chips = [];
+      if (meta.arbitration_mode === "schedule_newer_than_svitlobot") {
+        chips.push("🟡 Арбітраж: schedule новіший");
+      }
+      if (meta.source_conflict || (Array.isArray(meta.conflict_queues) && meta.conflict_queues.includes(currentQueue))) {
+        chips.push("🟠 Конфлікт зі SvitloBot");
+      }
+      if (meta.stale || (Array.isArray(meta.stale_queues) && meta.stale_queues.includes(currentQueue))) {
+        chips.push("⏳ Застаріле");
+      }
+      const diff = (meta.diff_vs_prev && meta.diff_vs_prev[currentQueue]) || null;
+      if (diff && ((diff.added && diff.added.length) || (diff.removed && diff.removed.length))) {
+        const addTxt = (diff.added || []).map(slotToTime).join(",");
+        const remTxt = (diff.removed || []).map(slotToTime).join(",");
+        chips.push(`↔ ${addTxt ? "+" + addTxt : ""} ${remTxt ? "-" + remTxt : ""}`.trim());
+      }
+      metaEl.innerHTML = chips.map(c => `<span class="ov-chip">${escapeHtml(c)}</span>`).join("");
+    }
+
     function applyEmergencyBarState(barEl, barWrapEl, curSlot) {
       if (!barEl || !barWrapEl) return;
       barWrapEl.querySelectorAll(".emergency-cutoff-marker").forEach(el => el.remove());
@@ -2387,30 +2476,34 @@ renderFavoritesBar();
 
       barEl.classList.toggle("is-emergency-suspended", isEmergency);
       const segs = Array.from(barEl.querySelectorAll(".bar-seg"));
-      segs.forEach((seg, idx) => {
-        seg.classList.remove("is-suspended-slot");
-      });
+      segs.forEach((seg) => seg.classList.remove("is-suspended-slot"));
 
-      if (!isEmergency) return;
+      if (em && em.time && dayMode === "today") {
+        const { slot: cutoffSlot, labelTime } = parseEmergencySlot(em, curSlot);
+        if (isEmergency) {
+          const cutoffHour = Math.floor(cutoffSlot / 2);
+          segs.forEach((seg, idx) => {
+            if (idx >= cutoffHour) seg.classList.add("is-suspended-slot");
+          });
+        }
+        const marker = document.createElement("div");
+        marker.className = "emergency-cutoff-marker" + (isEmergency ? "" : " is-cleared");
+        marker.style.left = `${(cutoffSlot / 48) * 100}%`;
+        marker.title = isEmergency
+          ? (labelTime ? `Графіки не діють з ${labelTime}` : "Графіки тимчасово не діють")
+          : (labelTime ? `Екстрені з ${labelTime} знято` : "Екстрені знято");
+        barWrapEl.appendChild(marker);
 
-      const { slot: cutoffSlot, labelTime } = parseEmergencySlot(em, curSlot);
-      const cutoffHour = Math.floor(cutoffSlot / 2);
-      segs.forEach((seg, idx) => {
-        if (idx >= cutoffHour) seg.classList.add("is-suspended-slot");
-      });
-
-      const marker = document.createElement("div");
-      marker.className = "emergency-cutoff-marker";
-      marker.style.left = `${(cutoffSlot / 48) * 100}%`;
-      marker.title = labelTime ? `Графіки не діють з ${labelTime}` : "Графіки тимчасово не діють";
-      barWrapEl.appendChild(marker);
-
-      const note = document.createElement("div");
-      note.className = "emergency-timeline-note";
-      note.textContent = labelTime
-        ? `Графіки призупинено з ${labelTime} — сегменти після маркера є лише орієнтиром`
-        : "Графіки призупинено — сегменти після маркера є лише орієнтиром";
-      barWrapEl.insertAdjacentElement("afterend", note);
+        if (isEmergency) {
+          const note = document.createElement("div");
+          note.className = "emergency-timeline-note";
+          note.textContent = labelTime
+            ? `Графіки призупинено з ${labelTime} — сегменти після маркера є лише орієнтиром`
+            : "Графіки призупинено — сегменти після маркера є лише орієнтиром";
+          barWrapEl.insertAdjacentElement("afterend", note);
+        }
+      }
+      renderOverrideTimelineChips(barWrapEl);
     }
 
     function renderBarSlots(container, states) {
@@ -2943,7 +3036,17 @@ renderFavoritesBar();
         });
         if (res.ok) {
           scheduleLastModified = res.headers.get("Last-Modified");
-          scheduleJson = await res.json();
+          const baseSchedule = await res.json();
+          try {
+            const ovRes = await fetch("./live_override.json?t=" + bust, {
+              cache: "no-store",
+              headers: { "Cache-Control": "no-cache" }
+            });
+            if (ovRes.ok) {
+              liveOverrideJson = await ovRes.json();
+            }
+          } catch (_) {}
+          scheduleJson = mergeLiveOverrideIntoSchedule(baseSchedule, liveOverrideJson);
           lastIntervalsSig = "";
           lastHistorySig = "";
           lastNoticesSig = "";
