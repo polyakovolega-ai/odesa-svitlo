@@ -400,11 +400,11 @@
       border-color: transparent !important;
     }
 
-    .legend-row { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.74rem; color: var(--muted); margin-bottom: 12px; }
+    .legend-row { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.74rem; color: var(--muted); margin-bottom: 18px; }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; }
     .sq { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
-    .bar-wrap { position: relative; padding-bottom: 20px; }
+    .bar-wrap { position: relative; padding-top: 8px; padding-bottom: 20px; }
     .bar-24 {
       display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 28px; position: relative;
     }
@@ -456,13 +456,13 @@
       );
     }
     .emergency-cutoff-marker {
-      position: absolute; top: -8px; bottom: 16px; width: 2px;
+      position: absolute; top: 4px; bottom: 16px; width: 2px;
       background: #ff5a5f; box-shadow: 0 0 8px rgba(255, 90, 95, 0.85);
       z-index: 4; pointer-events: none;
     }
     .emergency-cutoff-marker::before {
       content: "ЕКСТРЕНІ";
-      position: absolute; top: -16px; left: 50%; transform: translateX(-50%);
+      position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
       padding: 1px 5px; border-radius: 4px; background: #7f1d1d; color: #fecaca;
       font-size: 9px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap;
     }
