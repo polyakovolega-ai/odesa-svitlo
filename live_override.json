@@ -1,1 +1,222 @@
-{"generated_at":"2026-12-30T12:16:00+02:00","queues":{}}
+{
+  "generated_at": "2026-12-30T12:21:20+02:00",
+  "upstream_updated_at": "2026-12-30T12:21:03+02:00",
+  "upstream_age_minutes": 0.3,
+  "emergency": {
+    "active": true,
+    "text": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області",
+    "time": "10:07"
+  },
+  "queues": {
+    "1.1": {
+      "slots_30m": [
+        18,
+        19,
+        20,
+        21,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    },
+    "1.2": {
+      "slots_30m": [
+        16,
+        18,
+        19,
+        20,
+        21,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    },
+    "2.1": {
+      "slots_30m": [
+        16,
+        32,
+        33,
+        34,
+        35
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    },
+    "2.2": {
+      "slots_30m": [
+        16
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    },
+    "3.1": {
+      "slots_30m": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    },
+    "3.2": {
+      "slots_30m": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    },
+    "4.1": {
+      "slots_30m": [
+        18,
+        19,
+        20,
+        21,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    },
+    "4.2": {
+      "slots_30m": [
+        18,
+        19,
+        20,
+        21,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    },
+    "5.1": {
+      "slots_30m": [
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    },
+    "5.2": {
+      "slots_30m": [
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    },
+    "6.1": {
+      "slots_30m": [
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    },
+    "6.2": {
+      "slots_30m": [
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "source": "github_schedule",
+      "stale": false,
+      "emergency_active": true
+    }
+  }
+}
