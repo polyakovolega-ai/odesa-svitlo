@@ -1706,7 +1706,7 @@ renderFavoritesBar();
         if (isSoft) {
           if (iconEl) iconEl.textContent = "⚠️";
           if (titleEl) titleEl.textContent = "Екстрені відключення ще офіційно не скасовано";
-          textEl.textContent = "Показано графік до екстрених / оновлений орієнтир. Будьте уважні: графік усе ще може змінитися, і світло можуть вимкнути.";
+          textEl.textContent = "Офіційно екстрені відключення ще не скасовано, тому графік може не відповідати реальності.";
           metaEl.textContent = em.time ? `Повідомлення від ${em.time}${srcTag}` : (srcTag ? "ДТЕК / Alerts Energy" : "");
           banner.classList.add("is-power-risk", "show");
         } else {
@@ -1954,9 +1954,14 @@ renderFavoritesBar();
 
         const srcText = item.source ? `${escapeHtml(item.source)} • ` : "";
         const dtLabel = formatNoticeDateTime(item);
-        const matchPillHtml = hasMatch
-          ? `<div class="notice-match-pill">⚠️ Знайдено вашу вулицю: ${escapeHtml(matches.join(", "))}</div>`
+        const isEmNotice = item.category === "power" && /екстрені|аварійн|графіки\s+не\s+діють/i.test(`${item.title || ""} ${item.text || ""}`);
+        const emActiveFlag = Boolean(scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active);
+        const emPillHtml = (isEmNotice && !emActiveFlag)
+          ? `<div class="notice-match-pill">⚠️ Офіційно екстрені відключення ще не скасовано — графік може не відповідати реальності</div>`
           : "";
+        const matchPillHtml = (hasMatch
+          ? `<div class="notice-match-pill">⚠️ Знайдено вашу вулицю: ${escapeHtml(matches.join(", "))}</div>`
+          : "") + emPillHtml;
         const bodyHtml = isOpen
           ? `<div class="notice-item-body">${highlightTextWithTokens(item.text || item.title, matches)}</div>`
           : `<div class="notice-expand-hint">Натисніть, щоб прочитати повністю ▾</div>`;
