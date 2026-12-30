@@ -1,13 +1,14 @@
 {
-  "generated_at": "2026-12-30T13:18:47+02:00",
-  "upstream_updated_at": "2026-12-30T13:11:02+02:00",
-  "upstream_age_minutes": 7.8,
+  "generated_at": "2026-12-30T13:24:16+02:00",
+  "upstream_updated_at": "2026-12-30T13:22:41+02:00",
+  "upstream_age_minutes": 1.6,
   "svitlobot_updated_at": "2026-12-30T12:56:00+02:00",
   "svitlobot_ok_queues": 12,
   "emergency": {
-    "active": true,
+    "active": false,
     "text": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області",
-    "time": "10:07"
+    "time": "10:07",
+    "superseded_by_schedule_at": "2026-12-30T13:01:35+02:00"
   },
   "queues": {
     "1.1": {
@@ -83,7 +84,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     },
     "1.2": {
       "slots_30m": [
@@ -158,7 +159,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     },
     "2.1": {
       "slots_30m": [
@@ -233,7 +234,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     },
     "2.2": {
       "slots_30m": [
@@ -308,7 +309,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     },
     "3.1": {
       "slots_30m": [
@@ -385,7 +386,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     },
     "3.2": {
       "slots_30m": [
@@ -464,7 +465,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     },
     "4.1": {
       "slots_30m": [
@@ -543,7 +544,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     },
     "4.2": {
       "slots_30m": [
@@ -622,7 +623,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     },
     "5.1": {
       "slots_30m": [
@@ -695,7 +696,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     },
     "5.2": {
       "slots_30m": [
@@ -768,7 +769,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     },
     "6.1": {
       "slots_30m": [
@@ -847,7 +848,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     },
     "6.2": {
       "slots_30m": [
@@ -926,7 +927,7 @@
       ],
       "source": "svitlobot_odesa",
       "stale": false,
-      "emergency_active": true
+      "emergency_active": false
     }
   }
 }
