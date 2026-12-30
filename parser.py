@@ -2,7 +2,8 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-​KYIV_TZ = ZoneInfo("Europe/Kyiv")
+
+KYIV_TZ = ZoneInfo("Europe/Kyiv")
 import hashlib
 import threading
 import html as html_lib
