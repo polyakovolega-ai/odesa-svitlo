@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-30T21:00:11+02:00",
-  "upstream_updated_at": "2026-12-30T20:51:05+02:00",
-  "upstream_age_minutes": 9.1,
+  "generated_at": "2026-12-30T21:15:14+02:00",
+  "upstream_updated_at": "2026-12-30T21:11:06+02:00",
+  "upstream_age_minutes": 4.1,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
@@ -73,7 +73,7 @@
     "soft_warning": true,
     "schedules_resumed": false,
     "resumed_sources_count": 1,
-    "age_minutes": 227.0,
+    "age_minutes": 247.0,
     "text": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють",
     "time": "17:04"
   },
