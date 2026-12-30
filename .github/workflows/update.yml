@@ -38,27 +38,50 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then
-            pip install -r requirements.txt
-          fi
           pip install pillow firebase-admin
 
       - name: Run parser
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          RESET_TODAY_SCHEDULE: ${{ inputs.reset_today_schedule }}
-        run: python parser.py
+          RESET_TODAY_SCHEDULE: ${{ inputs.reset_today_schedule || 'false' }}
+        run: |
+          python parser.py
+          cp schedule.json /tmp/schedule.json.new
 
       - name: Commit and push updated schedule
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add schedule.json
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
+
+          if git diff --quiet -- schedule.json; then
+            echo "No changes in schedule.json"
             exit 0
           fi
-          git commit -m "Update schedule.json"
-          git pull --rebase --autostash origin main
-          git push origin main 
+
+          for attempt in 1 2 3 4; do
+            git fetch origin main
+            if git rebase --abort 2>/dev/null; then
+              true
+            fi
+            git reset --soft origin/main
+            cp /tmp/schedule.json.new schedule.json
+            git add schedule.json
+
+            if git diff --cached --quiet; then
+              echo "schedule.json already matches origin/main"
+              exit 0
+            fi
+
+            git commit -m "Update schedule.json"
+            if git push origin HEAD:main; then
+              echo "Pushed schedule.json on attempt ${attempt}"
+              exit 0
+            fi
+
+            echo "Push rejected on attempt ${attempt}, retrying..."
+            sleep $((attempt * 2))
+          done
+
+          echo "Failed to push schedule.json after retries"
+          exit 1 
