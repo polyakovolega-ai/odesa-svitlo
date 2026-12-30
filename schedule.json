@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T16:51:07+02:00",
+  "updated_at": "2026-12-30T16:52:53+02:00",
   "schedule_changed_at": "2026-12-30T15:01:41+02:00",
   "updated_hour": 16,
   "slot_minutes": 30,
@@ -13,22 +13,20 @@
     "time": ""
   },
   "no_outage_queues": [],
-  "failed_sources": [
-    "alerts_energy_queues"
-  ],
+  "failed_sources": [],
   "warnings": [
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=1, tables=0)"
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 0)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/7)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/8)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/7)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 1, img_tables: 0/11)",
+    "tg_infoxvodokanal": "ok (notices: 0)",
+    "tg_alertsenergy": "ok (notices: 0)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_dtek_ua": "ok (notices: 0)",
-    "tg_alertsenergy": "ok (notices: 0)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)",
     "outage_data_ua_odesa": "ok (today_q: 12, tom_q: 0)",
     "svitlobot_odesa": "ok (12/12 files, today_q: 0, tom_q: 0)",
@@ -227,7 +225,7 @@
     "ok": true,
     "source": "tg_alertsenergy_dtek_odesa",
     "url": "https://t.me/s/alertsenergy",
-    "checked_at": "2026-12-30T16:51:07+02:00",
+    "checked_at": "2026-12-30T16:52:53+02:00",
     "last_updated": "2026-12-30T13:23:15+02:00",
     "emergency_mention": false,
     "matches_count": 1,
