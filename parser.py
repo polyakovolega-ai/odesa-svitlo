@@ -2450,6 +2450,14 @@ def fetch_outage_data_ua_odesa(now_dt):
     fact_data = fact.get("data") or {}
     if not isinstance(fact_data, dict) or not fact_data:
       return {"ok": False, "err": "empty_fact_data"}
+    upd_raw = str(fact.get("update") or "").strip()
+    if upd_raw:
+      try:
+        upd_dt = datetime.strptime(upd_raw, "%d.%m.%Y %H:%M").replace(tzinfo=KYIV_TZ)
+        if (now_dt - upd_dt).total_seconds() > 36 * 3600:
+          return {"ok": False, "err": f"stale_fact_update:{upd_raw}"}
+      except Exception:
+        pass
 
     today_date = now_dt.date()
     tom_date = today_date + timedelta(days=1)
@@ -2493,6 +2501,97 @@ def fetch_outage_data_ua_odesa(now_dt):
     }
   except Exception as e:
     return {"ok": False, "err": f"{type(e).__name__}: {e}"}
+
+
+
+SVITLOBOT_ODESA_BASE_URL = "https://raw.githubusercontent.com/Svitlobot-official/timetables/main/odesa"
+
+
+def _svitlobot_day_to_slots(day_obj):
+  """Конвертирует суточный объект Svitlobot в 30-минутные слоты (0..47)."""
+  if not isinstance(day_obj, dict):
+    return []
+  slots = day_obj.get("slots_30m") or day_obj.get("slots")
+  if isinstance(slots, list):
+    return sorted({int(s) for s in slots if isinstance(s, (int, float)) and 0 <= int(s) < 48})
+  hours_map = day_obj.get("hours") or day_obj.get("schedule")
+  if isinstance(hours_map, dict):
+    off = []
+    for k, v in hours_map.items():
+      try:
+        hr = int(str(k).split("-")[0])
+      except Exception:
+        continue
+      if not (0 <= hr < 24):
+        continue
+      st = str(v or "").strip().lower()
+      if st in ("no", "off", "0", "outage", "red"):
+        off.extend([hr * 2, hr * 2 + 1])
+      elif st in ("first", "h1"):
+        off.append(hr * 2)
+      elif st in ("second", "h2"):
+        off.append(hr * 2 + 1)
+    return sorted(set(off))
+  return []
+
+
+def fetch_svitlobot_odesa(now_dt):
+  """Забирает JSON-графики по очередям Одессы из Svitlobot-official/timetables (с проверкой даты)."""
+  today_iso = now_dt.strftime("%Y-%m-%d")
+  tom_iso = (now_dt.date() + timedelta(days=1)).strftime("%Y-%m-%d")
+  ts_now = now_dt.timestamp()
+  today_obs = {}
+  tomorrow_obs = {}
+  ok_queues = 0
+
+  def _fetch_q(q):
+    url = f"{SVITLOBOT_ODESA_BASE_URL}/{q}.json"
+    try:
+      raw = fetch_url_text(url, timeout=7, retries=1)
+      data = json.loads(raw)
+      if not isinstance(data, dict):
+        return q, None
+      return q, data
+    except Exception:
+      return q, None
+
+  with ThreadPoolExecutor(max_workers=6) as pool:
+    futs = [pool.submit(_fetch_q, q) for q in ALL_QUEUES]
+    for fut in as_completed(futs):
+      q, data = fut.result()
+      if not data:
+        continue
+      ok_queues += 1
+      days_obj = data.get("days") if isinstance(data.get("days"), dict) else data
+      t_day = days_obj.get(today_iso) if isinstance(days_obj, dict) else None
+      if isinstance(t_day, dict):
+        t_sls = _svitlobot_day_to_slots(t_day)
+        is_no_out = bool(t_day.get("no_outage") or t_day.get("status") == "no_outage")
+        if t_sls or is_no_out:
+          today_obs[q] = {
+              "source": "svitlobot_odesa",
+              "ts": ts_now,
+              "slots": set(t_sls),
+              "no_outage": bool(is_no_out and not t_sls),
+              "is_secondary": False,
+              "origin": "svitlobot_json",
+          }
+      m_day = days_obj.get(tom_iso) if isinstance(days_obj, dict) else None
+      if isinstance(m_day, dict):
+        m_sls = _svitlobot_day_to_slots(m_day)
+        if m_sls:
+          tomorrow_obs[q] = {
+              "source": "svitlobot_odesa",
+              "ts": ts_now,
+              "slots": set(m_sls),
+              "no_outage": False,
+              "is_secondary": False,
+              "origin": "svitlobot_json",
+          }
+
+  if ok_queues == 0:
+    return {"ok": False, "err": "no_queue_files", "today_obs": {}, "tomorrow_obs": {}, "ok_queues": 0}
+  return {"ok": True, "today_obs": today_obs, "tomorrow_obs": tomorrow_obs, "ok_queues": ok_queues}
 
 
 def run_consensus_parser():
@@ -2553,6 +2652,20 @@ def run_consensus_parser():
         warnings.append(f"{nres['name']}: {nres['err_short']} ({nres['err']})")
 
   alerts_tomorrow = collect_alerts_energy_fast(source_reports, warnings, now_dt)
+  if total_matched == 0 and now_dt.hour < 17:
+    # Резервный опрос alerts.energy для сегодня, если Telegram и зеркала вернули 0
+    for q in ALL_QUEUES:
+      r = fetch_alerts_single_queue(q, check_tomorrow=False)
+      if r.get("ok") and r.get("sls"):
+        today_obs_by_q[q].append({
+            "source": "alerts_energy_today",
+            "ts": now_dt.timestamp(),
+            "slots": set(r["sls"]),
+            "no_outage": False,
+            "is_secondary": True,
+            "origin": "web_fallback",
+        })
+        total_matched += 1
   for q, sls in alerts_tomorrow.items():
     if q in ALL_QUEUES and sls:
       tomorrow_obs_by_q[q].append({
@@ -2583,6 +2696,26 @@ def run_consensus_parser():
     err_s = od_mirror.get("err", "err")
     source_reports["outage_data_ua_odesa"] = f"err: {err_s}"
     warnings.append(f"outage_data_ua_odesa: {err_s}")
+
+  # Второй JSON-источник: Svitlobot-official/timetables (по очередям Одессы)
+  sv_res = fetch_svitlobot_odesa(now_dt)
+  if sv_res.get("ok"):
+    sv_t_obs = sv_res.get("today_obs") or {}
+    sv_m_obs = sv_res.get("tomorrow_obs") or {}
+    source_reports["svitlobot_odesa"] = f"ok ({sv_res.get('ok_queues', 0)}/12 files, today_q: {len(sv_t_obs)}, tom_q: {len(sv_m_obs)})"
+    for q, obs in sv_t_obs.items():
+      if q in ALL_QUEUES:
+        today_obs_by_q[q].append(obs)
+    for q, obs in sv_m_obs.items():
+      if q in ALL_QUEUES:
+        tomorrow_obs_by_q[q].append(obs)
+    if sv_t_obs:
+      total_matched += len(sv_t_obs)
+      primary_today_sources += 1
+  else:
+    sv_err = sv_res.get("err", "err")
+    source_reports["svitlobot_odesa"] = f"err: {sv_err}"
+    warnings.append(f"svitlobot_odesa: {sv_err}")
 
   recognized_queues_count = sum(1 for q in ALL_QUEUES if len(today_obs_by_q[q]) > 0)
 
