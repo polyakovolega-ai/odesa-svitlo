@@ -165,7 +165,7 @@ EMERGENCY_ON_RE = re.compile(
 )
 
 EMERGENCY_OFF_RE = re.compile(
-    r"(?:екстрені\s+відключення\s+скасовано|экстренные\s+отключения\s+отменены|повертаємося\s+до\s+графік|возвращаемся\s+к\s+график|скасовано\s+екстрені|отменены\s+экстренные)",
+    r"(?:екстрені\s+відключення\s+скасовано|экстренные\s+отключения\s+отменены|повертаємося\s+до\s+графік|возвращаемся\s+к\s+график|скасовано\s+екстрені|отменены\s+экстренные|відбій\s+екстрених|отбой\s+экстренных|графіки\s+діють|графики\s+действуют|повернення\s+до\s+графік|возвращение\s+к\s+график|екстрені\s+знято|экстренные\s+сняты|обмеження\s+скасовано|ограничения\s+отменены)",
     re.I,
 )
 
@@ -3086,6 +3086,27 @@ def run_consensus_parser():
       )
   )
 
+  em_ts = float(emergency_state.get("ts") or 0.0)
+  em_age_minutes = round((now_dt.timestamp() - em_ts) / 60.0, 1) if em_ts > 0 else 0.0
+  fresh_after_em_sources = set()
+  if emergency_state.get("active") and em_ts > 0:
+    for q in ALL_QUEUES:
+      for obs in (today_obs_by_q.get(q) or []):
+        obs_ts = float(obs.get("ts") or 0.0)
+        if obs_ts > em_ts + 60:
+          src_name = obs.get("source")
+          if src_name:
+            fresh_after_em_sources.add(src_name)
+
+  # Переходный (мягкий) режим: официальной отмены ещё не было, но либо
+  # >= 2 источника прислали свежие графики после старта аварии, либо прошло >= 90 мин без новых подтверждений
+  schedules_resumed = bool(
+      emergency_state.get("active") and len(fresh_after_em_sources) >= 2
+  )
+  em_soft_warning = bool(
+      emergency_state.get("active") and (schedules_resumed or em_age_minutes >= 90.0)
+  )
+
   alerts_energy_snap = fetch_alerts_energy_tg_snapshot(now_dt)
   source_reports["alerts_energy_tg"] = (
       f"ok (matches: {alerts_energy_snap.get('matches_count', 0)})"
@@ -3108,6 +3129,10 @@ def run_consensus_parser():
       "reference_only": reference_only,
       "emergency": {
           "active": bool(emergency_state.get("active")),
+          "soft_warning": em_soft_warning,
+          "schedules_resumed": schedules_resumed,
+          "resumed_sources_count": len(fresh_after_em_sources),
+          "age_minutes": em_age_minutes,
           "text": emergency_state.get("text", ""),
           "time": emergency_state.get("time", ""),
       },
