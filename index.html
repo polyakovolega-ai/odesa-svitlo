@@ -937,6 +937,7 @@
           <div class="legend-row compact-hide">
             <span class="legend-item"><i class="sq" style="background:var(--green)"></i>Світло є</span>
             <span class="legend-item"><i class="sq" style="background:var(--red)"></i>Відключення</span>
+            <span class="legend-item"><i class="sq" style="background:repeating-linear-gradient(-45deg,rgba(255,90,95,0.65) 0,rgba(255,90,95,0.65) 3px,rgba(148,163,184,0.28) 3px,rgba(148,163,184,0.28) 7px)"></i>Екстрені (графік не діє)</span>
           </div>
 
           <div class="bar-wrap">
@@ -1697,7 +1698,8 @@ renderFavoritesBar();
         if (iconEl) iconEl.textContent = "🚨";
         if (titleEl) titleEl.textContent = "Діють екстрені відключення (графіки тимчасово не діють)";
         textEl.textContent = em.text || "В Одеській області застосовані екстрені відключення.";
-        metaEl.textContent = em.time ? `Зафіксовано о ${em.time}` : "";
+        const srcTag = (scheduleJson.alerts_energy && scheduleJson.alerts_energy.ok) ? " • ДТЕК / Alerts Energy" : "";
+        metaEl.textContent = em.time ? `Зафіксовано о ${em.time}${srcTag}` : (srcTag ? "ДТЕК / Alerts Energy" : "");
         banner.classList.add("show");
         return;
       }
@@ -2447,6 +2449,11 @@ renderFavoritesBar();
         metaEl.innerHTML = "";
         return;
       }
+      const isEmActive = Boolean(scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active);
+      if (isEmActive) {
+        metaEl.innerHTML = "";
+        return;
+      }
       const chips = [];
       if (meta.arbitration_mode === "schedule_newer_than_svitlobot") {
         chips.push("🟡 Арбітраж: schedule новіший");
@@ -2498,8 +2505,8 @@ renderFavoritesBar();
           const note = document.createElement("div");
           note.className = "emergency-timeline-note";
           note.textContent = labelTime
-            ? `Графіки призупинено з ${labelTime} — сегменти після маркера є лише орієнтиром`
-            : "Графіки призупинено — сегменти після маркера є лише орієнтиром";
+            ? `ДТЕК: екстрені відключення з ${labelTime} — графіки не діють, сегменти після маркера лише орієнтир`
+            : "ДТЕК: екстрені відключення — графіки не діють, сегменти після маркера лише орієнтир";
           barWrapEl.insertAdjacentElement("afterend", note);
         }
       }
