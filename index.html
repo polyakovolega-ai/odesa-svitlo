@@ -531,7 +531,9 @@
       display: flex; justify-content: space-between; align-items: center;
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px; padding: 11px 12px;
     }
-    .iv-row.active-now { border-color: rgba(239, 68, 68, 0.6); box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.25); }
+    .iv-row.active-now { border-color: rgba(16, 185, 129, 0.55); box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.22); }
+    .iv-row.active-now.is-off { border-color: rgba(239, 68, 68, 0.65); box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.28); }
+    .iv-row.active-now.is-emergency { border-color: rgba(245, 158, 11, 0.65); box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.25); }
     .iv-left { display: flex; align-items: flex-start; gap: 10px; }
     .iv-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
     .iv-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92rem; font-weight: 800; }
@@ -2644,15 +2646,20 @@ renderFavoritesBar();
       }
 
       const ivs = groupIntervals(states);
-      const sig = `${currentQueue}|${dayMode}|${curSlot}|` + ivs.map(i => `${i.start}-${i.end}:${i.state}:${i.prevState}`).join(",");
+      const isEmNow = Boolean(dayMode === "today" && scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active);
+      const sig = `${currentQueue}|${dayMode}|${curSlot}|${isEmNow ? 1 : 0}|` + ivs.map(i => `${i.start}-${i.end}:${i.state}:${i.prevState}`).join(",");
       if (sig === lastIntervalsSig) return;
       lastIntervalsSig = sig;
 
       const frag = document.createDocumentFragment();
       ivs.forEach(iv => {
         const isNow = dayMode === "today" && curSlot >= iv.start && curSlot < iv.end;
+        const isAffectedByEm = isEmNow && iv.end > curSlot;
         const row = document.createElement("div");
-        row.className = "iv-row" + (isNow ? " active-now" : "");
+        row.className = "iv-row"
+          + (isNow ? " active-now" : "")
+          + (isNow && iv.state === 1 ? " is-off" : "")
+          + (isNow && isAffectedByEm ? " is-emergency" : "");
 
         let dotColor = "var(--green)";
         let label = "Світло є";
@@ -2670,6 +2677,9 @@ renderFavoritesBar();
           dotColor = "var(--muted)";
           label = "Дані до оновлення невідомі";
           badgeCls = "b-nodata";
+        }
+        if (isAffectedByEm) {
+          label += " • графік не діє (екстрені)";
         }
 
         const nowTag = isNow ? `<span class="tag-zapas">ЗАРАЗ</span>` : "";
