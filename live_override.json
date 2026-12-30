@@ -1,7 +1,13 @@
 {
+<<<<<<< Updated upstream
   "generated_at": "2026-12-30T22:15:46+02:00",
   "upstream_updated_at": "2026-12-30T22:11:00+02:00",
   "upstream_age_minutes": 4.8,
+=======
+  "generated_at": "2026-12-30T22:46:09+02:00",
+  "upstream_updated_at": "2026-12-30T22:41:17+02:00",
+  "upstream_age_minutes": 4.9,
+>>>>>>> Stashed changes
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
@@ -36,14 +42,6 @@
   "diff_vs_prev": {},
   "notices_active": [
     {
-      "category": "water",
-      "title": "Обновление водички: СЕМІНАРСЬКА ВУЛ., 11А,11,13",
-      "text": "Обновление водички:\nСЕМІНАРСЬКА ВУЛ., 11А,11,13\nОТКЛЮЧЕНИЕ: 30.12.2026 04:30\nВКЛЮЧЕНИЕ: 30.12.2026 22:00\nЗАТОКА СМТ,\nОТКЛЮЧЕНИЕ: 30.12.2026 08:00\nВКЛЮЧЕНИЕ: 30.12.2026 23:00\nРОКСОЛАНИ СЕЛО,\nОТКЛЮЧЕНИЕ: 30.12.2026 08:00\nВКЛЮЧЕНИЕ: 30.12.2026 23:00\nОВІДІОПОЛЬ СМТ,\nОТКЛЮЧЕНИЕ: 30.12.2026 08:00\nВКЛЮЧЕНИЕ: 30.12.2026 23:00\nКАРОЛІНО-БУГАЗ СЕЛО,\nОТКЛЮЧЕНИЕ: 30.12.2026 08:00\nВКЛЮЧЕНИЕ: 30.12.2026 23:00\n2-А СОРТУВАЛЬНА ВУЛ., 4\nОТКЛЮЧЕНИЕ: 30.12.2026 10:00\nВКЛЮЧЕНИЕ: 31.12.2026 03:00",
-      "date": "30.12",
-      "time": "18:42",
-      "source": "xydessa_live"
-    },
-    {
       "category": "power",
       "title": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють",
       "text": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють\nГрафіки | Світло",
@@ -58,24 +56,23 @@
       "date": "30.12",
       "time": "16:50",
       "source": "odesa_svitlo_svet1"
-    },
-    {
-      "category": "water",
-      "title": "Актуальна інформація з приводу відключення водопостачання сьогодні",
-      "text": "Актуальна інформація з приводу відключення водопостачання сьогодні",
-      "date": "30.12",
-      "time": "16:45",
-      "source": "svet_odessaa"
     }
   ],
   "emergency": {
-    "active": true,
-    "soft_warning": true,
+    "active": false,
+    "soft_warning": false,
     "schedules_resumed": false,
+<<<<<<< Updated upstream
     "resumed_sources_count": 1,
     "age_minutes": 306.9,
     "text": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють",
     "time": "17:04"
+=======
+    "resumed_sources_count": 0,
+    "age_minutes": 0.0,
+    "text": "",
+    "time": ""
+>>>>>>> Stashed changes
   },
   "alerts_energy": {
     "ok": false,
@@ -143,7 +140,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     },
     "1.2": {
       "slots_30m": [
@@ -206,7 +203,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     },
     "2.1": {
       "slots_30m": [
@@ -265,7 +262,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     },
     "2.2": {
       "slots_30m": [
@@ -324,7 +321,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     },
     "3.1": {
       "slots_30m": [
@@ -393,7 +390,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     },
     "3.2": {
       "slots_30m": [
@@ -462,7 +459,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     },
     "4.1": {
       "slots_30m": [
@@ -525,7 +522,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     },
     "4.2": {
       "slots_30m": [
@@ -588,7 +585,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     },
     "5.1": {
       "slots_30m": [
@@ -652,7 +649,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     },
     "5.2": {
       "slots_30m": [
@@ -716,7 +713,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     },
     "6.1": {
       "slots_30m": [
@@ -780,7 +777,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     },
     "6.2": {
       "slots_30m": [
@@ -844,7 +841,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": true
+      "emergency_active": false
     }
   }
 }
