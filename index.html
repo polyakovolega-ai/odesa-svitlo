@@ -471,6 +471,10 @@
         transparent 7px
       );
     }
+    .bar-seg.is-emergency-window .bar-half {
+      background: var(--amber);
+      opacity: 0.92;
+    }
     .emergency-cutoff-marker {
       position: absolute; top: 4px; bottom: 16px; width: 2px;
       background: #ff5a5f; box-shadow: 0 0 8px rgba(255, 90, 95, 0.85);
@@ -939,7 +943,7 @@
           <div class="legend-row compact-hide">
             <span class="legend-item"><i class="sq" style="background:var(--green)"></i>Світло є</span>
             <span class="legend-item"><i class="sq" style="background:var(--red)"></i>Відключення</span>
-            <span class="legend-item"><i class="sq" style="background:repeating-linear-gradient(-45deg,rgba(255,90,95,0.65) 0,rgba(255,90,95,0.65) 3px,rgba(148,163,184,0.28) 3px,rgba(148,163,184,0.28) 7px)"></i>Екстрені (графік не діє)</span>
+            <span class="legend-item"><i class="sq" style="background:var(--amber)"></i>Екстрені (графік не діє)</span>
           </div>
 
           <div class="bar-wrap">
@@ -2490,20 +2494,29 @@ renderFavoritesBar();
       barWrapEl.parentElement?.querySelectorAll(".emergency-timeline-note").forEach(el => el.remove());
 
       const em = scheduleJson && scheduleJson.emergency;
-      const isEmergency = Boolean(em && em.active && !em.soft_warning && dayMode === "today");
+      const isEmActive = Boolean(em && em.active && dayMode === "today");
+      const isEmergency = Boolean(isEmActive && !em.soft_warning);
 
       barEl.classList.toggle("is-emergency-suspended", isEmergency);
       const segs = Array.from(barEl.querySelectorAll(".bar-seg"));
-      segs.forEach((seg) => seg.classList.remove("is-suspended-slot"));
+      segs.forEach((seg) => {
+        seg.classList.remove("is-suspended-slot");
+        seg.classList.remove("is-emergency-window");
+      });
 
       if (em && em.time && dayMode === "today") {
         const { slot: cutoffSlot, labelTime } = parseEmergencySlot(em, curSlot);
-        if (isEmergency) {
-          const cutoffHour = Math.floor(cutoffSlot / 2);
+        const cutoffHour = Math.floor(cutoffSlot / 2);
+
+        if (isEmActive) {
           segs.forEach((seg, idx) => {
-            if (idx >= cutoffHour) seg.classList.add("is-suspended-slot");
+            if (idx >= cutoffHour) {
+              seg.classList.add("is-emergency-window");
+              if (isEmergency) seg.classList.add("is-suspended-slot");
+            }
           });
         }
+
         const marker = document.createElement("div");
         marker.className = "emergency-cutoff-marker" + (isEmergency ? "" : " is-cleared");
         marker.style.left = `${(cutoffSlot / 48) * 100}%`;
