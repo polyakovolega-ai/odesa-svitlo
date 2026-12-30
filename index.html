@@ -442,6 +442,34 @@
     }
     .bar-24.mini { height: 16px; }
 
+    .bar-24.is-emergency-suspended .bar-seg.is-suspended-slot {
+      filter: grayscale(0.85) brightness(0.62);
+      opacity: 0.42;
+    }
+    .bar-24.is-emergency-suspended .bar-seg.is-suspended-slot .bar-half {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.16) 0,
+        rgba(255, 255, 255, 0.16) 3px,
+        transparent 3px,
+        transparent 7px
+      );
+    }
+    .emergency-cutoff-marker {
+      position: absolute; top: -8px; bottom: 16px; width: 2px;
+      background: #ff5a5f; box-shadow: 0 0 8px rgba(255, 90, 95, 0.85);
+      z-index: 4; pointer-events: none;
+    }
+    .emergency-cutoff-marker::before {
+      content: "ЕКСТРЕНІ";
+      position: absolute; top: -16px; left: 50%; transform: translateX(-50%);
+      padding: 1px 5px; border-radius: 4px; background: #7f1d1d; color: #fecaca;
+      font-size: 9px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap;
+    }
+    .emergency-timeline-note {
+      margin-top: 8px; font-size: 0.74rem; color: #fca5a5; font-weight: 600;
+    }
+    body.light .emergency-timeline-note { color: #b91c1c; }
     .now-needle {
       position: absolute; top: -5px; bottom: 16px; width: 2px; background: var(--blue);
       box-shadow: 0 0 8px var(--blue); z-index: 3; pointer-events: none;
@@ -2320,6 +2348,55 @@ renderFavoritesBar();
       return "";
     }
 
+    function parseEmergencySlot(emergencyObj, fallbackSlot) {
+      const rawTime = String((emergencyObj && emergencyObj.time) || "").trim();
+      const match = rawTime.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+      if (!match) return { slot: fallbackSlot, labelTime: "" };
+      const hours = Number(match[1]);
+      const minutes = Number(match[2]);
+      const slot = Math.max(0, Math.min(47, hours * 2 + (minutes >= 30 ? 1 : 0)));
+      return {
+        slot,
+        labelTime: `${pad(hours)}:${pad(minutes)}`
+      };
+    }
+
+    function applyEmergencyBarState(barEl, barWrapEl, curSlot) {
+      if (!barEl || !barWrapEl) return;
+      barWrapEl.querySelectorAll(".emergency-cutoff-marker").forEach(el => el.remove());
+      barWrapEl.parentElement?.querySelectorAll(".emergency-timeline-note").forEach(el => el.remove());
+
+      const em = scheduleJson && scheduleJson.emergency;
+      const isEmergency = Boolean(em && em.active && dayMode === "today");
+
+      barEl.classList.toggle("is-emergency-suspended", isEmergency);
+      const segs = Array.from(barEl.querySelectorAll(".bar-seg"));
+      segs.forEach((seg, idx) => {
+        seg.classList.remove("is-suspended-slot");
+      });
+
+      if (!isEmergency) return;
+
+      const { slot: cutoffSlot, labelTime } = parseEmergencySlot(em, curSlot);
+      const cutoffHour = Math.floor(cutoffSlot / 2);
+      segs.forEach((seg, idx) => {
+        if (idx >= cutoffHour) seg.classList.add("is-suspended-slot");
+      });
+
+      const marker = document.createElement("div");
+      marker.className = "emergency-cutoff-marker";
+      marker.style.left = `${(cutoffSlot / 48) * 100}%`;
+      marker.title = labelTime ? `Графіки не діють з ${labelTime}` : "Графіки тимчасово не діють";
+      barWrapEl.appendChild(marker);
+
+      const note = document.createElement("div");
+      note.className = "emergency-timeline-note";
+      note.textContent = labelTime
+        ? `Графіки призупинено з ${labelTime} — сегменти після маркера є лише орієнтиром`
+        : "Графіки призупинено — сегменти після маркера є лише орієнтиром";
+      barWrapEl.insertAdjacentElement("afterend", note);
+    }
+
     function renderBarSlots(container, states) {
       container.innerHTML = "";
       for (let h = 0; h < 24; h++) {
@@ -2593,6 +2670,7 @@ renderFavoritesBar();
           needle.style.display = "none";
           if (prelimRow) prelimRow.hidden = true;
           renderBarSlots(bar, new Array(48).fill(-1));
+          applyEmergencyBarState(bar, document.querySelector(".bar-wrap"), curSlot);
           document.getElementById("summaryText").innerHTML =
             `<strong style="color:var(--muted)">Графік на завтра ще не опубліковано (зазвичай ввечері)</strong>`;
         } else {
@@ -2604,6 +2682,7 @@ renderFavoritesBar();
             needle.style.display = "none";
           }
           renderBarSlots(bar, states);
+          applyEmergencyBarState(bar, document.querySelector(".bar-wrap"), curSlot);
           const offSlots = states.filter(st => st === 1).length;
           const maybeSlots = states.filter(st => st === 2).length;
           const greySuffix = maybeSlots > 0 ? ` (+${formatDurationHours(maybeSlots)} сіра зона)` : "";
@@ -2637,6 +2716,7 @@ renderFavoritesBar();
 
         renderCompareBar();
 
+        const isReferenceOnly = Boolean(dayMode === "today" && scheduleJson && scheduleJson.reference_only);
         const isNoScheduleToday =
           dayMode === "today" &&
           scheduleJson &&
@@ -2748,7 +2828,13 @@ renderFavoritesBar();
         const timerLabelEl = document.getElementById("timerLabel");
         const targetHourEl = document.getElementById("targetHourText");
 
-        if (targetSec !== null && targetSec > 0) {
+        if (scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active) {
+          timerLabelEl.textContent = "Екстрений режим (графіки не діють):";
+          targetHourEl.textContent = scheduleJson.emergency.time ? `з ${scheduleJson.emergency.time}` : "";
+          countdownEl.classList.add("is-text");
+          countdownEl.style.color = "#f87171";
+          countdownEl.textContent = "Час відновлення невідомий";
+        } else if (targetSec !== null && targetSec > 0) {
           if (curState === 1 && targetHourLabel === "до 24:00") {
             timerLabelEl.textContent = "До кінця доби без світла:";
           } else if (curState === 1 && continuesTomorrow) {
