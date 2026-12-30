@@ -1,88 +1,11 @@
-name: Update Odesa Schedule
-
 on:
-  schedule:
-    - cron: '*/5 * * * *'
   workflow_dispatch:
     inputs:
       force_cancel_today:
-        description: 'Аварийно снять будущие отключения на сегодня (оставить только прошедшие слоты)'
-        required: false
-        default: false
+        description: "Аварийно снять будущие отключения на сегодня (оставить только прошедшие слоты)"
         type: boolean
-
-permissions:
-  contents: write
-
-concurrency:
-  group: update-odesa-schedule
-  cancel-in-progress: false
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install Tesseract OCR (Ukrainian & Russian)
-        run: |
-          sudo apt-get update || true
-          sudo apt-get install -y tesseract-ocr tesseract-ocr-ukr tesseract-ocr-rus
-          if [ -f requirements.txt ]; then
-            pip install -r requirements.txt firebase-admin
-          else
-            pip install requests beautifulsoup4 pillow pytesseract firebase-admin
-          fi
-
-      - name: Run parser
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          FORCE_CANCEL_TODAY: ${{ inputs.force_cancel_today && '1' || '0' }}
-        run: python parser.py
-
-      - name: Commit and push updated schedule
-        run: |
-          git config --global user.name "Schedule Bot"
-          git config --global user.email "bot@users.noreply.github.com"
-
-          git add schedule.json
-          if git diff --staged --quiet; then
-            echo "No changes to commit"
-            exit 0
-          fi
-
-          git commit -m "Update schedule"
-
-          for attempt in 1 2 3 4 5; do
-            if git push origin main; then
-              echo "Pushed successfully"
-              exit 0
-            fi
-            echo "Push rejected on attempt $attempt, rebasing onto latest origin/main..."
-            git rebase --abort 2>/dev/null || true
-            git fetch origin main
-            if ! git rebase origin/main; then
-              echo "Conflict in schedule.json during rebase; accepting freshly generated schedule.json"
-              git rebase --abort 2>/dev/null || true
-              cp schedule.json /tmp/schedule_new.json
-              git reset --hard origin/main
-              cp /tmp/schedule_new.json schedule.json
-              git add schedule.json
-              if git diff --staged --quiet; then
-                echo "New schedule matches origin/main after reset"
-                exit 0
-              fi
-              git commit -m "Update schedule"
-            fi
-          done
-
-          echo "All push attempts failed"
-          exit 1 
+        default: false
+      reset_today_schedule:
+        description: "Сбросить залипший график за сегодня в no_schedule_today (если источники пустые)"
+        type: boolean
+        default: false 
