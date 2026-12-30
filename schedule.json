@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-30T13:59:17+02:00",
+  "updated_at": "2026-12-30T14:01:42+02:00",
   "schedule_changed_at": "2026-12-30T13:41:03+02:00",
-  "updated_hour": 13,
+  "updated_hour": 14,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "consensus_10_of_11_sources",
@@ -21,8 +21,8 @@
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=16, tables=0)"
   ],
   "sources": {
-    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "tg_xydessa_live": "ok (notices: 0)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/5)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/7)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/16)",
