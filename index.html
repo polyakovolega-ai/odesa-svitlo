@@ -2665,7 +2665,16 @@ renderFavoritesBar();
         let label = "Світло є";
         let badgeCls = "b-green";
 
-        if (iv.state === 1) {
+        if (isAffectedByEm) {
+          if (iv.state === 1) {
+            dotColor = "var(--red)";
+            label = "Відключення • графік не діє (екстрені)";
+          } else {
+            dotColor = "var(--amber)";
+            label = "Графік не діє (екстрені)";
+          }
+          badgeCls = "b-amber";
+        } else if (iv.state === 1) {
           dotColor = "var(--red)";
           label = "Відключення";
           badgeCls = "b-red";
@@ -2677,9 +2686,6 @@ renderFavoritesBar();
           dotColor = "var(--muted)";
           label = "Дані до оновлення невідомі";
           badgeCls = "b-nodata";
-        }
-        if (isAffectedByEm) {
-          label += " • графік не діє (екстрені)";
         }
 
         const nowTag = isNow ? `<span class="tag-zapas">ЗАРАЗ</span>` : "";
