@@ -2777,15 +2777,15 @@ def run_consensus_parser():
 
   recognized_queues_count = sum(1 for q in ALL_QUEUES if len(today_obs_by_q[q]) > 0)
 
+  web_table_hints = {}
   if total_matched == 0:
     web_res = fetch_odessa_web_table_fallback(now_dt)
     if web_res.get("ok"):
       web_obs = web_res.get("today_obs") or {}
-      source_reports["odessa_web_table"] = f"ok (today_q: {len(web_obs)})"
+      source_reports["odessa_web_table"] = f"ok (reference_only, today_q: {len(web_obs)})"
       for q, obs in web_obs.items():
         if q in ALL_QUEUES:
-          today_obs_by_q[q].append(obs)
-      total_matched += len(web_obs)
+          web_table_hints[q] = sorted(obs.get("slots") or [])
     else:
       w_err = web_res.get("err", "err")
       source_reports["odessa_web_table"] = f"err: {w_err}"
@@ -2947,6 +2947,13 @@ def run_consensus_parser():
   active_sources = sum(1 for v in source_reports.values() if v.startswith("ok"))
   failed_sources = [k for k, v in source_reports.items() if not v.startswith("ok")]
 
+  reference_only = bool(total_matched == 0 and web_table_hints)
+  if reference_only:
+    for q in ALL_QUEUES:
+      if web_table_hints.get(q):
+        single_slots[q] = web_table_hints[q]
+    warnings.append("odessa_web_table: показаны только справочные интервалы (не подтверждено ДТЭК)")
+
   confirmed_hours_compat = {q: slots_to_hours(confirmed_slots[q]) for q in ALL_QUEUES}
   single_hours_compat = {q: slots_to_hours(single_slots[q]) for q in ALL_QUEUES}
 
@@ -3018,6 +3025,7 @@ def run_consensus_parser():
           else f"consensus_{active_sources}_of_{len(source_reports)}_sources"
       ),
       "preliminary_cancel_today": global_cancel_applied,
+      "reference_only": reference_only,
       "emergency": {
           "active": bool(emergency_state.get("active")),
           "text": emergency_state.get("text", ""),
