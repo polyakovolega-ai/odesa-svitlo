@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-30T17:58:20+02:00",
-  "upstream_updated_at": "2026-12-30T17:51:04+02:00",
-  "upstream_age_minutes": 7.3,
+  "generated_at": "2026-12-30T18:13:24+02:00",
+  "upstream_updated_at": "2026-12-30T18:11:08+02:00",
+  "upstream_age_minutes": 2.3,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
@@ -62,8 +62,8 @@
   ],
   "emergency": {
     "active": true,
-    "text": "На всей территории Одесской области введены экстренные отключения электроэнергии по распоряжению Укрэнерго, сообщили в ДТЭК....",
-    "time": "17:05"
+    "text": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють",
+    "time": "17:04"
   },
   "alerts_energy": {
     "ok": false,
