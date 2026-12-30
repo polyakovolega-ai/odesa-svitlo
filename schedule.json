@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T18:41:13+02:00",
+  "updated_at": "2026-12-30T18:51:04+02:00",
   "schedule_changed_at": "2026-12-30T15:01:41+02:00",
   "updated_hour": 18,
   "slot_minutes": 30,
@@ -18,15 +18,15 @@
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=1, tables=0)"
   ],
   "sources": {
-    "tg_xydessa_live": "ok (notices: 0)",
+    "tg_xydessa_live": "ok (notices: 1)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 2/6)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/8)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 1, img_tables: 0/10)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_dtek_ua": "ok (notices: 0)",
     "tg_alertsenergy": "ok (notices: 0)",
+    "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "ok (12/12 queues)",
     "outage_data_ua_odesa": "ok (today_q: 12, tom_q: 0)",
     "svitlobot_odesa": "ok (12/12 files, today_q: 0, tom_q: 0)",
@@ -225,7 +225,7 @@
     "ok": true,
     "source": "tg_alertsenergy_dtek_odesa",
     "url": "https://t.me/s/alertsenergy",
-    "checked_at": "2026-12-30T18:41:13+02:00",
+    "checked_at": "2026-12-30T18:51:04+02:00",
     "last_updated": null,
     "emergency_mention": false,
     "matches_count": 0,
@@ -233,6 +233,14 @@
     "content_hash": null
   },
   "notices": [
+    {
+      "category": "water",
+      "title": "Обновление водички: СЕМІНАРСЬКА ВУЛ., 11А,11,13",
+      "text": "Обновление водички:\nСЕМІНАРСЬКА ВУЛ., 11А,11,13\nОТКЛЮЧЕНИЕ: 30.12.2026 04:30\nВКЛЮЧЕНИЕ: 30.12.2026 22:00\nЗАТОКА СМТ,\nОТКЛЮЧЕНИЕ: 30.12.2026 08:00\nВКЛЮЧЕНИЕ: 30.12.2026 23:00\nРОКСОЛАНИ СЕЛО,\nОТКЛЮЧЕНИЕ: 30.12.2026 08:00\nВКЛЮЧЕНИЕ: 30.12.2026 23:00\nОВІДІОПОЛЬ СМТ,\nОТКЛЮЧЕНИЕ: 30.12.2026 08:00\nВКЛЮЧЕНИЕ: 30.12.2026 23:00\nКАРОЛІНО-БУГАЗ СЕЛО,\nОТКЛЮЧЕНИЕ: 30.12.2026 08:00\nВКЛЮЧЕНИЕ: 30.12.2026 23:00\n2-А СОРТУВАЛЬНА ВУЛ., 4\nОТКЛЮЧЕНИЕ: 30.12.2026 10:00\nВКЛЮЧЕНИЕ: 31.12.2026 03:00",
+      "date": "30.12",
+      "time": "18:42",
+      "source": "xydessa_live"
+    },
     {
       "category": "power",
       "title": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють",
