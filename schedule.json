@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T13:41:03+02:00",
+  "updated_at": "2026-12-30T13:51:05+02:00",
   "schedule_changed_at": "2026-12-30T13:41:03+02:00",
   "updated_hour": 13,
   "slot_minutes": 30,
@@ -17,24 +17,23 @@
     "alerts_energy_queues"
   ],
   "warnings": [
+    "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=1, tables=0)",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=16, tables=0)"
   ],
   "sources": {
-    "tg_Sila_GO": "ok (today_q: 12, tom_q: 0, img_tables: 0/0)",
-    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/4)",
     "tg_xydessa_live": "ok (notices: 0)",
+    "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
+    "tg_odesa_svitlo_svet1": "ok (today_q: 12, tom_q: 0, img_tables: 1/4)",
     "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 3/7)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/16)",
-    "tg_odesacityofficial": "ok (notices: 1)",
     "tg_dtek_ua": "ok (notices: 0)",
+    "tg_odesacityofficial": "ok (notices: 1)",
     "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)",
     "outage_data_ua_odesa": "ok (today_q: 12, tom_q: 0)",
     "svitlobot_odesa": "ok (12/12 files, today_q: 0, tom_q: 0)"
   },
-  "samples": {
-    "tg_Sila_GO": "💡 Одеса та область · 🕒 13:40\nОновлено графіки відключень на сьогодні, 30.12\nВідключень більше не заплановано.\n1.1: без відключень\n1.2: без відключень\n2.1: без відключень\n2.2: без відключень\n3.1: без відключень\n3.2: без відключень\n4.1: без відключень\n4.2: без відключень\n5.1: без відключень\n5.2: без відключень\n6.1: без відключень\n6.2: без відключень\n"
-  },
+  "samples": {},
   "queues_30m": {
     "1.1": [
       18,
