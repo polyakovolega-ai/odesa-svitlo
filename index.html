@@ -2966,8 +2966,7 @@ renderFavoritesBar();
           if (
             info &&
             info.source === "svitlobot_odesa" &&
-            Array.isArray(info.slots_30m) &&
-            info.slots_30m.length === 48
+            Array.isArray(info.slots_30m)
           ) {
             const numericSlots = info.slots_30m.filter(
               (s) => typeof s === "number" && s >= 0 && s < 48
