@@ -1,13 +1,7 @@
 {
-<<<<<<< Updated upstream
-  "generated_at": "2026-12-30T22:15:46+02:00",
-  "upstream_updated_at": "2026-12-30T22:11:00+02:00",
-  "upstream_age_minutes": 4.8,
-=======
-  "generated_at": "2026-12-30T22:46:09+02:00",
-  "upstream_updated_at": "2026-12-30T22:41:17+02:00",
-  "upstream_age_minutes": 4.9,
->>>>>>> Stashed changes
+  "generated_at": "2026-12-30T23:01:14+02:00",
+  "upstream_updated_at": "2026-12-30T22:51:04+02:00",
+  "upstream_age_minutes": 10.2,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
@@ -48,31 +42,16 @@
       "date": "30.12",
       "time": "17:04",
       "source": "odesa_svitlo_svet1"
-    },
-    {
-      "category": "water",
-      "title": "🚰 Актуальна інформація з приводу відключення водопостачання сьогодні",
-      "text": "🚰 Актуальна інформація з приводу відключення водопостачання сьогодні\nГрафіки | Світло",
-      "date": "30.12",
-      "time": "16:50",
-      "source": "odesa_svitlo_svet1"
     }
   ],
   "emergency": {
     "active": false,
     "soft_warning": false,
     "schedules_resumed": false,
-<<<<<<< Updated upstream
-    "resumed_sources_count": 1,
-    "age_minutes": 306.9,
-    "text": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють",
-    "time": "17:04"
-=======
     "resumed_sources_count": 0,
     "age_minutes": 0.0,
     "text": "",
     "time": ""
->>>>>>> Stashed changes
   },
   "alerts_energy": {
     "ok": false,
