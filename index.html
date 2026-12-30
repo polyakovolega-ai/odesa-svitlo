@@ -1697,12 +1697,21 @@ renderFavoritesBar();
       // 2. Официальные экстренные/аварийные отключения (emergency.active)
       const em = scheduleJson.emergency;
       if (em && em.active) {
-        if (iconEl) iconEl.textContent = "🚨";
-        if (titleEl) titleEl.textContent = "Діють екстрені відключення (графіки тимчасово не діють)";
-        textEl.textContent = em.text || "В Одеській області застосовані екстрені відключення.";
+        const isSoft = Boolean(em.soft_warning);
         const srcTag = (scheduleJson.alerts_energy && scheduleJson.alerts_energy.ok) ? " • ДТЕК / Alerts Energy" : "";
-        metaEl.textContent = em.time ? `Зафіксовано о ${em.time}${srcTag}` : (srcTag ? "ДТЕК / Alerts Energy" : "");
-        banner.classList.add("show");
+        if (isSoft) {
+          if (iconEl) iconEl.textContent = "⚠️";
+          if (titleEl) titleEl.textContent = "Екстрені відключення ще офіційно не скасовано";
+          textEl.textContent = "Показано графік до екстрених / оновлений орієнтир. Будьте уважні: графік усе ще може змінитися, і світло можуть вимкнути.";
+          metaEl.textContent = em.time ? `Повідомлення від ${em.time}${srcTag}` : (srcTag ? "ДТЕК / Alerts Energy" : "");
+          banner.classList.add("is-power-risk", "show");
+        } else {
+          if (iconEl) iconEl.textContent = "🚨";
+          if (titleEl) titleEl.textContent = "Діють екстрені відключення (графіки тимчасово не діють)";
+          textEl.textContent = em.text || "В Одеській області застосовані екстрені відключення.";
+          metaEl.textContent = em.time ? `Зафіксовано о ${em.time}${srcTag}` : (srcTag ? "ДТЕК / Alerts Energy" : "");
+          banner.classList.add("show");
+        }
         return;
       }
 
@@ -2481,7 +2490,7 @@ renderFavoritesBar();
       barWrapEl.parentElement?.querySelectorAll(".emergency-timeline-note").forEach(el => el.remove());
 
       const em = scheduleJson && scheduleJson.emergency;
-      const isEmergency = Boolean(em && em.active && dayMode === "today");
+      const isEmergency = Boolean(em && em.active && !em.soft_warning && dayMode === "today");
 
       barEl.classList.toggle("is-emergency-suspended", isEmergency);
       const segs = Array.from(barEl.querySelectorAll(".bar-seg"));
@@ -2533,7 +2542,7 @@ renderFavoritesBar();
     function renderNextGuaranteedWindow(todayStates, curSlot) {
       const el = document.getElementById("nextWindowText");
       const box = document.getElementById("nextWindowBox");
-      const isEmergencyNow = Boolean(scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active);
+      const isEmergencyNow = Boolean(scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active && !scheduleJson.emergency.soft_warning);
       if (box) box.classList.toggle("is-suspended", isEmergencyNow);
       if (isEmergencyNow) {
         const emTime = (scheduleJson.emergency && scheduleJson.emergency.time) ? ` (з ${scheduleJson.emergency.time})` : "";
@@ -2646,7 +2655,7 @@ renderFavoritesBar();
       }
 
       const ivs = groupIntervals(states);
-      const isEmNow = Boolean(dayMode === "today" && scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active);
+      const isEmNow = Boolean(dayMode === "today" && scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active && !scheduleJson.emergency.soft_warning);
       const sig = `${currentQueue}|${dayMode}|${curSlot}|${isEmNow ? 1 : 0}|` + ivs.map(i => `${i.start}-${i.end}:${i.state}:${i.prevState}`).join(",");
       if (sig === lastIntervalsSig) return;
       lastIntervalsSig = sig;
@@ -2906,7 +2915,8 @@ renderFavoritesBar();
         const yellowCurLabel = getYellowLabel(prevCurState);
 
         const hero = document.getElementById("heroCard");
-        const isEmergencyNow = Boolean(scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active);
+        const isEmergencyNow = Boolean(scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active && !scheduleJson.emergency.soft_warning);
+        const isEmSoftNow = Boolean(scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active && scheduleJson.emergency.soft_warning);
         const isOff = curState === 1;
 
         // Compute quick LIVE consensus from rawVotesMap (last 45 min)
@@ -2946,7 +2956,7 @@ renderFavoritesBar();
             ? "Світла немає"
             : (curState === 2 ? yellowCurLabel : (curState === 3 ? "Дані невідомі" : "Світло є"));
           document.getElementById("heroDesc").textContent =
-            (isOff ? "Планове відключення" : (curState === 3 ? "До вечірнього оновлення" : "Стабільно")) + " • Черга " + currentQueue;
+            (isOff ? "Планове відключення" : (curState === 3 ? "До вечірнього оновлення" : (isEmSoftNow ? "За графіком (можливі зміни)" : "Стабільно"))) + " • Черга " + currentQueue;
         }
 
         const btnTomEl = document.getElementById("btnTomorrow");
@@ -2998,7 +3008,7 @@ renderFavoritesBar();
         const timerLabelEl = document.getElementById("timerLabel");
         const targetHourEl = document.getElementById("targetHourText");
 
-        if (scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active) {
+        if (scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active && !scheduleJson.emergency.soft_warning) {
           timerLabelEl.textContent = "Екстрений режим (графіки не діють):";
           targetHourEl.textContent = scheduleJson.emergency.time ? `з ${scheduleJson.emergency.time}` : "";
           countdownEl.classList.add("is-text");
