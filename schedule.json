@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T19:41:05+02:00",
+  "updated_at": "2026-12-30T19:50:41+02:00",
   "schedule_changed_at": "2026-12-30T15:01:41+02:00",
   "updated_hour": 19,
   "slot_minutes": 30,
@@ -226,7 +226,7 @@
     "ok": true,
     "source": "tg_alertsenergy_dtek_odesa",
     "url": "https://t.me/s/alertsenergy",
-    "checked_at": "2026-12-30T19:41:05+02:00",
+    "checked_at": "2026-12-30T19:50:41+02:00",
     "last_updated": null,
     "emergency_mention": false,
     "matches_count": 0,
