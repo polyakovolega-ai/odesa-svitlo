@@ -2594,6 +2594,56 @@ def fetch_svitlobot_odesa(now_dt):
   return {"ok": True, "today_obs": today_obs, "tomorrow_obs": tomorrow_obs, "ok_queues": ok_queues}
 
 
+
+ODESSA_WEB_TABLE_URL = "https://odessa-svet-voda-gas.odessa.ua/odessa/electricity/"
+
+
+def fetch_odessa_web_table_fallback(now_dt):
+  """Резервный парсер справочной веб-таблицы по очередям 1.1..6.2 для Одессы."""
+  try:
+    raw_html = fetch_url_text(ODESSA_WEB_TABLE_URL, referer=ODESSA_WEB_TABLE_URL, timeout=9, retries=2, retry_delay=0.5)
+    clean_text = normalize_hashtags_for_matching(html_to_clean_text(raw_html))
+    ts_now = now_dt.timestamp()
+    today_obs = {}
+    lines = [ln.strip() for ln in clean_text.splitlines() if ln.strip()]
+
+    for idx, line in enumerate(lines):
+      q_match = re.search(r"\b([1-6]\.[12])\b", line)
+      if not q_match:
+        continue
+      q = q_match.group(1)
+      window = " ".join(lines[idx : min(len(lines), idx + 4)])
+      slots = set()
+      for tm in TIME_RANGE_RE.finditer(window):
+        sh, sm, eh, em = map(int, tm.groups())
+        for s in time_range_to_slots(sh, sm, eh, em):
+          slots.add(s)
+      if slots:
+        today_obs[q] = {
+            "source": "odessa_web_table",
+            "ts": ts_now,
+            "slots": slots,
+            "no_outage": False,
+            "is_secondary": True,
+            "origin": "web_table_fallback",
+        }
+      elif NO_OUTAGE_RE.search(window):
+        today_obs[q] = {
+            "source": "odessa_web_table",
+            "ts": ts_now,
+            "slots": set(),
+            "no_outage": True,
+            "is_secondary": True,
+            "origin": "web_table_fallback",
+        }
+
+    if not today_obs:
+      return {"ok": False, "err": "no_queues_parsed", "today_obs": {}}
+    return {"ok": True, "today_obs": today_obs}
+  except Exception as e:
+    return {"ok": False, "err": f"{type(e).__name__}: {e}", "today_obs": {}}
+
+
 def run_consensus_parser():
   t0 = time.monotonic()
   reset_gemini_run_budget(max_calls=6)
@@ -2652,20 +2702,28 @@ def run_consensus_parser():
         warnings.append(f"{nres['name']}: {nres['err_short']} ({nres['err']})")
 
   alerts_tomorrow = collect_alerts_energy_fast(source_reports, warnings, now_dt)
-  if total_matched == 0 and now_dt.hour < 17:
-    # Резервный опрос alerts.energy для сегодня, если Telegram и зеркала вернули 0
+  if total_matched == 0:
+    # Резервный опрос alerts.energy для сегодня, если Telegram и JSON-зеркала вернули 0
+    alerts_today_ok = 0
     for q in ALL_QUEUES:
       r = fetch_alerts_single_queue(q, check_tomorrow=False)
-      if r.get("ok") and r.get("sls"):
-        today_obs_by_q[q].append({
-            "source": "alerts_energy_today",
-            "ts": now_dt.timestamp(),
-            "slots": set(r["sls"]),
-            "no_outage": False,
-            "is_secondary": True,
-            "origin": "web_fallback",
-        })
-        total_matched += 1
+      if r.get("ok"):
+        alerts_today_ok += 1
+        if r.get("sls"):
+          today_obs_by_q[q].append({
+              "source": "alerts_energy_today",
+              "ts": now_dt.timestamp(),
+              "slots": set(r["sls"]),
+              "no_outage": False,
+              "is_secondary": True,
+              "origin": "web_fallback",
+          })
+          total_matched += 1
+    source_reports["alerts_energy_today"] = (
+        f"ok ({alerts_today_ok}/{len(ALL_QUEUES)} queues, matched: {total_matched})"
+        if alerts_today_ok > 0
+        else "err: no_queues"
+    )
   for q, sls in alerts_tomorrow.items():
     if q in ALL_QUEUES and sls:
       tomorrow_obs_by_q[q].append({
@@ -2718,6 +2776,20 @@ def run_consensus_parser():
     warnings.append(f"svitlobot_odesa: {sv_err}")
 
   recognized_queues_count = sum(1 for q in ALL_QUEUES if len(today_obs_by_q[q]) > 0)
+
+  if total_matched == 0:
+    web_res = fetch_odessa_web_table_fallback(now_dt)
+    if web_res.get("ok"):
+      web_obs = web_res.get("today_obs") or {}
+      source_reports["odessa_web_table"] = f"ok (today_q: {len(web_obs)})"
+      for q, obs in web_obs.items():
+        if q in ALL_QUEUES:
+          today_obs_by_q[q].append(obs)
+      total_matched += len(web_obs)
+    else:
+      w_err = web_res.get("err", "err")
+      source_reports["odessa_web_table"] = f"err: {w_err}"
+      warnings.append(f"odessa_web_table: {w_err}")
 
   # Если основных источников с графиком на сегодня меньше 2 (или мало очередей), подключаем резервные каналы для сверки
   if total_matched == 0 or recognized_queues_count < 6 or primary_today_sources < 2:
