@@ -5,14 +5,18 @@ on:
     - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
-      force_cancel_today:
-        description: "Аварийно снять будущие отключения на сегодня (оставить только прошедшие слоты)"
-        type: boolean
-        default: false
       reset_today_schedule:
-        description: "Сбросить залипший график за сегодня в no_schedule_today (если источники пустые)"
-        type: boolean
-        default: false
+        description: "Reset today schedule if no sources matched"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+concurrency:
+  group: update-odesa-schedule
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -23,6 +27,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -32,14 +38,16 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+          pip install pillow firebase-admin
 
       - name: Run parser
         env:
-          FORCE_CANCEL_TODAY: ${{ inputs.force_cancel_today }}
-          RESET_TODAY_SCHEDULE: ${{ inputs.reset_today_schedule }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          RESET_TODAY_SCHEDULE: ${{ inputs.reset_today_schedule }}
         run: python parser.py
 
       - name: Commit and push updated schedule
@@ -47,7 +55,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add schedule.json
-          if ! git diff --staged --quiet; then
-            git commit -m "Update schedule.json"
-            git push
-          fi 
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "Update schedule.json"
+          git pull --rebase --autostash origin main
+          git push origin main 
