@@ -2644,6 +2644,30 @@ def fetch_odessa_web_table_fallback(now_dt):
     return {"ok": False, "err": f"{type(e).__name__}: {e}", "today_obs": {}}
 
 
+
+def drop_isolated_single_source_image_slots(raw_slots, obs_q, single_hint_bucket=None):
+  """Отсекает одиночный 30-минутный артефакт (s без соседей s-1/s+1),
+  только если очередь пришла из 1 источника-картинки и в сутках есть другой основной блок.
+  Реальные 30-минутные слоты (на границе часа или подтверждённые >1 источником) не трогает.
+  """
+  if not raw_slots or not obs_q:
+    return raw_slots
+  if len(obs_q) != 1 or obs_q[0].get("origin") != "image":
+    return raw_slots
+  if len(raw_slots) < 3:
+    return raw_slots
+
+  sls_set = set(raw_slots)
+  isolated = [s for s in raw_slots if (s - 1) not in sls_set and (s + 1) not in sls_set]
+  if not isolated or len(isolated) == len(raw_slots):
+    return raw_slots
+
+  kept = [s for s in raw_slots if s not in isolated]
+  if single_hint_bucket is not None:
+    single_hint_bucket.extend(isolated)
+  return kept
+
+
 def run_consensus_parser():
   t0 = time.monotonic()
   reset_gemini_run_budget(max_calls=6)
@@ -2816,6 +2840,7 @@ def run_consensus_parser():
     obs_q = today_obs_by_q.get(q) or []
     if obs_q:
       raw_new_sls, single, is_explicit_no_out, _ = resolve_consensus_for_queue(obs_q)
+      raw_new_sls = drop_isolated_single_source_image_slots(raw_new_sls, obs_q, single_hint_bucket=single)
     elif isinstance(prev_sls, list):
       raw_new_sls = sorted({s for s in prev_sls if isinstance(s, int) and 0 <= s < 48})
       single = []
