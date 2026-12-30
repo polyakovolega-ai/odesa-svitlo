@@ -74,6 +74,7 @@ self.addEventListener("fetch", (event) => {
 
   // Never cache dynamic schedule, Firebase, or Open-Meteo requests
   if (
+    url.pathname.endsWith("live_override.json") ||
     url.pathname.endsWith("schedule.json") ||
     url.hostname.includes("firebasedatabase.app") ||
     url.hostname.includes("googleapis.com") ||

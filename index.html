@@ -2934,6 +2934,59 @@ renderFavoritesBar();
       alert(`Тестове сповіщення: за ${remMinutes} хв до зміни статусу по черзі ${currentQueue}`);
     };
 
+    async function applyLiveOverride(baseSchedule, bust) {
+      if (!baseSchedule || typeof baseSchedule !== "object") return baseSchedule;
+      try {
+        const ovRes = await fetch("./live_override.json?t=" + bust, {
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache" }
+        });
+        if (!ovRes.ok) return baseSchedule;
+        const ov = await ovRes.json();
+        if (!ov || typeof ov !== "object" || !ov.queues || typeof ov.queues !== "object") {
+          return baseSchedule;
+        }
+        const genMs = Date.parse(ov.generated_at || "");
+        if (!Number.isFinite(genMs) || (Date.now() - genMs) > 45 * 60 * 1000) {
+          return baseSchedule;
+        }
+        const merged = {
+          ...baseSchedule,
+          queues_30m: { ...(baseSchedule.queues_30m || {}) },
+          live_override_meta: {
+            generated_at: ov.generated_at,
+            svitlobot_updated_at: ov.svitlobot_updated_at || "",
+            svitlobot_ok_queues: ov.svitlobot_ok_queues ?? 0
+          }
+        };
+        if (ov.emergency && typeof ov.emergency === "object") {
+          merged.emergency = { ...(baseSchedule.emergency || {}), ...ov.emergency };
+        }
+        for (const [q, info] of Object.entries(ov.queues)) {
+          if (
+            info &&
+            info.source === "svitlobot_odesa" &&
+            Array.isArray(info.slots_30m) &&
+            info.slots_30m.length === 48
+          ) {
+            const numericSlots = info.slots_30m.filter(
+              (s) => typeof s === "number" && s >= 0 && s < 48
+            );
+            const looksLikeBinaryFlags =
+              numericSlots.length > 0 &&
+              numericSlots.every((s) => s === 0 || s === 1) &&
+              !numericSlots.some((s) => s > 1);
+            if (!looksLikeBinaryFlags && numericSlots.length > 0) {
+              merged.queues_30m[q] = [...new Set(numericSlots)].sort((a, b) => a - b);
+            }
+          }
+        }
+        return merged;
+      } catch (_) {
+        return baseSchedule;
+      }
+    }
+
     async function loadData(forceFresh = false) {
       try {
         const bust = Date.now() + (forceFresh ? "-" + Math.random().toString(36).slice(2, 6) : "");
@@ -2943,7 +2996,8 @@ renderFavoritesBar();
         });
         if (res.ok) {
           scheduleLastModified = res.headers.get("Last-Modified");
-          scheduleJson = await res.json();
+          const rawSchedule = await res.json();
+          scheduleJson = await applyLiveOverride(rawSchedule, bust);
           lastIntervalsSig = "";
           lastHistorySig = "";
           lastNoticesSig = "";
