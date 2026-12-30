@@ -237,6 +237,22 @@
     .hero.ok .status-icon {
       background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.35); color: #34d399;
     }
+    .hero.is-emergency {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: radial-gradient(circle at 80% 15%, rgba(239, 68, 68, 0.28), var(--panel) 65%);
+    }
+    .hero.is-emergency .tag-red {
+      background: rgba(239, 68, 68, 0.24); color: #fca5a5; border-color: rgba(239, 68, 68, 0.5);
+    }
+    .hero.is-emergency .status-icon {
+      background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.45); color: #f87171;
+    }
+    .next-window-box.is-suspended strong {
+      color: #fca5a5;
+    }
+    body.light .next-window-box.is-suspended strong {
+      color: #b91c1c;
+    }
     .hero-title { font-size: 1.45rem; font-weight: 800; line-height: 1.15; }
     .hero-desc { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
 
@@ -2414,6 +2430,14 @@ renderFavoritesBar();
 
     function renderNextGuaranteedWindow(todayStates, curSlot) {
       const el = document.getElementById("nextWindowText");
+      const box = document.getElementById("nextWindowBox");
+      const isEmergencyNow = Boolean(scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active);
+      if (box) box.classList.toggle("is-suspended", isEmergencyNow);
+      if (isEmergencyNow) {
+        const emTime = (scheduleJson.emergency && scheduleJson.emergency.time) ? ` (з ${scheduleJson.emergency.time})` : "";
+        el.textContent = `призупинено на час екстрених${emTime}`;
+        return;
+      }
       const ivs = groupIntervals(todayStates);
       const greenIvs = ivs.filter(iv => iv.state === 0 && iv.end > curSlot);
       if (!greenIvs.length) {
@@ -2766,18 +2790,48 @@ renderFavoritesBar();
         const yellowCurLabel = getYellowLabel(prevCurState);
 
         const hero = document.getElementById("heroCard");
+        const isEmergencyNow = Boolean(scheduleJson && scheduleJson.emergency && scheduleJson.emergency.active);
         const isOff = curState === 1;
-        hero.classList.toggle("ok", !isOff);
 
-        document.getElementById("heroBadge").textContent = isOff
-          ? "● ВІДКЛЮЧЕННЯ"
-          : (curState === 2 ? `◐ ${yellowCurLabel.toUpperCase()}` : (curState === 3 ? "○ НЕМАЄ ДАНИХ" : "● СВІТЛО Є"));
-        document.getElementById("heroIcon").textContent = isOff ? "⊘" : "⚡";
-        document.getElementById("heroTitle").textContent = isOff
-          ? "Світла немає"
-          : (curState === 2 ? yellowCurLabel : (curState === 3 ? "Дані невідомі" : "Світло є"));
-        document.getElementById("heroDesc").textContent =
-          (isOff ? "Планове відключення" : (curState === 3 ? "До вечірнього оновлення" : "Стабільно")) + " • Черга " + currentQueue;
+        // Compute quick LIVE consensus from rawVotesMap (last 45 min)
+        let liveOnCnt = 0;
+        let liveOffCnt = 0;
+        if (rawVotesMap && typeof rawVotesMap === "object") {
+          const nowMs = Date.now();
+          Object.values(rawVotesMap).forEach(v => {
+            if (!v || typeof v.ts !== "number" || (nowMs - v.ts > VOTE_WINDOW_MS)) return;
+            if (v.status === "on") liveOnCnt++;
+            else if (v.status === "off") liveOffCnt++;
+          });
+        }
+
+        hero.classList.toggle("is-emergency", isEmergencyNow);
+        hero.classList.toggle("ok", !isEmergencyNow && !isOff);
+
+        if (isEmergencyNow) {
+          document.getElementById("heroBadge").textContent = "🚨 ЕКСТРЕНІ ВІДКЛЮЧЕННЯ";
+          document.getElementById("heroIcon").textContent = "⚠";
+          if (liveOffCnt > liveOnCnt) {
+            document.getElementById("heroTitle").textContent = "Світла немає";
+            document.getElementById("heroDesc").textContent = `За відмітками людей • Черга ${currentQueue}`;
+          } else if (liveOnCnt > liveOffCnt) {
+            document.getElementById("heroTitle").textContent = "Світло є";
+            document.getElementById("heroDesc").textContent = `За відмітками людей (графік не діє) • Черга ${currentQueue}`;
+          } else {
+            document.getElementById("heroTitle").textContent = "Статус невідомий";
+            document.getElementById("heroDesc").textContent = `Графіки призупинено (аварійно) • Черга ${currentQueue}`;
+          }
+        } else {
+          document.getElementById("heroBadge").textContent = isOff
+            ? "● ВІДКЛЮЧЕННЯ"
+            : (curState === 2 ? `◐ ${yellowCurLabel.toUpperCase()}` : (curState === 3 ? "○ НЕМАЄ ДАНИХ" : "● СВІТЛО Є"));
+          document.getElementById("heroIcon").textContent = isOff ? "⊘" : "⚡";
+          document.getElementById("heroTitle").textContent = isOff
+            ? "Світла немає"
+            : (curState === 2 ? yellowCurLabel : (curState === 3 ? "Дані невідомі" : "Світло є"));
+          document.getElementById("heroDesc").textContent =
+            (isOff ? "Планове відключення" : (curState === 3 ? "До вечірнього оновлення" : "Стабільно")) + " • Черга " + currentQueue;
+        }
 
         const btnTomEl = document.getElementById("btnTomorrow");
         if (btnTomEl) {
