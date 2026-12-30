@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T08:50:59+02:00",
+  "updated_at": "2026-12-30T08:58:14+02:00",
   "schedule_changed_at": "2026-12-30T08:37:20+02:00",
   "updated_hour": 8,
   "slot_minutes": 30,
@@ -8,9 +8,9 @@
   "preliminary_cancel_today": false,
   "reference_only": false,
   "emergency": {
-    "active": false,
-    "text": "",
-    "time": ""
+    "active": true,
+    "text": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області",
+    "time": "08:56"
   },
   "no_outage_queues": [],
   "failed_sources": [
@@ -21,26 +21,26 @@
     "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=5, tables=0)",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=15, tables=0)",
     "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
+    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)"
   ],
   "sources": {
     "tg_xydessa_live": "ok (notices: 0)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/2)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/5)",
-    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/7)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/15)",
-    "tg_infoxvodokanal": "ok (notices: 0)",
-    "tg_odesacityofficial": "ok (notices: 1)",
+    "tg_svet_odessaa": "ok (today_q: 12, tom_q: 0, img_tables: 1/8)",
     "tg_dtek_ua": "ok (notices: 0)",
+    "tg_odesacityofficial": "ok (notices: 1)",
+    "tg_infoxvodokanal": "ok (notices: 0)",
     "alerts_energy_queues": "skip (tomorrow_only_after_17)",
     "outage_data_ua_odesa": "ok (today_q: 0, tom_q: 0)",
     "svitlobot_odesa": "ok (12/12 files, today_q: 0, tom_q: 0)",
     "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
+    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)"
   },
   "samples": {},
   "queues_30m": {
@@ -258,6 +258,22 @@
     "6.2": []
   },
   "notices": [
+    {
+      "category": "power",
+      "title": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області",
+      "text": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області\nНагадаємо, під час екстрених відключень графіки не діють.",
+      "date": "30.12",
+      "time": "08:56",
+      "source": "svet_odessaa"
+    },
+    {
+      "category": "power",
+      "title": "Одеса та область · 🕒 08:54",
+      "text": "Одеса та область · 🕒 08:54\nЕкстрені відключення на сьогодні, 30.12\nСвітло можуть вимикати й поза графіками.\nЗа повідомленням НЕК «Укренерго».",
+      "date": "30.12",
+      "time": "08:54",
+      "source": "Sila_GO"
+    },
     {
       "category": "power",
       "title": "Енергетики виконають аварійні та планові ремонти в Одесі.",
