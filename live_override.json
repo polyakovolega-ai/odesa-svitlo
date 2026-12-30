@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-30T16:57:49+02:00",
-  "upstream_updated_at": "2026-12-30T16:52:53+02:00",
-  "upstream_age_minutes": 4.9,
+  "generated_at": "2026-12-30T17:13:12+02:00",
+  "upstream_updated_at": "2026-12-30T17:11:04+02:00",
+  "upstream_age_minutes": 2.1,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
@@ -36,6 +36,14 @@
   "diff_vs_prev": {},
   "notices_active": [
     {
+      "category": "power",
+      "title": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють",
+      "text": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють\nГрафіки | Світло",
+      "date": "30.12",
+      "time": "17:04",
+      "source": "odesa_svitlo_svet1"
+    },
+    {
       "category": "water",
       "title": "🚰 Актуальна інформація з приводу відключення водопостачання сьогодні",
       "text": "🚰 Актуальна інформація з приводу відключення водопостачання сьогодні\nГрафіки | Світло",
@@ -53,9 +61,9 @@
     }
   ],
   "emergency": {
-    "active": false,
-    "text": "",
-    "time": ""
+    "active": true,
+    "text": "На всей территории Одесской области введены экстренные отключения электроэнергии по распоряжению Укрэнерго, сообщили в ДТЭК....",
+    "time": "17:05"
   },
   "alerts_energy": {
     "ok": false,
@@ -123,7 +131,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     },
     "1.2": {
       "slots_30m": [
@@ -186,7 +194,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     },
     "2.1": {
       "slots_30m": [
@@ -245,7 +253,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     },
     "2.2": {
       "slots_30m": [
@@ -304,7 +312,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     },
     "3.1": {
       "slots_30m": [
@@ -373,7 +381,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     },
     "3.2": {
       "slots_30m": [
@@ -442,7 +450,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     },
     "4.1": {
       "slots_30m": [
@@ -505,7 +513,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     },
     "4.2": {
       "slots_30m": [
@@ -568,7 +576,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     },
     "5.1": {
       "slots_30m": [
@@ -632,7 +640,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     },
     "5.2": {
       "slots_30m": [
@@ -696,7 +704,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     },
     "6.1": {
       "slots_30m": [
@@ -760,7 +768,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     },
     "6.2": {
       "slots_30m": [
@@ -824,7 +832,7 @@
       "source": "github_schedule_arbitrated",
       "source_conflict": true,
       "stale": true,
-      "emergency_active": false
+      "emergency_active": true
     }
   }
 }
