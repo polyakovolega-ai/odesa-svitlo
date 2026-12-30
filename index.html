@@ -2637,6 +2637,49 @@ renderFavoritesBar();
 
         renderCompareBar();
 
+        const isNoScheduleToday =
+          dayMode === "today" &&
+          scheduleJson &&
+          scheduleJson.status === "no_schedule_today";
+
+        const timerBoxEl = document.querySelector(".timer-box");
+        const barWrapEl = document.querySelector(".bar-wrap");
+        const legendRowEl = document.querySelector(".legend-row");
+        let noScheduleBoxEl = document.getElementById("noScheduleTodayBox");
+        if (!noScheduleBoxEl && barWrapEl && barWrapEl.parentNode) {
+          noScheduleBoxEl = document.createElement("div");
+          noScheduleBoxEl.id = "noScheduleTodayBox";
+          noScheduleBoxEl.className = "notice-box";
+          noScheduleBoxEl.style.margin = "8px 0 10px";
+          noScheduleBoxEl.innerHTML =
+            "<strong>У відкритих джерелах немає інформації про графік на сьогодні.</strong><br/>" +
+            "Шкала та зворотний відлік приховані, щоб не показувати непідтверджені дані. " +
+            "Орієнтуйтесь на блок «Ситуація по факту (LIVE)» та міські сповіщення.";
+          barWrapEl.parentNode.insertBefore(noScheduleBoxEl, barWrapEl);
+        }
+
+        if (isNoScheduleToday) {
+          if (timerBoxEl) timerBoxEl.hidden = true;
+          if (barWrapEl) barWrapEl.hidden = true;
+          if (legendRowEl) legendRowEl.hidden = true;
+          if (noScheduleBoxEl) noScheduleBoxEl.hidden = false;
+          document.getElementById("heroBadge").textContent = "○ НЕМАЄ ГРАФІКА";
+          document.getElementById("heroIcon").textContent = "ℹ";
+          document.getElementById("heroTitle").textContent = "Графік не опубліковано";
+          document.getElementById("heroDesc").textContent =
+            "Відкриті джерела не повернули розклад • Черга " + currentQueue;
+          document.getElementById("summaryText").innerHTML =
+            `<strong style="color:var(--muted)">Немає даних у відкритих джерелах</strong>`;
+          document.getElementById("intervalsList").innerHTML =
+            `<div class="notice-box">У відкритих джерелах немає інформації про графік на сьогодні для черги ${escapeHtml(currentQueue)}.</div>`;
+          return;
+        } else {
+          if (timerBoxEl) timerBoxEl.hidden = false;
+          if (barWrapEl) barWrapEl.hidden = false;
+          if (legendRowEl) legendRowEl.hidden = false;
+          if (noScheduleBoxEl) noScheduleBoxEl.hidden = true;
+        }
+
         const todayStates = buildTodayStates();
         const curState = todayStates[curSlot];
         const prevCurState = curSlot > 0 ? todayStates[curSlot - 1] : null;
