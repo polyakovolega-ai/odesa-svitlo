@@ -1,5 +1,6 @@
 {
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
   "generated_at": "2026-12-30T22:15:46+02:00",
   "upstream_updated_at": "2026-12-30T22:11:00+02:00",
   "upstream_age_minutes": 4.8,
@@ -7,6 +8,11 @@
   "generated_at": "2026-12-30T22:46:09+02:00",
   "upstream_updated_at": "2026-12-30T22:41:17+02:00",
   "upstream_age_minutes": 4.9,
+>>>>>>> Stashed changes
+=======
+  "generated_at": "2026-12-30T23:16:22+02:00",
+  "upstream_updated_at": "2026-12-30T23:11:05+02:00",
+  "upstream_age_minutes": 5.3,
 >>>>>>> Stashed changes
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
@@ -40,6 +46,7 @@
     "6.2"
   ],
   "diff_vs_prev": {},
+<<<<<<< Updated upstream
   "notices_active": [
     {
       "category": "power",
@@ -58,6 +65,9 @@
       "source": "odesa_svitlo_svet1"
     }
   ],
+=======
+  "notices_active": [],
+>>>>>>> Stashed changes
   "emergency": {
     "active": false,
     "soft_warning": false,
