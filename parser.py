@@ -17,6 +17,7 @@ import time
 import urllib.request
 
 ALERTS_BASE = "https://alerts.energy/odeska-oblast/dtek-oblenergo"
+ALERTS_TG_URL = "https://t.me/s/alertsenergy"
 
 TG_SOURCES = [
     {"name": "tg_Sila_GO", "url": "https://t.me/s/Sila_GO"},
@@ -38,6 +39,7 @@ NOTICES_TG_SOURCES = [
     {"name": "tg_xydessa_live", "url": "https://t.me/s/xydessa_live", "label": "XYDESSA LIVE", "default_category": None},
     {"name": "tg_odesacityofficial", "url": "https://t.me/s/odesacityofficial", "label": "Одеса. Офіційно", "default_category": None},
     {"name": "tg_dtek_ua", "url": "https://t.me/s/dtek_ua", "label": "ДТЕК (офіційно)", "default_category": None, "only_odesa": True, "only_emergency": True},
+    {"name": "tg_alertsenergy", "url": ALERTS_TG_URL, "label": "Alerts Energy", "default_category": None, "only_odesa": True, "only_emergency": True},
 ]
 
 ALL_QUEUES = [
@@ -54,6 +56,49 @@ ALL_QUEUES = [
     "6.1",
     "6.2",
 ]
+
+
+def fetch_alerts_energy_tg_snapshot(now_dt):
+  """Лёгкий снимок ленты t.me/s/alertsenergy с фильтром по ДТЕК Одеські електромережі."""
+  try:
+    raw_html = fetch_url_text(ALERTS_TG_URL, referer="https://t.me/", timeout=10, retries=2, retry_delay=0.4)
+    entries = extract_tg_entries(raw_html)
+    dtek_odesa = []
+    for e in entries:
+      txt = (e.get("text") or "").strip()
+      if not txt:
+        continue
+      if re.search(r"Одеська область", txt, re.I) and re.search(r"ДТЕК Одеські електромережі", txt, re.I):
+        dtek_odesa.append(e)
+
+    latest = dtek_odesa[-1] if dtek_odesa else None
+    latest_text = (latest.get("text") or "").strip() if latest else ""
+    latest_dt = latest.get("dt") if latest else None
+    emergency_mention = bool(
+        latest_text
+        and re.search(r"аварійн\w*\s+відключен|екстрені\s+відключен", latest_text, re.I)
+        and not re.search(r"скасован", latest_text, re.I)
+    )
+    return {
+        "ok": True,
+        "source": "tg_alertsenergy_dtek_odesa",
+        "url": ALERTS_TG_URL,
+        "checked_at": now_dt.isoformat(timespec="seconds"),
+        "last_updated": latest_dt.isoformat(timespec="seconds") if latest_dt else None,
+        "emergency_mention": emergency_mention,
+        "matches_count": len(dtek_odesa),
+        "latest_message": latest_text[:500] if latest_text else None,
+        "content_hash": hashlib.sha256(latest_text.encode("utf-8")).hexdigest()[:16] if latest_text else None,
+    }
+  except Exception as e:
+    return {
+        "ok": False,
+        "source": "tg_alertsenergy_dtek_odesa",
+        "url": ALERTS_TG_URL,
+        "checked_at": now_dt.isoformat(timespec="seconds"),
+        "error": f"{type(e).__name__}: {e}",
+    }
+
 
 def is_schedule_slots_sane(slots_map, max_heavy_queues=3, heavy_threshold=36):
   """Санитарная проверка: отсекает инвертированные/битые таблицы картинок,
@@ -3038,6 +3083,13 @@ def run_consensus_parser():
       )
   )
 
+  alerts_energy_snap = fetch_alerts_energy_tg_snapshot(now_dt)
+  source_reports["alerts_energy_tg"] = (
+      f"ok (matches: {alerts_energy_snap.get('matches_count', 0)})"
+      if alerts_energy_snap.get("ok")
+      else f"err: {alerts_energy_snap.get('error', 'err')}"
+  )
+
   result = {
       "updated_at": now_str,
       "schedule_changed_at": schedule_changed_at,
@@ -3065,6 +3117,7 @@ def run_consensus_parser():
       "queues": confirmed_hours_compat,
       "single_source_hints_30m": single_slots,
       "single_source_hints": single_hours_compat,
+      "alerts_energy": alerts_energy_snap,
       "notices": final_notices,
   }
   if tomorrow_slots:
