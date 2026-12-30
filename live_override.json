@@ -1,6 +1,11 @@
 {
+<<<<<<< Updated upstream
   "generated_at": "2026-12-30T17:13:12+02:00",
   "upstream_updated_at": "2026-12-30T17:11:04+02:00",
+=======
+  "generated_at": "2026-12-30T17:43:16+02:00",
+  "upstream_updated_at": "2026-12-30T17:41:09+02:00",
+>>>>>>> Stashed changes
   "upstream_age_minutes": 2.1,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
