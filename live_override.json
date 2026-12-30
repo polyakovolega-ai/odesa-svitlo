@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-30T15:57:06+02:00",
-  "upstream_updated_at": "2026-12-30T15:54:14+02:00",
-  "upstream_age_minutes": 2.9,
+  "generated_at": "2026-12-30T16:12:09+02:00",
+  "upstream_updated_at": "2026-12-30T16:11:13+02:00",
+  "upstream_age_minutes": 0.9,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
@@ -34,16 +34,7 @@
     "6.2"
   ],
   "diff_vs_prev": {},
-  "notices_active": [
-    {
-      "category": "power",
-      "title": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області",
-      "text": "‼️ Одещина: за командою Укренерго застосовані екстрені відключення по всій області\nНагадаємо, під час екстрених відключень графіки не діють.\nГрафіки | Світло",
-      "date": "30.12",
-      "time": "10:07",
-      "source": "odesa_svitlo_svet1"
-    }
-  ],
+  "notices_active": [],
   "emergency": {
     "active": false,
     "text": "",
