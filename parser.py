@@ -3015,7 +3015,10 @@ def run_consensus_parser():
       final_notices = filtered_prev[:15]
 
   active_sources = sum(1 for v in source_reports.values() if v.startswith("ok"))
-  failed_sources = [k for k, v in source_reports.items() if not v.startswith("ok")]
+  failed_sources = [
+      k for k, v in source_reports.items()
+      if not v.startswith("ok") and not v.startswith("skip")
+  ]
 
   reference_only = bool(total_matched == 0 and web_table_hints)
   if reference_only:
