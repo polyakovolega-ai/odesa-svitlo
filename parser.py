@@ -2407,6 +2407,94 @@ def send_fcm_push_notifications(
     log_msg("WARN", f"FCM push error: {type(e).__name__}: {e}")
 
 
+
+OUTAGE_DATA_UA_ODESA_URL = "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/odesa.json"
+
+
+def _outage_data_ua_day_to_slots(day_map):
+  """Конвертирует объект суток из outage-data-ua (GPV1.1..GPV6.2, часы '1'..'24') в 30-мин слоты 0..47."""
+  res = {}
+  no_out = []
+  if not isinstance(day_map, dict):
+    return res, no_out
+  for q in ALL_QUEUES:
+    q_obj = day_map.get(f"GPV{q}")
+    if not isinstance(q_obj, dict):
+      continue
+    off = []
+    for hr_i in range(1, 25):
+      st = str(q_obj.get(str(hr_i), "")).strip().lower()
+      h0 = hr_i - 1
+      if st in ("no", "off"):
+        off.extend([h0 * 2, h0 * 2 + 1])
+      elif st == "first":
+        off.append(h0 * 2)
+      elif st == "second":
+        off.append(h0 * 2 + 1)
+    if off:
+      res[q] = sorted(set(off))
+    else:
+      res[q] = []
+      no_out.append(q)
+  return res, no_out
+
+
+def fetch_outage_data_ua_odesa(now_dt):
+  """Получает готовый JSON официального графика ДТЕК Одесса из uapowerguardkit/outage-data-ua."""
+  try:
+    raw = fetch_url_text(OUTAGE_DATA_UA_ODESA_URL, timeout=10, retries=2, retry_delay=0.5)
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+      return {"ok": False, "err": "bad_json_root"}
+    fact = data.get("fact") or {}
+    fact_data = fact.get("data") or {}
+    if not isinstance(fact_data, dict) or not fact_data:
+      return {"ok": False, "err": "empty_fact_data"}
+
+    today_date = now_dt.date()
+    tom_date = today_date + timedelta(days=1)
+    today_obs = {}
+    tomorrow_obs = {}
+    ts_now = now_dt.timestamp()
+
+    for ts_key, day_map in fact_data.items():
+      try:
+        d_obj = datetime.fromtimestamp(int(ts_key), tz=KYIV_TZ).date()
+      except Exception:
+        continue
+      if d_obj == today_date:
+        sls_map, _ = _outage_data_ua_day_to_slots(day_map)
+        for q, sls in sls_map.items():
+          today_obs[q] = {
+              "source": "outage_data_ua_odesa",
+              "ts": ts_now,
+              "slots": set(sls),
+              "no_outage": len(sls) == 0,
+              "is_secondary": False,
+              "origin": "json_mirror",
+          }
+      elif d_obj == tom_date:
+        sls_map, _ = _outage_data_ua_day_to_slots(day_map)
+        for q, sls in sls_map.items():
+          if sls:
+            tomorrow_obs[q] = {
+                "source": "outage_data_ua_odesa",
+                "ts": ts_now,
+                "slots": set(sls),
+                "no_outage": False,
+                "is_secondary": False,
+                "origin": "json_mirror",
+            }
+    return {
+        "ok": True,
+        "today_obs": today_obs,
+        "tomorrow_obs": tomorrow_obs,
+        "fact_update": str(fact.get("update") or ""),
+    }
+  except Exception as e:
+    return {"ok": False, "err": f"{type(e).__name__}: {e}"}
+
+
 def run_consensus_parser():
   t0 = time.monotonic()
   reset_gemini_run_budget(max_calls=6)
@@ -2475,6 +2563,26 @@ def run_consensus_parser():
           "is_secondary": True,
           "origin": "web",
       })
+
+  # Прямой опрос открытого JSON-зеркала ДТЕК Одесса (uapowerguardkit/outage-data-ua)
+  od_mirror = fetch_outage_data_ua_odesa(now_dt)
+  if od_mirror.get("ok"):
+    od_t_obs = od_mirror.get("today_obs") or {}
+    od_m_obs = od_mirror.get("tomorrow_obs") or {}
+    source_reports["outage_data_ua_odesa"] = f"ok (today_q: {len(od_t_obs)}, tom_q: {len(od_m_obs)})"
+    for q, obs in od_t_obs.items():
+      if q in ALL_QUEUES:
+        today_obs_by_q[q].append(obs)
+    for q, obs in od_m_obs.items():
+      if q in ALL_QUEUES:
+        tomorrow_obs_by_q[q].append(obs)
+    if od_t_obs:
+      total_matched += len(od_t_obs)
+      primary_today_sources += 1
+  else:
+    err_s = od_mirror.get("err", "err")
+    source_reports["outage_data_ua_odesa"] = f"err: {err_s}"
+    warnings.append(f"outage_data_ua_odesa: {err_s}")
 
   recognized_queues_count = sum(1 for q in ALL_QUEUES if len(today_obs_by_q[q]) > 0)
 
@@ -2651,6 +2759,12 @@ def run_consensus_parser():
   prev_tom_date = existing_data.get("tomorrow_date") if prev_tom_norm else None
   new_tom_date = tomorrow_prefix if tomorrow_slots else None
 
+  reset_today = os.environ.get("RESET_TODAY_SCHEDULE", "").strip().lower() in ("1", "true", "yes")
+  if reset_today and total_matched == 0:
+    confirmed_slots = {q: [] for q in ALL_QUEUES}
+    no_outage_confirmed = []
+    confirmed_hours_compat = {q: [] for q in ALL_QUEUES}
+
   schedule_changed = (
       not prev_changed_at
       or prev_today_norm != confirmed_slots
@@ -2659,12 +2773,6 @@ def run_consensus_parser():
       or prev_tom_norm != tomorrow_slots
   )
   schedule_changed_at = now_str if schedule_changed else prev_changed_at
-
-  reset_today = os.environ.get("RESET_TODAY_SCHEDULE", "").strip().lower() in ("1", "true", "yes")
-  if reset_today and total_matched == 0:
-    confirmed_slots = {q: [] for q in ALL_QUEUES}
-    no_outage_confirmed = []
-    confirmed_hours_compat = {q: [] for q in ALL_QUEUES}
 
   force_cancel = os.environ.get("FORCE_CANCEL_TODAY", "").strip().lower() in ("1", "true", "yes")
   if force_cancel:
