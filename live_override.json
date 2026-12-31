@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-31T17:42:33+02:00",
-  "upstream_updated_at": "2026-12-31T17:41:05+02:00",
-  "upstream_age_minutes": 1.5,
+  "generated_at": "2026-12-31T17:57:36+02:00",
+  "upstream_updated_at": "2026-12-31T17:51:04+02:00",
+  "upstream_age_minutes": 6.5,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
@@ -11,35 +11,7 @@
   "conflict_queues": [
     "1.1"
   ],
-  "diff_vs_prev": {
-    "1.1": {
-      "added": [
-        20,
-        21,
-        22,
-        23,
-        24,
-        25,
-        26,
-        27,
-        28,
-        29,
-        30,
-        31,
-        32,
-        33,
-        34,
-        35,
-        36,
-        37,
-        38,
-        39,
-        40,
-        41
-      ],
-      "removed": []
-    }
-  },
+  "diff_vs_prev": {},
   "notices_active": [
     {
       "category": "water",
