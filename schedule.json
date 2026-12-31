@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-31T20:50:56+02:00",
+  "updated_at": "2026-12-31T21:01:40+02:00",
   "schedule_changed_at": "2026-12-31T00:01:38+02:00",
-  "updated_hour": 20,
+  "updated_hour": 21,
   "slot_minutes": 30,
   "region": "Odesa",
-  "status": "consensus_16_of_19_sources",
+  "status": "consensus_18_of_19_sources",
   "preliminary_cancel_today": false,
   "reference_only": true,
   "emergency": {
@@ -17,19 +17,16 @@
     "time": ""
   },
   "no_outage_queues": [],
-  "failed_sources": [
-    "alerts_energy_today"
-  ],
+  "failed_sources": [],
   "warnings": [
     "tg_svet_odessaa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "tg_odesa_svitlo_svet1: источник ответил, но очереди/интервалы не распознаны (imgs=1, tables=0)",
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=9, tables=0)",
-    "alerts_energy: пропущен (RemoteDisconnected)",
     "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "odessa_web_table: показаны только справочные интервалы (не подтверждено ДТЭК)"
   ],
   "sources": {
@@ -42,15 +39,15 @@
     "tg_odesacityofficial": "ok (notices: 0)",
     "tg_dtek_ua": "ok (notices: 0)",
     "tg_alertsenergy": "ok (notices: 0)",
-    "alerts_energy_queues": "skip (RemoteDisconnected)",
-    "alerts_energy_today": "err: no_queues",
+    "alerts_energy_queues": "ok (12/12 queues)",
+    "alerts_energy_today": "ok (2/12 queues, matched: 0)",
     "outage_data_ua_odesa": "ok (today_q: 0, tom_q: 0)",
     "svitlobot_odesa": "ok (12/12 files, today_q: 0, tom_q: 0)",
     "odessa_web_table": "ok (reference_only, today_q: 12)",
     "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "alerts_energy_tg": "ok (matches: 0)"
   },
   "samples": {},
@@ -316,7 +313,7 @@
     "ok": true,
     "source": "tg_alertsenergy_dtek_odesa",
     "url": "https://t.me/s/alertsenergy",
-    "checked_at": "2026-12-31T20:50:56+02:00",
+    "checked_at": "2026-12-31T21:01:40+02:00",
     "last_updated": null,
     "emergency_mention": false,
     "matches_count": 0,
