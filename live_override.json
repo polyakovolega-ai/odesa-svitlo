@@ -1,13 +1,7 @@
 {
-<<<<<<< Updated upstream
-  "generated_at": "2026-12-31T22:16:09+02:00",
-  "upstream_updated_at": "2026-12-31T22:11:17+02:00",
-  "upstream_age_minutes": 4.9,
-=======
-  "generated_at": "2026-12-31T22:46:17+02:00",
-  "upstream_updated_at": "2026-12-31T22:41:15+02:00",
-  "upstream_age_minutes": 5.0,
->>>>>>> Stashed changes
+  "generated_at": "2026-12-31T23:01:19+02:00",
+  "upstream_updated_at": "2026-12-31T22:50:58+02:00",
+  "upstream_age_minutes": 10.4,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
@@ -25,14 +19,6 @@
       "text": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють\nГрафіки | Світло",
       "date": "30.12",
       "time": "17:04",
-      "source": "odesa_svitlo_svet1"
-    },
-    {
-      "category": "water",
-      "title": "🚰 Актуальна інформація з приводу відключення водопостачання сьогодні",
-      "text": "🚰 Актуальна інформація з приводу відключення водопостачання сьогодні\nГрафіки | Світло",
-      "date": "30.12",
-      "time": "16:50",
       "source": "odesa_svitlo_svet1"
     }
   ],
