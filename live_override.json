@@ -1,13 +1,7 @@
 {
-<<<<<<< Updated upstream
-  "generated_at": "2027-01-01T15:24:28+02:00",
-  "upstream_updated_at": "2027-01-01T15:20:57+02:00",
-  "upstream_age_minutes": 3.5,
-=======
-  "generated_at": "2027-01-01T15:54:49+02:00",
-  "upstream_updated_at": "2027-01-01T15:50:58+02:00",
-  "upstream_age_minutes": 3.9,
->>>>>>> Stashed changes
+  "generated_at": "2027-01-01T16:09:59+02:00",
+  "upstream_updated_at": "2027-01-01T16:01:35+02:00",
+  "upstream_age_minutes": 8.4,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
