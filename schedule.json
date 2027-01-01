@@ -1,7 +1,7 @@
 {
-  "updated_at": "2027-01-01T02:50:59+02:00",
+  "updated_at": "2027-01-01T03:01:39+02:00",
   "schedule_changed_at": "2027-01-01T00:01:34+02:00",
-  "updated_hour": 2,
+  "updated_hour": 3,
   "slot_minutes": 30,
   "region": "Odesa",
   "status": "no_schedule_today",
@@ -280,7 +280,7 @@
     "ok": true,
     "source": "tg_alertsenergy_dtek_odesa",
     "url": "https://t.me/s/alertsenergy",
-    "checked_at": "2027-01-01T02:50:59+02:00",
+    "checked_at": "2027-01-01T03:01:39+02:00",
     "last_updated": null,
     "emergency_mention": false,
     "matches_count": 0,
