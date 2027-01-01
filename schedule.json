@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01T14:40:59+02:00",
+  "updated_at": "2027-01-01T14:50:59+02:00",
   "schedule_changed_at": "2027-01-01T00:01:34+02:00",
   "updated_hour": 14,
   "slot_minutes": 30,
@@ -26,15 +26,15 @@
     "tg_Sila_GO: источник ответил, но очереди/интервалы не распознаны (imgs=3, tables=0)",
     "tg_xydessa: источник ответил, но очереди/интервалы не распознаны (imgs=5, tables=0)",
     "backup_tg_svet_odessa: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
-    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "backup_tg_odessa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_dtek_odessa_info: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
+    "backup_tg_odesa_svitlo: источник ответил, но очереди/интервалы не распознаны (imgs=0)",
     "odessa_web_table: показаны только справочные интервалы (не подтверждено ДТЭК)"
   ],
   "sources": {
     "tg_svet_odessaa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "tg_odesa_svitlo_svet1": "ok (today_q: 0, tom_q: 0, img_tables: 0/1)",
-    "tg_xydessa_live": "ok (notices: 0)",
+    "tg_xydessa_live": "ok (notices: 1)",
     "tg_Sila_GO": "ok (today_q: 0, tom_q: 0, img_tables: 0/3)",
     "tg_xydessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/5)",
     "tg_odesacityofficial": "ok (notices: 0)",
@@ -47,9 +47,9 @@
     "svitlobot_odesa": "ok (12/12 files, today_q: 0, tom_q: 0)",
     "odessa_web_table": "ok (reference_only, today_q: 12)",
     "backup_tg_svet_odessa": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
-    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "backup_tg_odessa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_dtek_odessa_info": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
+    "backup_tg_odesa_svitlo": "ok (today_q: 0, tom_q: 0, img_tables: 0/0)",
     "alerts_energy_tg": "ok (matches: 0)"
   },
   "samples": {},
@@ -280,7 +280,7 @@
     "ok": true,
     "source": "tg_alertsenergy_dtek_odesa",
     "url": "https://t.me/s/alertsenergy",
-    "checked_at": "2027-01-01T14:40:59+02:00",
+    "checked_at": "2027-01-01T14:50:59+02:00",
     "last_updated": null,
     "emergency_mention": false,
     "matches_count": 0,
@@ -290,12 +290,12 @@
   },
   "notices": [
     {
-      "category": "power",
-      "title": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють",
-      "text": "Знову по всій Одеській області ввели екстрені відключення, графіки не діють\nГрафіки | Світло",
-      "date": "30.12",
-      "time": "17:04",
-      "source": "odesa_svitlo_svet1"
+      "category": "water",
+      "title": "Обновление водички : 1-А СОРТУВАЛЬНА ВУЛ., 24-26",
+      "text": "Обновление водички :\n1-А СОРТУВАЛЬНА ВУЛ., 24-26\nОТКЛЮЧЕНИЕ: 01.01.2027 13:30\nВКЛЮЧЕНИЕ: 01.01.2027 16:00\nАКАДЕМІКА КОРОЛЬОВА ВУЛ., ЧАСТКОВО\nОТКЛЮЧЕНИЕ: 01.01.2027 10:25\nВКЛЮЧЕНИЕ: 01.01.2027 15:00\nСТЕПНА ВУЛ., ЧАСТКОВО\nОТКЛЮЧЕНИЕ: 01.01.2027 13:20\nВКЛЮЧЕНИЕ: 01.01.2027 16:00\n🆕 МИХАЙЛА ВРУБЕЛЯ ВУЛ., ЧОРНОМОРКА,ЧАСТКОВО\nОТКЛЮЧЕНИЕ: 01.01.2027 13:55\nВКЛЮЧЕНИЕ: 01.01.2027 23:55",
+      "date": "01.01",
+      "time": "14:43",
+      "source": "xydessa_live"
     }
   ]
 }
