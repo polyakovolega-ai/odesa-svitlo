@@ -1,7 +1,7 @@
 {
-  "generated_at": "2027-01-01T04:49:15+02:00",
-  "upstream_updated_at": "2027-01-01T04:41:53+02:00",
-  "upstream_age_minutes": 7.4,
+  "generated_at": "2027-01-01T05:04:15+02:00",
+  "upstream_updated_at": "2027-01-01T05:01:35+02:00",
+  "upstream_age_minutes": 2.7,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
@@ -16,22 +16,6 @@
       "date": "30.12",
       "time": "17:04",
       "source": "odesa_svitlo_svet1"
-    },
-    {
-      "category": "water",
-      "title": "🚰 Актуальна інформація з приводу відключення водопостачання сьогодні",
-      "text": "🚰 Актуальна інформація з приводу відключення водопостачання сьогодні\nГрафіки | Світло",
-      "date": "30.12",
-      "time": "16:50",
-      "source": "odesa_svitlo_svet1"
-    },
-    {
-      "category": "water",
-      "title": "Актуальна інформація з приводу відключення водопостачання сьогодні",
-      "text": "Актуальна інформація з приводу відключення водопостачання сьогодні",
-      "date": "30.12",
-      "time": "16:45",
-      "source": "svet_odessaa"
     }
   ],
   "emergency": {
