@@ -1,7 +1,7 @@
 {
-  "generated_at": "2027-01-02T13:50:47+02:00",
-  "upstream_updated_at": "2027-01-02T13:42:17+02:00",
-  "upstream_age_minutes": 8.5,
+  "generated_at": "2027-01-02T13:35:38+02:00",
+  "upstream_updated_at": "2027-01-02T13:31:16+02:00",
+  "upstream_age_minutes": 4.4,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
