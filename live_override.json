@@ -1,14 +1,23 @@
 {
-  "generated_at": "2027-01-02T11:19:04+02:00",
-  "upstream_updated_at": "2027-01-02T11:17:13+02:00",
-  "upstream_age_minutes": 1.9,
+  "generated_at": "2027-01-02T11:34:09+02:00",
+  "upstream_updated_at": "2027-01-02T11:31:36+02:00",
+  "upstream_age_minutes": 2.6,
   "svitlobot_updated_at": "2026-12-30T13:27:08+02:00",
   "svitlobot_ok_queues": 12,
   "arbitration_mode": "schedule_newer_than_svitlobot",
   "stale_queues": [],
   "conflict_queues": [],
   "diff_vs_prev": {},
-  "notices_active": [],
+  "notices_active": [
+    {
+      "category": "water",
+      "title": "Отключение водички: 🆕 СЕМЕНА ПАЛІЯ ВУЛ., 74,76",
+      "text": "Отключение водички:\n🆕 СЕМЕНА ПАЛІЯ ВУЛ., 74,76\nОТКЛЮЧЕНИЕ: 02.01.2027 10:50\nВКЛЮЧЕНИЕ: 02.01.2027 18:00\n🆕 МАРСЕЛЬСЬКА ВУЛ., 29,31\nОТКЛЮЧЕНИЕ: 02.01.2027 10:50\nВКЛЮЧЕНИЕ: 02.01.2027 18:00\n🆕 БАЛКІВСЬКА ВУЛ., РАСКИДАЙЛОВСКАЯ\nОТКЛЮЧЕНИЕ: 02.01.2027 10:54\nВКЛЮЧЕНИЕ: 02.01.2027 18:00\n🆕 БАЛКІВСЬКА ВУЛ., РАСКИДАЙЛІВСЬКА ЧАСТКОВО\nОТКЛЮЧЕНИЕ: 02.01.2027 10:54\nВКЛЮЧЕНИЕ: 02.01.2027 18:00",
+      "date": "02.01",
+      "time": "11:26",
+      "source": "xydessa_live"
+    }
+  ],
   "emergency": {
     "active": false,
     "soft_warning": false,
